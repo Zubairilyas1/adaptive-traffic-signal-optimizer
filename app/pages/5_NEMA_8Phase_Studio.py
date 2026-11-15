@@ -38,7 +38,7 @@ render_header(
     title="NEMA TS2 Dual-Ring 8-Phase Controller Studio",
     subtitle="Commercial-grade municipal dual-ring barrier actuation with dedicated protected left-turn movements and emergency preemption.",
     badge_label="NEMA TS2 STANDARD",
-    badge_color="teal",
+    badge_color="blue",
 )
 
 # ---------------------------------------------------------------------------
@@ -110,13 +110,13 @@ with tab_viz:
 
     def _interval_color(interval: PhaseInterval) -> str:
         if interval == PhaseInterval.GREEN:
-            return "#00f0ff"
+            return "#10b981"
         elif interval == PhaseInterval.YELLOW_CHANGE:
-            return "#facc15"
+            return "#f59e0b"
         elif interval == PhaseInterval.ALL_RED_CLEARANCE:
             return "#ef4444"
         else:
-            return "#475569"
+            return "#64748b"
 
     with col_r1:
         st.markdown("#### 🔵 Ring 1 (Top)")
@@ -126,16 +126,16 @@ with tab_viz:
         c1 = _interval_color(int1)
 
         st.markdown(f"""
-        <div style="background: #0d1424; border: 2px solid {c1}; border-radius: 8px; padding: 16px; margin-bottom: 12px;">
+        <div style="background: rgba(18, 25, 42, 0.72); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 16px; padding: 18px; margin-bottom: 12px; box-shadow: 0 14px 34px -10px rgba(0, 0, 0, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.16);">
             <div style="display: flex; justify-content: space-between; align-items: center;">
-                <span style="font-size: 1.25rem; font-weight: 700; color: #ffffff;">Phase {p1.value}: {p1.name}</span>
-                <span style="background: {c1}; color: #000; font-weight: 800; padding: 4px 8px; border-radius: 4px; font-size: 0.85rem;">{int1.value}</span>
+                <span style="font-size: 1.15rem; font-weight: 800; color: #ffffff;">Phase {p1.value}: {p1.name}</span>
+                <span style="background: {c1}; color: #000; font-weight: 800; padding: 4px 10px; border-radius: 6px; font-size: 0.8rem; letter-spacing: 0.04em;">{int1.value}</span>
             </div>
-            <p style="color: #94a3b8; font-size: 0.9rem; margin-top: 8px;">
-                Elapsed: <b>{curr_dec.ring1_elapsed_s:.1f}s</b> / Min: {cfg1.min_green_s}s / Max: {cfg1.max_green_s}s
+            <p style="color: #94a3b8; font-size: 0.88rem; margin-top: 8px;">
+                Elapsed: <b style="color: #fff;">{curr_dec.ring1_elapsed_s:.1f}s</b> / Min: {cfg1.min_green_s}s / Max: {cfg1.max_green_s}s
             </p>
-            <div style="background: #1e293b; height: 10px; border-radius: 5px; overflow: hidden; margin-top: 8px;">
-                <div style="background: {c1}; width: {min(100.0, (curr_dec.ring1_elapsed_s / cfg1.max_green_s) * 100):.1f}%; height: 100%;"></div>
+            <div style="background: rgba(255, 255, 255, 0.08); height: 8px; border-radius: 4px; overflow: hidden; margin-top: 8px;">
+                <div style="background: {c1}; width: {min(100.0, (curr_dec.ring1_elapsed_s / cfg1.max_green_s) * 100):.1f}%; height: 100%; border-radius: 4px;"></div>
             </div>
         </div>
         """, unsafe_allow_html=True)
@@ -146,14 +146,14 @@ with tab_viz:
         st.markdown("<div style='text-align: center; padding-top: 36px;'>", unsafe_allow_html=True)
         if curr_dec.ring1_interval == PhaseInterval.RED_HOLD or curr_dec.ring2_interval == PhaseInterval.RED_HOLD:
             st.markdown(
-                """<div style="background: rgba(239, 68, 68, 0.15); border: 1px solid #ef4444; border-radius: 8px; padding: 12px 6px; text-align: center; color: #fca5a5; font-size: 0.8rem; font-weight: 700; line-height: 1.4;">
+                """<div style="background: rgba(239, 68, 68, 0.15); backdrop-filter: blur(16px); border: 1px solid rgba(239, 68, 68, 0.4); border-radius: 12px; padding: 14px 6px; text-align: center; color: #fca5a5; font-size: 0.78rem; font-weight: 800; line-height: 1.4; box-shadow: 0 8px 20px rgba(239, 68, 68, 0.2);">
                 ❚❚<br>BARRIER<br>LOCKED
                 </div>""",
                 unsafe_allow_html=True,
             )
         else:
             st.markdown(
-                """<div style="background: rgba(16, 185, 129, 0.15); border: 1px solid #10b981; border-radius: 8px; padding: 12px 6px; text-align: center; color: #6ee7b7; font-size: 0.8rem; font-weight: 700; line-height: 1.4;">
+                """<div style="background: rgba(16, 185, 129, 0.15); backdrop-filter: blur(16px); border: 1px solid rgba(16, 185, 129, 0.4); border-radius: 12px; padding: 14px 6px; text-align: center; color: #6ee7b7; font-size: 0.78rem; font-weight: 800; line-height: 1.4; box-shadow: 0 8px 20px rgba(16, 185, 129, 0.2);">
                 ❚❚<br>STAGE<br>ACTIVE
                 </div>""",
                 unsafe_allow_html=True,
@@ -168,16 +168,16 @@ with tab_viz:
         c2 = _interval_color(int2)
 
         st.markdown(f"""
-        <div style="background: #0d1424; border: 2px solid {c2}; border-radius: 8px; padding: 16px; margin-bottom: 12px;">
+        <div style="background: rgba(18, 25, 42, 0.72); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 16px; padding: 18px; margin-bottom: 12px; box-shadow: 0 14px 34px -10px rgba(0, 0, 0, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.16);">
             <div style="display: flex; justify-content: space-between; align-items: center;">
-                <span style="font-size: 1.25rem; font-weight: 700; color: #ffffff;">Phase {p2.value}: {p2.name}</span>
-                <span style="background: {c2}; color: #000; font-weight: 800; padding: 4px 8px; border-radius: 4px; font-size: 0.85rem;">{int2.value}</span>
+                <span style="font-size: 1.15rem; font-weight: 800; color: #ffffff;">Phase {p2.value}: {p2.name}</span>
+                <span style="background: {c2}; color: #000; font-weight: 800; padding: 4px 10px; border-radius: 6px; font-size: 0.8rem; letter-spacing: 0.04em;">{int2.value}</span>
             </div>
-            <p style="color: #94a3b8; font-size: 0.9rem; margin-top: 8px;">
-                Elapsed: <b>{curr_dec.ring2_elapsed_s:.1f}s</b> / Min: {cfg2.min_green_s}s / Max: {cfg2.max_green_s}s
+            <p style="color: #94a3b8; font-size: 0.88rem; margin-top: 8px;">
+                Elapsed: <b style="color: #fff;">{curr_dec.ring2_elapsed_s:.1f}s</b> / Min: {cfg2.min_green_s}s / Max: {cfg2.max_green_s}s
             </p>
-            <div style="background: #1e293b; height: 10px; border-radius: 5px; overflow: hidden; margin-top: 8px;">
-                <div style="background: {c2}; width: {min(100.0, (curr_dec.ring2_elapsed_s / cfg2.max_green_s) * 100):.1f}%; height: 100%;"></div>
+            <div style="background: rgba(255, 255, 255, 0.08); height: 8px; border-radius: 4px; overflow: hidden; margin-top: 8px;">
+                <div style="background: {c2}; width: {min(100.0, (curr_dec.ring2_elapsed_s / cfg2.max_green_s) * 100):.1f}%; height: 100%; border-radius: 4px;"></div>
             </div>
         </div>
         """, unsafe_allow_html=True)

@@ -63,7 +63,7 @@ render_header(
     chips=[
         ("EDGE PERCEPTION: ACTIVE", "chip-green"),
         ("NEMA FAIL-SAFE: ACTIVE", "chip-green"),
-        ("DATABASE: SQLITE WAL", "chip-cyan"),
+        ("DATABASE: SQLITE WAL", "chip-blue"),
         ("CONTROLLER BRIDGE: READY", "chip-amber"),
     ],
 )

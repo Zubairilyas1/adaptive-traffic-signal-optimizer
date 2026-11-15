@@ -44,7 +44,7 @@ render_header(
     subtitle="Closed-Loop Digital Twin: Live perception synchronization, interactive policy sandbox, and micro-simulation benchmarks",
     chips=[
         ("DIGITAL TWIN: TRACI + CV SYNC", "chip-green"),
-        ("POLICY: NEURAL PPO (ACTOR-CRITIC)", "chip-cyan"),
+        ("POLICY: NEURAL PPO (ACTOR-CRITIC)", "chip-blue"),
         ("SAFETY: NEMA TS2 CLEARANCE", "chip-amber"),
     ],
 )
@@ -83,8 +83,8 @@ with tab_twin:
     if "twin_camera_queues" not in st.session_state:
         st.session_state["twin_camera_queues"] = {"N": 4.0, "S": 3.0, "E": 1.0, "W": 2.0}
 
-    # Configuration and Controls Toolbar
-    c_ctrl, c_demand, c_actions = st.columns([1.2, 1.2, 1.6])
+    # Configuration Toolbar
+    c_ctrl, c_demand = st.columns([1, 1])
 
     with c_ctrl:
         ctrl_mode = st.selectbox(
@@ -133,12 +133,11 @@ with tab_twin:
             st.session_state["twin_history"] = [telem.to_dict()]
         return sync
 
-    with c_actions:
-        st.write("Simulation Step Controls")
-        b1, b2, b3 = st.columns(3)
-        do_step1 = b1.button("▶️ Step 1s", type="primary", use_container_width=True)
-        do_step5 = b2.button("⏩ Step 5s", use_container_width=True)
-        do_reset = b3.button("🔄 Reset", use_container_width=True)
+    st.markdown("<div style='height: 4px;'></div>", unsafe_allow_html=True)
+    b1, b2, b3 = st.columns([1, 1, 1])
+    do_step1 = b1.button("▶️ Step Controller (1s)", type="primary", use_container_width=True)
+    do_step5 = b2.button("⏩ Fast-Forward (5s)", use_container_width=True)
+    do_reset = b3.button("🔄 Reset Digital Twin", use_container_width=True)
 
     if do_reset:
         if st.session_state.get("twin_sync") is not None:

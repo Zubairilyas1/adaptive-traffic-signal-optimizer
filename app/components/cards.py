@@ -23,8 +23,8 @@ DISCLAIMER_TEXT = (
 def show_disclaimer() -> None:
     """Render a clean, professional engineering advisory notice in the footer."""
     html = f"""
-    <div style="margin-top: 2.5rem; padding: 12px 16px; background-color: #0d1424; border: 1px solid rgba(255,255,255,0.08); border-radius: 6px; font-size: 0.8rem; color: #94a3b8; display: flex; align-items: center; gap: 10px;">
-        <span style="color: #ffaa00; font-size: 1.1rem;">⚠️</span>
+    <div style="margin-top: 2.5rem; padding: 14px 20px; background: rgba(18, 25, 42, 0.72); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.1); border-radius: 14px; font-size: 0.82rem; color: #94a3b8; display: flex; align-items: center; gap: 12px; box-shadow: 0 8px 24px -6px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.12);">
+        <span style="color: #f59e0b; font-size: 1.25rem;">⚠️</span>
         <span><b>Engineering Advisory Notice:</b> {DISCLAIMER_TEXT}</span>
     </div>
     """
