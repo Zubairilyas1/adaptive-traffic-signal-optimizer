@@ -34,6 +34,45 @@ def show_disclaimer() -> None:
     st.markdown(html, unsafe_allow_html=True)
 
 
+def render_studio_card(
+    number: str,
+    title: str,
+    category_badge: str,
+    description: str,
+    telemetry_tags: list[str],
+) -> str:
+    """Render a premium minimal, engineering-grade studio card with 24px padding and monochromatic accents."""
+    t = get_theme_tokens()
+    pill_bg = t.get("pill_bg", "#1E293B")
+    pill_text = t.get("pill_text", "#94A3B8")
+    tags_html = " ".join([
+        f'<span style="font-family: \'JetBrains Mono\', Consolas, monospace; background: {pill_bg}; color: {pill_text}; padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 500; letter-spacing: -0.01em;">{tag}</span>'
+        for tag in telemetry_tags
+    ])
+
+    html = f"""
+    <div class="studio-card-container">
+        <div>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                <span style="font-size: 0.95rem; font-weight: 700; color: {t['title_color']}; letter-spacing: -0.02em;">
+                    {number} · {title}
+                </span>
+                <span style="font-size: 10px; font-weight: 600; padding: 2.5px 8px; border-radius: 6px; background: {t['pill_bg']}; color: {t['pill_text']}; letter-spacing: 0.04em;">
+                    {category_badge}
+                </span>
+            </div>
+            <div style="font-size: 0.84rem; color: {t['text_muted']}; line-height: 1.5; margin-bottom: 12px;">
+                {description}
+            </div>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center;">
+            {tags_html}
+        </div>
+    </div>
+    """
+    return sanitize_html(html)
+
+
 def render_executive_kpi_card_row(cards: list[dict]) -> None:
     """Render modern executive KPI cards in a responsive auto-fitting grid that eliminates truncation."""
     from app.components.theme import render_kpi_grid

@@ -36,24 +36,16 @@ def set_theme_mode(mode: str) -> None:
 
 
 def render_theme_toggle() -> str:
-    """Render an elegant, persistent Theme Mode toggle in the sidebar with circular ripple reveal."""
+    """Render a clean, minimal Theme Mode toggle in the sidebar without emojis."""
     current = get_theme_mode()
-    st.sidebar.markdown(sanitize_html("""
-    <div style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 4px; opacity: 0.75;">
-        Display Appearance
-    </div>
-    """), unsafe_allow_html=True)
-
-    chosen = st.sidebar.radio(
-        "Display Appearance",
-        options=["☀️ Light Mode", "🌙 Dark Mode"],
-        index=0 if current == "light" else 1,
-        horizontal=True,
-        label_visibility="collapsed",
-        key="app_theme_mode_radio_selector",
+    is_dark = st.sidebar.toggle(
+        "Dark Theme",
+        value=(current == "dark"),
+        key="app_theme_mode_toggle_switch",
+        help="Toggle between Premium Dark (#0B0F17) and Cupertino Light (#F8FAFC) appearances.",
     )
 
-    # Circular Reveal Transition / Theme Ripple Injector
+    # Circular Reveal Transition / Theme Ripple Injector for st.toggle
     ripple_html = """
     <script>
     (function() {
@@ -61,98 +53,84 @@ def render_theme_toggle() -> str:
         const pDoc = window.parent.document;
         if (!pDoc) return;
 
+        // Always clean up any previous ripple elements
+        pDoc.querySelectorAll('.optiflow-theme-ripple').forEach(el => el.remove());
+
         if (!pDoc.getElementById('optiflow-ripple-styles')) {
           const style = pDoc.createElement('style');
           style.id = 'optiflow-ripple-styles';
           style.textContent = `
             .optiflow-theme-ripple {
-              position: fixed;
-              inset: 0;
-              width: 100vw;
-              height: 100vh;
-              pointer-events: none;
-              z-index: 99999999;
-              will-change: clip-path;
+              position: fixed !important;
+              inset: 0 !important;
+              width: 100vw !important;
+              height: 100vh !important;
+              pointer-events: none !important;
+              z-index: 99999999 !important;
+              will-change: clip-path, opacity;
             }
           `;
           pDoc.head.appendChild(style);
         }
 
-        const stored = sessionStorage.getItem('optiflow_theme_ripple_data');
-        if (stored) {
-          sessionStorage.removeItem('optiflow_theme_ripple_data');
-          try {
-            const item = JSON.parse(stored);
-            if (Date.now() - item.time < 1400) {
-              const overlay = pDoc.createElement('div');
-              overlay.className = 'optiflow-theme-ripple';
-              overlay.style.backgroundColor = item.bg;
-              overlay.style.clipPath = 'circle(0px at ' + item.x + 'px ' + item.y + 'px)';
-              overlay.style.transition = 'clip-path 480ms cubic-bezier(0.22, 1, 0.36, 1)';
-              pDoc.body.appendChild(overlay);
-
-              requestAnimationFrame(() => {
-                overlay.style.clipPath = 'circle(' + item.maxRadius + 'px at ' + item.x + 'px ' + item.y + 'px)';
-                setTimeout(() => {
-                  overlay.style.transition = 'opacity 140ms ease-out';
-                  overlay.style.opacity = '0';
-                  setTimeout(() => { overlay.remove(); }, 150);
-                }, 440);
-              });
-            }
-          } catch(e) {}
+        // Always replace any existing click handler so new logic takes effect immediately
+        if (pDoc._optiflowToggleHandler) {
+          pDoc.removeEventListener('click', pDoc._optiflowToggleHandler, true);
         }
 
-        if (!pDoc._optiflowRippleAttached) {
-          pDoc._optiflowRippleAttached = true;
-          pDoc.addEventListener('click', function(e) {
-            const radioLabel = e.target.closest('[data-testid="stRadio"] label');
-            if (!radioLabel) return;
+        const toggleHandler = function(e) {
+          const toggleWrapper = e.target.closest('[data-testid="stCheckbox"], [data-testid="stToggle"]');
+          if (!toggleWrapper) return;
 
-            const text = radioLabel.textContent || '';
-            let targetBg = null;
-            if (text.includes('Dark')) {
-              targetBg = '#090D16';
-            } else if (text.includes('Light')) {
-              targetBg = '#F8FAFC';
-            }
+          const isCurrentlyChecked = toggleWrapper.querySelector('input') ? toggleWrapper.querySelector('input').checked : false;
+          const willBeDark = !isCurrentlyChecked;
+          const targetBg = willBeDark ? '#0B0F17' : '#F8FAFC';
 
-            if (!targetBg) return;
+          const x = e.clientX || (window.parent.innerWidth / 2);
+          const y = e.clientY || 0;
+          const maxRadius = Math.hypot(
+            Math.max(x, window.parent.innerWidth - x),
+            Math.max(y, window.parent.innerHeight - y)
+          );
 
-            const x = e.clientX || (window.parent.innerWidth / 2);
-            const y = e.clientY || 0;
-            const maxRadius = Math.hypot(
-              Math.max(x, window.parent.innerWidth - x),
-              Math.max(y, window.parent.innerHeight - y)
-            );
+          // Clean up any existing ripple before starting a new one
+          pDoc.querySelectorAll('.optiflow-theme-ripple').forEach(el => el.remove());
 
-            sessionStorage.setItem('optiflow_theme_ripple_data', JSON.stringify({
-              x: x,
-              y: y,
-              maxRadius: maxRadius,
-              bg: targetBg,
-              time: Date.now()
-            }));
+          const overlay = pDoc.createElement('div');
+          overlay.className = 'optiflow-theme-ripple';
+          overlay.style.backgroundColor = targetBg;
+          overlay.style.clipPath = 'circle(0px at ' + x + 'px ' + y + 'px)';
+          overlay.style.pointerEvents = 'none';
+          overlay.style.opacity = '1';
+          pDoc.body.appendChild(overlay);
 
-            const overlay = pDoc.createElement('div');
-            overlay.className = 'optiflow-theme-ripple';
-            overlay.style.backgroundColor = targetBg;
-            overlay.style.clipPath = 'circle(0px at ' + x + 'px ' + y + 'px)';
-            overlay.style.transition = 'clip-path 480ms cubic-bezier(0.22, 1, 0.36, 1)';
-            pDoc.body.appendChild(overlay);
+          // Force reflow so transition is guaranteed to animate from 0px
+          void overlay.offsetWidth;
 
-            requestAnimationFrame(() => {
-              overlay.style.clipPath = 'circle(' + maxRadius + 'px at ' + x + 'px ' + y + 'px)';
-            });
-          }, true);
-        }
+          overlay.style.transition = 'clip-path 380ms cubic-bezier(0.22, 1, 0.36, 1)';
+          overlay.style.clipPath = 'circle(' + maxRadius + 'px at ' + x + 'px ' + y + 'px)';
+
+          // Fade out and remove cleanly from DOM
+          setTimeout(() => {
+            overlay.style.transition = 'opacity 140ms ease-out';
+            overlay.style.opacity = '0';
+            setTimeout(() => {
+              if (overlay && overlay.parentNode) {
+                overlay.parentNode.removeChild(overlay);
+              }
+            }, 150);
+          }, 360);
+        };
+
+        pDoc._optiflowToggleHandler = toggleHandler;
+        pDoc.addEventListener('click', toggleHandler, true);
       } catch (err) {}
     })();
     </script>
     """
     components.html(ripple_html, height=0, width=0)
 
-    new_mode = "light" if "Light" in chosen else "dark"
+    new_mode = "dark" if is_dark else "light"
     if new_mode != current:
         st.session_state["theme_mode"] = new_mode
         st.rerun()
@@ -160,75 +138,108 @@ def render_theme_toggle() -> str:
 
 
 def get_theme_tokens() -> Dict[str, str]:
-    """Return semantic design tokens for the active theme."""
+    """Return semantic design tokens based on the Premium Minimal palette."""
     if is_dark_mode():
         return {
             "mode": "dark",
-            "canvas_bg": "#090d16",
-            "card_bg": "#111625",
-            "card_border": "1px solid rgba(255, 255, 255, 0.08)",
-            "card_shadow": "0 4px 12px rgba(0, 0, 0, 0.35)",
-            "subtle_bg": "#182032",
-            "subtle_border": "1px solid rgba(255, 255, 255, 0.06)",
-            "title_color": "#ffffff",
-            "text_color": "#cbd5e1",
-            "text_muted": "#94a3b8",
-            "badge_bg": "#182032",
-            "badge_border": "1px solid rgba(255, 255, 255, 0.06)",
-            "badge_text": "#cbd5e1",
-            "phase1_banner_bg": "#0d121f",
-            "phase1_banner_bar": "#2563eb",
-            "phase1_banner_text": "#60a5fa",
-            "phase2_banner_bg": "#0d121f",
-            "phase2_banner_bar": "#10b981",
-            "phase2_banner_text": "#34d399",
-            "phase3_banner_bg": "#0d121f",
-            "phase3_banner_bar": "#f59e0b",
-            "phase3_banner_text": "#fbbf24",
-            "phase1_tag_bg": "rgba(37, 99, 235, 0.15)",
-            "phase1_tag_text": "#60a5fa",
-            "phase1_tag_border": "rgba(96, 165, 250, 0.25)",
-            "phase2_tag_bg": "rgba(16, 185, 129, 0.15)",
-            "phase2_tag_text": "#34d399",
-            "phase2_tag_border": "rgba(52, 211, 153, 0.25)",
-            "phase3_tag_bg": "rgba(245, 158, 11, 0.15)",
-            "phase3_tag_text": "#fbbf24",
-            "phase3_tag_border": "rgba(251, 191, 36, 0.3)",
+            "canvas_bg": "#0B0F17",
+            "card_bg": "#111827",
+            "card_border": "1px solid #1F2937",
+            "card_shadow": "0 1px 3px rgba(0, 0, 0, 0.25)",
+            "subtle_bg": "#1E293B",
+            "subtle_border": "1px solid #1F2937",
+            "title_color": "#F8FAFC",
+            "text_color": "#E2E8F0",
+            "text_muted": "#94A3B8",
+            "primary_accent": "#3B82F6",
+            "badge_bg": "#1E293B",
+            "badge_border": "1px solid #1F2937",
+            "badge_text": "#94A3B8",
+            "pill_bg": "#1E293B",
+            "pill_text": "#94A3B8",
+            "dot_p1": "#3B82F6",
+            "dot_p2": "#10B981",
+            "dot_p3": "#F59E0B",
+            "dot_danger": "#EF4444",
+            "phase1_banner_bg": "#111827",
+            "phase1_banner_bar": "#3B82F6",
+            "phase1_banner_text": "#94A3B8",
+            "phase2_banner_bg": "#111827",
+            "phase2_banner_bar": "#10B981",
+            "phase2_banner_text": "#94A3B8",
+            "phase3_banner_bg": "#111827",
+            "phase3_banner_bar": "#F59E0B",
+            "phase3_banner_text": "#94A3B8",
+            "phase1_tag_bg": "#1E293B",
+            "phase1_tag_text": "#94A3B8",
+            "phase1_tag_border": "none",
+            "phase2_tag_bg": "#1E293B",
+            "phase2_tag_text": "#94A3B8",
+            "phase2_tag_border": "none",
+            "phase3_tag_bg": "#1E293B",
+            "phase3_tag_text": "#94A3B8",
+            "phase3_tag_border": "none",
         }
     else:
         return {
             "mode": "light",
-            "canvas_bg": "#f8fafc",
-            "card_bg": "#ffffff",
-            "card_border": "1px solid #e2e8f0",
-            "card_shadow": "0 1px 3px rgba(0, 0, 0, 0.04), 0 6px 16px -2px rgba(0, 0, 0, 0.02)",
-            "subtle_bg": "#f1f5f9",
-            "subtle_border": "1px solid #e2e8f0",
-            "title_color": "#0f172a",
+            "canvas_bg": "#F8FAFC",
+            "card_bg": "#FFFFFF",
+            "card_border": "1px solid #E2E8F0",
+            "card_shadow": "0 1px 3px rgba(0, 0, 0, 0.05), 0 6px 16px -2px rgba(0, 0, 0, 0.02)",
+            "subtle_bg": "#F1F5F9",
+            "subtle_border": "1px solid #E2E8F0",
+            "title_color": "#0F172A",
             "text_color": "#334155",
-            "text_muted": "#475569",
-            "badge_bg": "#f1f5f9",
-            "badge_border": "1px solid #e2e8f0",
-            "badge_text": "#334155",
-            "phase1_banner_bg": "#eff6ff",
-            "phase1_banner_bar": "#2563eb",
-            "phase1_banner_text": "#1d4ed8",
-            "phase2_banner_bg": "#ecfdf5",
+            "text_muted": "#64748B",
+            "primary_accent": "#2563EB",
+            "badge_bg": "#F1F5F9",
+            "badge_border": "1px solid #E2E8F0",
+            "badge_text": "#475569",
+            "pill_bg": "#F1F5F9",
+            "pill_text": "#475569",
+            "dot_p1": "#2563EB",
+            "dot_p2": "#059669",
+            "dot_p3": "#D97706",
+            "dot_danger": "#DC2626",
+            "phase1_banner_bg": "#F8FAFC",
+            "phase1_banner_bar": "#2563EB",
+            "phase1_banner_text": "#475569",
+            "phase2_banner_bg": "#F8FAFC",
             "phase2_banner_bar": "#059669",
-            "phase2_banner_text": "#047857",
-            "phase3_banner_bg": "#fffbeb",
-            "phase3_banner_bar": "#d97706",
-            "phase3_banner_text": "#b45309",
-            "phase1_tag_bg": "#eff6ff",
-            "phase1_tag_text": "#1d4ed8",
-            "phase1_tag_border": "#bfdbfe",
-            "phase2_tag_bg": "#ecfdf5",
-            "phase2_tag_text": "#047857",
-            "phase2_tag_border": "#a7f3d0",
-            "phase3_tag_bg": "#fffbeb",
-            "phase3_tag_text": "#b45309",
-            "phase3_tag_border": "#fde68a",
+            "phase2_banner_text": "#475569",
+            "phase3_banner_bg": "#F8FAFC",
+            "phase3_banner_bar": "#D97706",
+            "phase3_banner_text": "#475569",
+            "phase1_tag_bg": "#F1F5F9",
+            "phase1_tag_text": "#475569",
+            "phase1_tag_border": "none",
+            "phase2_tag_bg": "#F1F5F9",
+            "phase2_tag_text": "#475569",
+            "phase2_tag_border": "none",
+            "phase3_tag_bg": "#F1F5F9",
+            "phase3_tag_text": "#475569",
+            "phase3_tag_border": "none",
         }
+
+
+def render_phase_divider(phase_num: int, phase_title: str) -> None:
+    """Render a decluttered micro-typography section header with a 6px semantic dot and hairline rule."""
+    t = get_theme_tokens()
+    dots = {1: t.get("dot_p1", "#3B82F6"), 2: t.get("dot_p2", "#10B981"), 3: t.get("dot_p3", "#F59E0B")}
+    dot_color = dots.get(phase_num, "#3B82F6")
+    rule_color = "#1F2937" if is_dark_mode() else "#E2E8F0"
+
+    html = sanitize_html(f"""
+    <div style="display: flex; align-items: center; gap: 8px; margin: 26px 0 14px 0;">
+        <span style="width: 6px; height: 6px; border-radius: 50%; background-color: {dot_color}; display: inline-block; flex-shrink: 0;"></span>
+        <span style="font-size: 11px; font-weight: 700; color: {t['text_muted']}; text-transform: uppercase; letter-spacing: 0.08em; white-space: nowrap;">
+            Phase {phase_num} · {phase_title}
+        </span>
+        <div style="flex: 1; height: 1px; background-color: {rule_color}; margin-left: 8px;"></div>
+    </div>
+    """)
+    st.markdown(html, unsafe_allow_html=True)
 
 
 def apply_theme() -> None:
@@ -238,23 +249,25 @@ def apply_theme() -> None:
     if dark:
         css = """
         <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+
         /* Global Matte Obsidian Canvas */
         .stApp {
-            background-color: #090d16;
+            background-color: #0b0f17;
             color: #f1f5f9;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", "Helvetica Neue", Arial, sans-serif;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         }
 
         /* Top Streamlit Header */
         header[data-testid="stHeader"] {
-            background-color: #090d16;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            background-color: #0b0f17;
+            border-bottom: 1px solid #1f2937;
         }
 
         /* Sidebar Styling */
         section[data-testid="stSidebar"] {
-            background-color: #0b0f19;
-            border-right: 1px solid rgba(255, 255, 255, 0.08);
+            background-color: #111827;
+            border-right: 1px solid #1f2937;
         }
         section[data-testid="stSidebar"] h1,
         section[data-testid="stSidebar"] h2,
@@ -289,15 +302,15 @@ def apply_theme() -> None:
 
         /* Streamlit Default Metrics Styling (Matte Precision Card) */
         div[data-testid="stMetric"] {
-            background: #111625;
-            border: 1px solid rgba(255, 255, 255, 0.08);
+            background: #111827;
+            border: 1px solid #1f2937;
             border-radius: 10px;
             padding: 16px 20px;
             box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
             transition: border-color 0.18s ease, transform 0.18s ease;
         }
         div[data-testid="stMetric"]:hover {
-            border-color: rgba(37, 99, 235, 0.4);
+            border-color: rgba(59, 130, 246, 0.4);
             transform: translateY(-1px);
         }
         div[data-testid="stMetricLabel"] {
@@ -321,20 +334,20 @@ def apply_theme() -> None:
 
         /* Section Dividers */
         hr {
-            border-color: rgba(255, 255, 255, 0.08) !important;
+            border-color: #1f2937 !important;
             margin: 1.5rem 0 !important;
         }
 
         /* Tabs (Matte Precision Segmented Bar) */
         .stTabs [data-baseweb="tab-list"] {
             gap: 6px;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            border-bottom: 1px solid #1f2937;
             padding-bottom: 6px;
             background: transparent;
         }
         .stTabs [data-baseweb="tab"] {
-            background: #111625;
-            border: 1px solid rgba(255, 255, 255, 0.08);
+            background: #111827;
+            border: 1px solid #1f2937;
             border-radius: 8px;
             padding: 8px 18px;
             color: #94a3b8;
@@ -344,22 +357,42 @@ def apply_theme() -> None:
         }
         .stTabs [data-baseweb="tab"]:hover {
             color: #f8fafc;
-            background: #161e32;
-            border-color: rgba(255, 255, 255, 0.16);
+            background: #1e293b;
+            border-color: #374151;
         }
         .stTabs [aria-selected="true"] {
-            background: #182238 !important;
+            background: #1e293b !important;
             color: #f8fafc !important;
-            border: 1px solid #2563eb !important;
+            border: 1px solid #3b82f6 !important;
             box-shadow: none !important;
         }
 
         /* Dataframe Tables */
         div[data-testid="stDataFrame"] {
-            border: 1px solid rgba(255, 255, 255, 0.08);
+            border: 1px solid #1f2937;
             border-radius: 10px;
-            background-color: #111625;
+            background-color: #111827;
             overflow: hidden;
+        }
+
+        /* Studio Card Container */
+        .studio-card-container {
+            background: #111827;
+            border: 1px solid #1f2937;
+            border-radius: 12px;
+            padding: 24px;
+            margin-bottom: 8px;
+            min-height: 154px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+            transition: border-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+        }
+        .studio-card-container:hover {
+            border-color: #3b82f6;
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(59, 130, 246, 0.14);
         }
 
         /* Primary Action Buttons (Solid Municipal Cobalt) */
@@ -367,18 +400,17 @@ def apply_theme() -> None:
             background: #2563eb;
             color: #ffffff;
             font-weight: 600;
-            font-size: 0.9rem;
+            font-size: 0.88rem;
             letter-spacing: 0.01em;
-            border: 1px solid rgba(255, 255, 255, 0.12);
+            border: 1px solid #3b82f6;
             border-radius: 8px;
-            padding: 0.6rem 1.4rem;
+            padding: 0.5rem 1.2rem;
             box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
             transition: background-color 0.16s ease, transform 0.16s ease;
-            min-width: 130px;
         }
         div.stButton > button[kind="primary"]:hover {
             background: #1d4ed8;
-            border-color: rgba(255, 255, 255, 0.25);
+            border-color: #60a5fa;
             transform: translateY(-1px);
         }
         div.stButton > button[kind="primary"]:active {
@@ -386,37 +418,39 @@ def apply_theme() -> None:
             transform: translateY(0);
         }
 
-        /* Secondary Action Buttons (Matte Charcoal) */
+        /* Secondary & Ghost Action Buttons */
         div.stButton > button[kind="secondary"] {
-            background: #111625;
-            color: #f1f5f9;
-            border: 1px solid rgba(255, 255, 255, 0.12);
-            border-radius: 8px;
-            padding: 0.6rem 1.3rem;
-            font-weight: 600;
-            font-size: 0.88rem;
-            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
-            transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+            background: transparent !important;
+            color: #94a3b8 !important;
+            border: 1px solid #1f2937 !important;
+            border-radius: 8px !important;
+            padding: 0.45rem 1rem !important;
+            font-weight: 600 !important;
+            font-size: 0.82rem !important;
+            letter-spacing: 0.02em !important;
+            box-shadow: none !important;
+            transition: all 0.16s ease !important;
         }
         div.stButton > button[kind="secondary"]:hover {
-            background: #182032;
-            border-color: rgba(255, 255, 255, 0.22);
-            color: #ffffff;
-            transform: translateY(-1px);
+            background: rgba(59, 130, 246, 0.08) !important;
+            border-color: #3b82f6 !important;
+            color: #60a5fa !important;
+            box-shadow: 0 0 10px rgba(59, 130, 246, 0.2) !important;
+            transform: translateY(-1px) !important;
         }
 
         /* Alerts and Callouts */
         div[data-testid="stAlert"] {
-            background: #111625;
-            border: 1px solid rgba(255, 255, 255, 0.08);
+            background: #111827;
+            border: 1px solid #1f2937;
             border-radius: 10px;
             box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
         }
 
         /* Expanders (Accordions) */
         div[data-testid="stExpander"] {
-            background: #111625 !important;
-            border: 1px solid rgba(255, 255, 255, 0.08) !important;
+            background: #111827 !important;
+            border: 1px solid #1f2937 !important;
             border-radius: 10px !important;
             box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25) !important;
             margin-bottom: 10px;
@@ -431,8 +465,8 @@ def apply_theme() -> None:
             display: inline-flex;
             align-items: center;
             gap: 8px;
-            background: #111625;
-            border: 1px solid rgba(255, 255, 255, 0.08);
+            background: #111827;
+            border: 1px solid #1f2937;
             border-radius: 8px;
             padding: 5px 14px;
             font-size: 0.72rem;
@@ -447,10 +481,10 @@ def apply_theme() -> None:
             font-weight: 700;
         }
 
-        /* Executive Command Header (Matte Charcoal Surface) */
+        /* Executive Command Header (Matte Slate Surface) */
         .command-header-box {
-            background: #111625;
-            border: 1px solid rgba(255, 255, 255, 0.08);
+            background: #111827;
+            border: 1px solid #1f2937;
             border-radius: 12px;
             padding: 22px 26px;
             margin-bottom: 22px;
@@ -475,9 +509,9 @@ def apply_theme() -> None:
             display: inline-flex;
             align-items: center;
             gap: 6px;
-            background: #182032;
+            background: #1e293b;
             color: #cbd5e1;
-            border: 1px solid rgba(255, 255, 255, 0.06);
+            border: 1px solid #1f2937;
             border-radius: 6px;
             padding: 3px 10px;
             font-size: 0.74rem;
@@ -510,11 +544,13 @@ def apply_theme() -> None:
     else:
         css = """
         <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
+
         /* Global Cupertino Clean Porcelain Canvas */
         .stApp {
             background-color: #f8fafc;
             color: #0f172a;
-            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, "Inter", "Helvetica Neue", Arial, sans-serif;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, sans-serif;
         }
 
         /* Top Streamlit Header */
@@ -582,7 +618,7 @@ def apply_theme() -> None:
         }
         div[data-testid="stMetricValue"] {
             color: #0f172a !important;
-            font-family: "JetBrains Mono", "SF Mono", Consolas, monospace !important;
+            font-family: "JetBrains Mono", Consolas, monospace !important;
             font-size: 1.65rem !important;
             font-weight: 700 !important;
             letter-spacing: -0.02em;
@@ -637,19 +673,38 @@ def apply_theme() -> None:
             box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
         }
 
+        /* Studio Card Container */
+        .studio-card-container {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 24px;
+            margin-bottom: 8px;
+            min-height: 154px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+            transition: border-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+        }
+        .studio-card-container:hover {
+            border-color: #3b82f6;
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(59, 130, 246, 0.1);
+        }
+
         /* Primary Action Buttons (Solid Municipal Cobalt) */
         div.stButton > button[kind="primary"] {
             background: #2563eb;
             color: #ffffff;
             font-weight: 600;
-            font-size: 0.9rem;
+            font-size: 0.88rem;
             letter-spacing: 0.01em;
             border: 1px solid #1d4ed8;
             border-radius: 8px;
-            padding: 0.6rem 1.4rem;
+            padding: 0.5rem 1.2rem;
             box-shadow: 0 1px 3px rgba(37, 99, 235, 0.25);
             transition: background-color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
-            min-width: 130px;
         }
         div.stButton > button[kind="primary"]:hover {
             background: #1d4ed8;
@@ -661,23 +716,25 @@ def apply_theme() -> None:
             transform: translateY(0);
         }
 
-        /* Secondary Action Buttons (Cupertino Clean White) */
+        /* Secondary & Ghost Action Buttons */
         div.stButton > button[kind="secondary"] {
-            background: #ffffff;
-            color: #1e293b;
-            border: 1px solid #cbd5e1;
-            border-radius: 8px;
-            padding: 0.6rem 1.3rem;
-            font-weight: 600;
-            font-size: 0.88rem;
-            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
-            transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+            background: transparent !important;
+            color: #64748b !important;
+            border: 1px solid #e2e8f0 !important;
+            border-radius: 8px !important;
+            padding: 0.45rem 1rem !important;
+            font-weight: 600 !important;
+            font-size: 0.82rem !important;
+            letter-spacing: 0.02em !important;
+            box-shadow: none !important;
+            transition: all 0.16s ease !important;
         }
         div.stButton > button[kind="secondary"]:hover {
-            background: #f8fafc;
-            border-color: #94a3b8;
-            color: #0f172a;
-            transform: translateY(-1px);
+            background: rgba(59, 130, 246, 0.05) !important;
+            border-color: #3b82f6 !important;
+            color: #2563eb !important;
+            box-shadow: 0 0 10px rgba(59, 130, 246, 0.15) !important;
+            transform: translateY(-1px) !important;
         }
 
         /* Alerts and Callouts */
@@ -783,6 +840,7 @@ def apply_theme() -> None:
         }
         </style>
         """
+    st.markdown(css, unsafe_allow_html=True)
     st.markdown(css, unsafe_allow_html=True)
 
 
