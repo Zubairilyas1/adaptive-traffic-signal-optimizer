@@ -87,7 +87,7 @@ status_chips = [
 
 render_header(
     title="OptiFlow ITS · Traffic Operations Command Center",
-    subtitle="Autonomous Microscopic Traffic Signal Optimization, Edge-Native Computer Vision, & NEMA TS 2 Dual-Ring Arterial Coordination",
+    subtitle="Autonomous Microscopic Signal Optimization · Edge CV Perception · NEMA TS 2 Dual-Ring Coordination",
     chips=status_chips,
 )
 
@@ -99,33 +99,33 @@ render_kpi_grid([
         "domain": "Perception Domain",
         "label": "Vehicle Detection",
         "value": f"{len(config.TARGET_CLASS_NAMES)} Classes",
-        "delta": "0.944 mAP@0.5 Val (+21.7% vs COCO)",
+        "delta": "+21.7% mAP vs COCO",
         "delta_positive": True,
-        "help": "IRC:106 heterogeneous vehicle classes: Car, Bike, Bus, Rickshaw, Truck, Van, Tractor",
+        "help": "IRC:106 classes: Car, Motorcycle, Bus, Rickshaw, Truck, Van, Tractor",
     },
     {
         "domain": "Actuation Domain",
         "label": "Clearance Cycle",
-        "value": "1.0 s Loop",
-        "delta": "NEMA TS 2 Dual-Ring Interlock",
+        "value": "1.0s Loop",
+        "delta": "NEMA Dual-Ring TS 2",
         "delta_positive": True,
         "help": "Deterministic 1Hz dual-ring state machine clearance and gap-out cycle",
     },
     {
         "domain": "Optimization Domain",
         "label": "Control Regimes",
-        "value": "3 Active Modes",
-        "delta": "Webster + Capacity + Gating",
+        "value": "3 Modes",
+        "delta": "Webster · Gating",
         "delta_positive": True,
-        "help": "Regime 1: Webster delay minimization, Regime 2: Capacity stretch, Regime 3: Spillback gating",
+        "help": "Regime 1: Webster delay, Regime 2: Capacity stretch, Regime 3: Spillback gating",
     },
     {
         "domain": "Coordination Domain",
         "label": "Corridor Green Wave",
-        "value": "850 m Span",
-        "delta": "3 Synchronized Intersections",
+        "value": "850m Span",
+        "delta": "3 Intersections",
         "delta_positive": True,
-        "help": "Robertson dispersion progression across North Gate, Central Plaza, and South Boulevard",
+        "help": "Robertson dispersion across North Gate, Central Plaza, and South Boulevard",
     },
 ])
 
@@ -135,7 +135,7 @@ st.divider()
 # 3. TIER 2: PRIMARY OPERATIONAL CENTERPIECE: 4-WAY ADAPTIVE PHYSICS DIGITAL TWIN
 # ==============================================================================
 st.subheader("Live Adaptive Intersection Physics & Signal Control Simulator")
-st.caption("Interactive 4-Way Junction: Real-time Webster optimal split, Intelligent Driver Model (IDM) car-following, dilemma zone kinematics, dynamic sensor loops, and emergency preemption dispatch:")
+st.caption("Real-time Webster optimization, IDM car-following kinematics, dilemma zone safety, and emergency preemption:")
 
 proto_static = config.ROOT / "app" / "static" / "prototype_apple_sleek.html"
 if proto_static.exists():
@@ -154,7 +154,7 @@ st.divider()
 # 4. TIER 3: MUNICIPAL COMMAND STUDIOS · ORDER OF OPERATIONS PIPELINE
 # ==============================================================================
 st.subheader("Municipal Operations Consoles · Order of Operations")
-st.caption("Access the complete engineering lifecycle from field perception to adaptive signal timing and corridor coordination:")
+st.caption("Engineering operations pipeline from edge perception to adaptive actuation and corridor synchronization:")
 
 t = get_theme_tokens()
 
@@ -164,7 +164,7 @@ t = get_theme_tokens()
 st.markdown(sanitize_html(f"""
 <div style="background: {t['phase1_banner_bg']}; border-left: 3px solid {t['phase1_banner_bar']}; padding: 6px 14px; margin: 14px 0 10px 0; border-radius: 0 8px 8px 0; box-shadow: 0 1px 2px rgba(0,0,0,0.03);">
     <span style="font-size: 0.76rem; font-weight: 700; color: {t['phase1_banner_text']}; text-transform: uppercase; letter-spacing: 0.08em;">
-        Phase 1 · Field Perception, Tracking &amp; Edge Surveillance
+        Phase 1 · Field Perception &amp; Surveillance
     </span>
 </div>
 """), unsafe_allow_html=True)
@@ -173,13 +173,13 @@ p1_c1, p1_c2, p1_c3 = st.columns(3)
 
 with p1_c1:
     st.markdown(sanitize_html(f"""
-    <div style="background: {t['card_bg']}; border: {t['card_border']}; border-radius: 12px; padding: 16px; margin-bottom: 8px; min-height: 146px; box-shadow: {t['card_shadow']};">
+    <div style="background: {t['card_bg']}; border: {t['card_border']}; border-radius: 12px; padding: 16px; margin-bottom: 8px; min-height: 136px; box-shadow: {t['card_shadow']};">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
             <span style="font-weight: 700; color: {t['title_color']}; font-size: 0.95rem;">Studio 1 · Video Analysis</span>
             <span style="font-size: 0.68rem; padding: 2px 7px; border-radius: 6px; background: {t['phase1_tag_bg']}; color: {t['phase1_tag_text']}; border: 1px solid {t['phase1_tag_border']}; font-family: monospace; font-weight: 600;">EDGE CV</span>
         </div>
         <div style="font-size: 0.82rem; color: {t['text_muted']}; line-height: 1.45; margin-bottom: 10px;">
-            YOLOv8 7-class inference, kinematic stopped-queue tracking (&lt;5 km/h), IPM metric homography, and red-light enforcement.
+            Real-time vehicle detection, stopped-queue tracking, and red-light enforcement.
         </div>
         <div style="display: flex; gap: 6px; font-size: 0.72rem; color: {t['text_color']}; font-family: monospace;">
             <span style="background: {t['badge_bg']}; padding: 3px 8px; border-radius: 6px; border: {t['badge_border']}; font-weight: 500;">0.944 mAP</span>
@@ -192,16 +192,16 @@ with p1_c1:
 
 with p1_c2:
     st.markdown(sanitize_html(f"""
-    <div style="background: {t['card_bg']}; border: {t['card_border']}; border-radius: 12px; padding: 16px; margin-bottom: 8px; min-height: 146px; box-shadow: {t['card_shadow']};">
+    <div style="background: {t['card_bg']}; border: {t['card_border']}; border-radius: 12px; padding: 16px; margin-bottom: 8px; min-height: 136px; box-shadow: {t['card_shadow']};">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
             <span style="font-weight: 700; color: {t['title_color']}; font-size: 0.95rem;">Studio 3 · Models &amp; Metrics</span>
             <span style="font-size: 0.68rem; padding: 2px 7px; border-radius: 6px; background: {t['phase1_tag_bg']}; color: {t['phase1_tag_text']}; border: 1px solid {t['phase1_tag_border']}; font-family: monospace; font-weight: 600;">EVALUATION</span>
         </div>
         <div style="font-size: 0.82rem; color: {t['text_muted']}; line-height: 1.45; margin-bottom: 10px;">
-            Rigorous precision-recall curves, confusion matrices, and empirical validation comparing fine-tuned weights vs COCO baseline.
+            Empirical validation, PR curves, and confusion matrix benchmarks.
         </div>
         <div style="display: flex; gap: 6px; font-size: 0.72rem; color: {t['text_color']}; font-family: monospace;">
-            <span style="background: {t['badge_bg']}; padding: 3px 8px; border-radius: 6px; border: {t['badge_border']}; font-weight: 500;">805 Test Images</span>
+            <span style="background: {t['badge_bg']}; padding: 3px 8px; border-radius: 6px; border: {t['badge_border']}; font-weight: 500;">805 Images</span>
             <span style="background: {t['badge_bg']}; padding: 3px 8px; border-radius: 6px; border: {t['badge_border']}; font-weight: 500;">PR Curves</span>
         </div>
     </div>
@@ -211,13 +211,13 @@ with p1_c2:
 
 with p1_c3:
     st.markdown(sanitize_html(f"""
-    <div style="background: {t['card_bg']}; border: {t['card_border']}; border-radius: 12px; padding: 16px; margin-bottom: 8px; min-height: 146px; box-shadow: {t['card_shadow']};">
+    <div style="background: {t['card_bg']}; border: {t['card_border']}; border-radius: 12px; padding: 16px; margin-bottom: 8px; min-height: 136px; box-shadow: {t['card_shadow']};">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
             <span style="font-weight: 700; color: {t['title_color']}; font-size: 0.95rem;">Studio 6 · Live CCTV &amp; RTSP</span>
             <span style="font-size: 0.68rem; padding: 2px 7px; border-radius: 6px; background: {t['phase1_tag_bg']}; color: {t['phase1_tag_text']}; border: 1px solid {t['phase1_tag_border']}; font-family: monospace; font-weight: 600;">SURVEILLANCE</span>
         </div>
         <div style="font-size: 0.82rem; color: {t['text_muted']}; line-height: 1.45; margin-bottom: 10px;">
-            Multi-camera RTSP network ingestion, adaptive sampling stride control, live HUD telemetry, and manual emergency preemption.
+            Multi-camera RTSP ingestion, live HUD telemetry, and emergency dispatch.
         </div>
         <div style="display: flex; gap: 6px; font-size: 0.72rem; color: {t['text_color']}; font-family: monospace;">
             <span style="background: {t['badge_bg']}; padding: 3px 8px; border-radius: 6px; border: {t['badge_border']}; font-weight: 500;">RTSP / H.264</span>
@@ -234,7 +234,7 @@ with p1_c3:
 st.markdown(sanitize_html(f"""
 <div style="background: {t['phase2_banner_bg']}; border-left: 3px solid {t['phase2_banner_bar']}; padding: 6px 14px; margin: 18px 0 10px 0; border-radius: 0 8px 8px 0; box-shadow: 0 1px 2px rgba(0,0,0,0.03);">
     <span style="font-size: 0.76rem; font-weight: 700; color: {t['phase2_banner_text']}; text-transform: uppercase; letter-spacing: 0.08em;">
-        Phase 2 · Adaptive Signal Timing Optimization, Reinforcement Learning &amp; NEMA Safety
+        Phase 2 · Signal Optimization &amp; NEMA Safety
     </span>
 </div>
 """), unsafe_allow_html=True)
@@ -243,13 +243,13 @@ p2_c1, p2_c2, p2_c3 = st.columns(3)
 
 with p2_c1:
     st.markdown(sanitize_html(f"""
-    <div style="background: {t['card_bg']}; border: {t['card_border']}; border-radius: 12px; padding: 16px; margin-bottom: 8px; min-height: 146px; box-shadow: {t['card_shadow']};">
+    <div style="background: {t['card_bg']}; border: {t['card_border']}; border-radius: 12px; padding: 16px; margin-bottom: 8px; min-height: 136px; box-shadow: {t['card_shadow']};">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
             <span style="font-weight: 700; color: {t['title_color']}; font-size: 0.95rem;">Studio 2 · Signal Timing Plan</span>
             <span style="font-size: 0.68rem; padding: 2px 7px; border-radius: 6px; background: {t['phase2_tag_bg']}; color: {t['phase2_tag_text']}; border: 1px solid {t['phase2_tag_border']}; font-family: monospace; font-weight: 600;">OPTIMIZATION</span>
         </div>
         <div style="font-size: 0.82rem; color: {t['text_muted']}; line-height: 1.45; margin-bottom: 10px;">
-            Webster delay formula, dynamic cycle calculation, green split balancing, and 14-page certified Master Defense Thesis PDF.
+            Webster delay minimization, dynamic split balancing, and thesis reports.
         </div>
         <div style="display: flex; gap: 6px; font-size: 0.72rem; color: {t['text_color']}; font-family: monospace;">
             <span style="background: {t['badge_bg']}; padding: 3px 8px; border-radius: 6px; border: {t['badge_border']}; font-weight: 500;">Webster C₀</span>
@@ -262,13 +262,13 @@ with p2_c1:
 
 with p2_c2:
     st.markdown(sanitize_html(f"""
-    <div style="background: {t['card_bg']}; border: {t['card_border']}; border-radius: 12px; padding: 16px; margin-bottom: 8px; min-height: 146px; box-shadow: {t['card_shadow']};">
+    <div style="background: {t['card_bg']}; border: {t['card_border']}; border-radius: 12px; padding: 16px; margin-bottom: 8px; min-height: 136px; box-shadow: {t['card_shadow']};">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
             <span style="font-weight: 700; color: {t['title_color']}; font-size: 0.95rem;">Studio 4 · Deep RL Digital Twin</span>
             <span style="font-size: 0.68rem; padding: 2px 7px; border-radius: 6px; background: {t['phase2_tag_bg']}; color: {t['phase2_tag_text']}; border: 1px solid {t['phase2_tag_border']}; font-family: monospace; font-weight: 600;">AI CONTROL</span>
         </div>
         <div style="font-size: 0.82rem; color: {t['text_muted']}; line-height: 1.45; margin-bottom: 10px;">
-            Closed-loop SUMO co-simulation, PPO policy evaluation playground, real-time reward tracking, and queue dissipation metrics.
+            Closed-loop SUMO co-simulation and deep PPO policy evaluation.
         </div>
         <div style="display: flex; gap: 6px; font-size: 0.72rem; color: {t['text_color']}; font-family: monospace;">
             <span style="background: {t['badge_bg']}; padding: 3px 8px; border-radius: 6px; border: {t['badge_border']}; font-weight: 500;">TraCI Co-Sim</span>
@@ -281,13 +281,13 @@ with p2_c2:
 
 with p2_c3:
     st.markdown(sanitize_html(f"""
-    <div style="background: {t['card_bg']}; border: {t['card_border']}; border-radius: 12px; padding: 16px; margin-bottom: 8px; min-height: 146px; box-shadow: {t['card_shadow']};">
+    <div style="background: {t['card_bg']}; border: {t['card_border']}; border-radius: 12px; padding: 16px; margin-bottom: 8px; min-height: 136px; box-shadow: {t['card_shadow']};">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
             <span style="font-weight: 700; color: {t['title_color']}; font-size: 0.95rem;">Studio 5 · NEMA 8-Phase Studio</span>
             <span style="font-size: 0.68rem; padding: 2px 7px; border-radius: 6px; background: {t['phase2_tag_bg']}; color: {t['phase2_tag_text']}; border: 1px solid {t['phase2_tag_border']}; font-family: monospace; font-weight: 600;">SAFETY</span>
         </div>
         <div style="font-size: 0.82rem; color: {t['text_muted']}; line-height: 1.45; margin-bottom: 10px;">
-            Dual-ring 8-phase state machine with 4-barrier interlocks, deterministic yellow change + red clearance, and fail-safe watchdog.
+            Dual-ring 8-phase state machine with 4-barrier safety interlocks.
         </div>
         <div style="display: flex; gap: 6px; font-size: 0.72rem; color: {t['text_color']}; font-family: monospace;">
             <span style="background: {t['badge_bg']}; padding: 3px 8px; border-radius: 6px; border: {t['badge_border']}; font-weight: 500;">NEMA TS 2</span>
@@ -304,7 +304,7 @@ with p2_c3:
 st.markdown(sanitize_html(f"""
 <div style="background: {t['phase3_banner_bg']}; border-left: 3px solid {t['phase3_banner_bar']}; padding: 6px 14px; margin: 18px 0 10px 0; border-radius: 0 8px 8px 0; box-shadow: 0 1px 2px rgba(0,0,0,0.03);">
     <span style="font-size: 0.76rem; font-weight: 700; color: {t['phase3_banner_text']}; text-transform: uppercase; letter-spacing: 0.08em;">
-        Phase 3 · Arterial Corridor Multi-Intersection Coordination
+        Phase 3 · Arterial Corridor Coordination
     </span>
 </div>
 """), unsafe_allow_html=True)
@@ -316,7 +316,7 @@ st.markdown(sanitize_html(f"""
         <span style="font-size: 0.72rem; padding: 3px 9px; border-radius: 6px; background: {t['phase3_tag_bg']}; color: {t['phase3_tag_text']}; border: 1px solid {t['phase3_tag_border']}; font-family: monospace; font-weight: 600;">ARTERIAL NET</span>
     </div>
     <div style="font-size: 0.88rem; color: {t['text_muted']}; line-height: 1.5; margin-bottom: 12px;">
-        Robertson platoon dispersion co-simulation, Time-Space Diagram (TSD) progression bands, dynamic queue-flushing offset decrements, and sequential emergency preemption across 3 coordinated junctions (North Gate, Central Plaza, South Boulevard).
+        Robertson platoon dispersion, Time-Space progression bands, and multi-junction green-wave synchronization.
     </div>
     <div style="display: flex; gap: 8px; font-size: 0.74rem; color: {t['text_color']}; font-family: monospace;">
         <span style="background: {t['badge_bg']}; padding: 4px 10px; border-radius: 6px; border: {t['badge_border']}; font-weight: 500;">Robertson F=0.447</span>
@@ -335,7 +335,7 @@ st.divider()
 # 5. TIER 4: SUBSYSTEM TECHNICAL ARCHITECTURE & DEEP DIVES (ACCORDIONS)
 # ==============================================================================
 st.subheader("Subsystem Technical Architecture & Empirical Deep-Dives")
-st.caption("Deep engineering specifications, geometric routing schemes, pipeline data flows, and validated SUMO micro-simulation benchmarks folded into expandable consoles:")
+st.caption("Engineering specifications, geometric topologies, pipeline architecture, and SUMO benchmarks:")
 
 # Accordion 1: Perception Subsystem & Inspection Feeds
 with st.expander("🔍 Computer Vision & Edge Perception Subsystem Details", expanded=False):
@@ -370,14 +370,14 @@ with st.expander("🔍 Computer Vision & Edge Perception Subsystem Details", exp
                     Perception &amp; Tracking Architecture
                 </div>
                 <b>1. Detection Backbone:</b><br/>
-                • Fine-tuned YOLOv8n (805-image annotated validation split)<br/>
-                • Detection Accuracy: <b style="color: {'#10b981' if is_dark_mode() else '#047857'};">0.944 mAP@0.5</b> (+0.217 vs COCO baseline)<br/>
-                • 7 IRC:106 vehicle classes: Car, Motorcycle, Bus, Autorickshaw, Truck, Van, Tractor<br/><br/>
+                • Fine-tuned YOLOv8n (805-image validation split)<br/>
+                • Accuracy: <b style="color: {'#10b981' if is_dark_mode() else '#047857'};">0.944 mAP@0.5</b> (+21.7% vs COCO baseline)<br/>
+                • 7 IRC:106 vehicle classes<br/><br/>
                 <b>2. Kinematics &amp; Tracking:</b><br/>
-                • ByteTrack with Kalman motion prediction &amp; IoU matching<br/>
-                • True halted queues (&lt;5 km/h) separated from flowing traffic<br/><br/>
+                • ByteTrack with Kalman motion prediction<br/>
+                • Halted queues (&lt;5 km/h) separated from flowing traffic<br/><br/>
                 <b>3. Metric Homography &amp; Calibrations:</b><br/>
-                • 4-point homography Inverse Perspective Mapping (IPM) computing physical distance in meters ($m$)<br/>
+                • 4-point IPM homography computing physical distance ($m$)<br/>
                 • Dynamic headway calibrator: $s = 3600 / h$
             </div>
             """),

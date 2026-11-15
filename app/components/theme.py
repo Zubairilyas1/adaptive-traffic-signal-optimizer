@@ -16,6 +16,7 @@ from __future__ import annotations
 from typing import Any, Dict, List, Optional, Tuple
 
 import streamlit as st
+import streamlit.components.v1 as components
 
 
 def get_theme_mode() -> str:
@@ -35,7 +36,7 @@ def set_theme_mode(mode: str) -> None:
 
 
 def render_theme_toggle() -> str:
-    """Render an elegant, persistent Theme Mode toggle in the sidebar."""
+    """Render an elegant, persistent Theme Mode toggle in the sidebar with circular ripple reveal."""
     current = get_theme_mode()
     st.sidebar.markdown(sanitize_html("""
     <div style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 4px; opacity: 0.75;">
@@ -51,6 +52,106 @@ def render_theme_toggle() -> str:
         label_visibility="collapsed",
         key="app_theme_mode_radio_selector",
     )
+
+    # Circular Reveal Transition / Theme Ripple Injector
+    ripple_html = """
+    <script>
+    (function() {
+      try {
+        const pDoc = window.parent.document;
+        if (!pDoc) return;
+
+        if (!pDoc.getElementById('optiflow-ripple-styles')) {
+          const style = pDoc.createElement('style');
+          style.id = 'optiflow-ripple-styles';
+          style.textContent = `
+            .optiflow-theme-ripple {
+              position: fixed;
+              inset: 0;
+              width: 100vw;
+              height: 100vh;
+              pointer-events: none;
+              z-index: 99999999;
+              will-change: clip-path;
+            }
+          `;
+          pDoc.head.appendChild(style);
+        }
+
+        const stored = sessionStorage.getItem('optiflow_theme_ripple_data');
+        if (stored) {
+          sessionStorage.removeItem('optiflow_theme_ripple_data');
+          try {
+            const item = JSON.parse(stored);
+            if (Date.now() - item.time < 1400) {
+              const overlay = pDoc.createElement('div');
+              overlay.className = 'optiflow-theme-ripple';
+              overlay.style.backgroundColor = item.bg;
+              overlay.style.clipPath = 'circle(0px at ' + item.x + 'px ' + item.y + 'px)';
+              overlay.style.transition = 'clip-path 480ms cubic-bezier(0.22, 1, 0.36, 1)';
+              pDoc.body.appendChild(overlay);
+
+              requestAnimationFrame(() => {
+                overlay.style.clipPath = 'circle(' + item.maxRadius + 'px at ' + item.x + 'px ' + item.y + 'px)';
+                setTimeout(() => {
+                  overlay.style.transition = 'opacity 140ms ease-out';
+                  overlay.style.opacity = '0';
+                  setTimeout(() => { overlay.remove(); }, 150);
+                }, 440);
+              });
+            }
+          } catch(e) {}
+        }
+
+        if (!pDoc._optiflowRippleAttached) {
+          pDoc._optiflowRippleAttached = true;
+          pDoc.addEventListener('click', function(e) {
+            const radioLabel = e.target.closest('[data-testid="stRadio"] label');
+            if (!radioLabel) return;
+
+            const text = radioLabel.textContent || '';
+            let targetBg = null;
+            if (text.includes('Dark')) {
+              targetBg = '#090D16';
+            } else if (text.includes('Light')) {
+              targetBg = '#F8FAFC';
+            }
+
+            if (!targetBg) return;
+
+            const x = e.clientX || (window.parent.innerWidth / 2);
+            const y = e.clientY || 0;
+            const maxRadius = Math.hypot(
+              Math.max(x, window.parent.innerWidth - x),
+              Math.max(y, window.parent.innerHeight - y)
+            );
+
+            sessionStorage.setItem('optiflow_theme_ripple_data', JSON.stringify({
+              x: x,
+              y: y,
+              maxRadius: maxRadius,
+              bg: targetBg,
+              time: Date.now()
+            }));
+
+            const overlay = pDoc.createElement('div');
+            overlay.className = 'optiflow-theme-ripple';
+            overlay.style.backgroundColor = targetBg;
+            overlay.style.clipPath = 'circle(0px at ' + x + 'px ' + y + 'px)';
+            overlay.style.transition = 'clip-path 480ms cubic-bezier(0.22, 1, 0.36, 1)';
+            pDoc.body.appendChild(overlay);
+
+            requestAnimationFrame(() => {
+              overlay.style.clipPath = 'circle(' + maxRadius + 'px at ' + x + 'px ' + y + 'px)';
+            });
+          }, true);
+        }
+      } catch (err) {}
+    })();
+    </script>
+    """
+    components.html(ripple_html, height=0, width=0)
+
     new_mode = "light" if "Light" in chosen else "dark"
     if new_mode != current:
         st.session_state["theme_mode"] = new_mode

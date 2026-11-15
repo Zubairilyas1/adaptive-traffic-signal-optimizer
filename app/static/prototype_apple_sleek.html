@@ -58,6 +58,31 @@
       --shadow-apple: 0 4px 16px rgba(0, 0, 0, 0.4);
     }
 
+    /* ==========================================================================
+       CIRCULAR REVEAL THEME RIPPLE ANIMATION
+       ========================================================================== */
+    ::view-transition-old(root),
+    ::view-transition-new(root) {
+      animation: none;
+      mix-blend-mode: normal;
+    }
+    ::view-transition-old(root) {
+      z-index: 1;
+    }
+    ::view-transition-new(root) {
+      z-index: 999999;
+    }
+
+    .theme-ripple-overlay {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      pointer-events: none;
+      z-index: 999999;
+      will-change: clip-path;
+    }
+
     * {
       box-sizing: border-box;
       margin: 0;
@@ -2101,14 +2126,72 @@
 
         const themeBtn = document.getElementById('themeToggleBtn');
         if (themeBtn) {
-          themeBtn.addEventListener('click', () => {
+          themeBtn.addEventListener('click', (e) => {
             const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
             const nextTheme = isDark ? 'light' : 'dark';
-            document.documentElement.setAttribute('data-theme', nextTheme);
-            const iconEl = document.getElementById('themeToggleIcon');
-            const labelEl = document.getElementById('themeToggleLabel');
-            if (iconEl) iconEl.textContent = nextTheme === 'dark' ? '🌙' : '☀️';
-            if (labelEl) labelEl.textContent = nextTheme === 'dark' ? 'Dark Mode' : 'Light Mode';
+
+            // Calculate origin point (cursor click coordinates or button center)
+            const rect = themeBtn.getBoundingClientRect();
+            const x = (e && typeof e.clientX === 'number' && e.clientX > 0) ? e.clientX : (rect.left + rect.width / 2);
+            const y = (e && typeof e.clientY === 'number' && e.clientY > 0) ? e.clientY : (rect.top + rect.height / 2);
+
+            // Distance to farthest corner of the viewport
+            const maxRadius = Math.hypot(
+              Math.max(x, window.innerWidth - x),
+              Math.max(y, window.innerHeight - y)
+            );
+
+            const applyThemeChange = () => {
+              document.documentElement.setAttribute('data-theme', nextTheme);
+              const iconEl = document.getElementById('themeToggleIcon');
+              const labelEl = document.getElementById('themeToggleLabel');
+              if (iconEl) iconEl.textContent = nextTheme === 'dark' ? '🌙' : '☀️';
+              if (labelEl) labelEl.textContent = nextTheme === 'dark' ? 'Dark Mode' : 'Light Mode';
+            };
+
+            // Modern View Transitions API with circular clip-path reveal
+            if (document.startViewTransition) {
+              const transition = document.startViewTransition(() => {
+                applyThemeChange();
+              });
+
+              transition.ready.then(() => {
+                document.documentElement.animate(
+                  {
+                    clipPath: [
+                      `circle(0px at ${x}px ${y}px)`,
+                      `circle(${maxRadius}px at ${x}px ${y}px)`
+                    ]
+                  },
+                  {
+                    duration: 480,
+                    easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+                    pseudoElement: '::view-transition-new(root)'
+                  }
+                );
+              });
+            } else {
+              // High-performance ink drop ripple wave fallback
+              const overlay = document.createElement('div');
+              overlay.className = 'theme-ripple-overlay';
+              overlay.style.backgroundColor = nextTheme === 'dark' ? '#090D16' : '#F8FAFC';
+              overlay.style.clipPath = `circle(0px at ${x}px ${y}px)`;
+              overlay.style.transition = 'clip-path 480ms cubic-bezier(0.22, 1, 0.36, 1)';
+              document.body.appendChild(overlay);
+
+              // Force reflow
+              overlay.getBoundingClientRect();
+
+              // Expand outward like an ink drop wave
+              overlay.style.clipPath = `circle(${maxRadius}px at ${x}px ${y}px)`;
+
+              setTimeout(() => {
+                applyThemeChange();
+                overlay.style.transition = 'opacity 140ms ease-out';
+                overlay.style.opacity = '0';
+                setTimeout(() => overlay.remove(), 150);
+              }, 440);
+            }
           });
         }
 
