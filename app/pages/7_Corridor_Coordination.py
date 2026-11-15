@@ -33,7 +33,7 @@ render_header(
     title="Arterial Corridor Green-Wave Coordination Studio",
     subtitle="Multi-intersection synchronization with Robertson's platoon dispersion, dynamic offset tuning, and continuous green-wave progression.",
     badge_label="CORRIDOR GREEN-WAVE",
-    badge_color="teal",
+    badge_color="blue",
 )
 
 # ---------------------------------------------------------------------------
@@ -267,21 +267,22 @@ with tab_tsd:
         status = telem.junctions[j.junction_id]
         with col:
             coord_badge = "🟢 ARTERIAL GREEN" if status.is_coordinated_green else "🔴 CROSS / CLEARING"
-            badge_border = "#00f0ff" if status.is_coordinated_green else "#475569"
+            badge_border = "rgba(16, 185, 129, 0.4)" if status.is_coordinated_green else "rgba(255, 255, 255, 0.12)"
+            accent_color = "#34d399" if status.is_coordinated_green else "#f87171"
 
             st.markdown(f"""
-            <div style="background: #0d1424; border: 2px solid {badge_border}; border-radius: 8px; padding: 14px;">
-                <div style="display: flex; justify-content: space-between;">
-                    <span style="font-weight: 700; color: #fff; font-size: 1.1rem;">{j.name}</span>
-                    <span style="color: #00f0ff; font-weight: 800;">{j.junction_id}</span>
+            <div style="background: rgba(18, 25, 42, 0.72); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); border: 1px solid {badge_border}; border-radius: 16px; padding: 18px; box-shadow: 0 14px 34px -10px rgba(0, 0, 0, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.16);">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <span style="font-weight: 800; color: #fff; font-size: 1.05rem;">{j.name}</span>
+                    <span style="color: #60a5fa; font-weight: 800; background: rgba(37, 99, 235, 0.15); border: 1px solid rgba(96, 165, 250, 0.3); border-radius: 6px; padding: 2px 8px; font-size: 0.78rem;">{j.junction_id}</span>
                 </div>
-                <div style="margin-top: 8px; font-size: 0.9rem; color: #94a3b8;">
-                    Progression Offset: <b>{status.offset_s:.1f}s</b> (Eff: <b>{status.effective_offset_s:.1f}s</b>)<br>
-                    Ring 1 Phase: <b>P{status.ring1_phase}</b> [{status.ring1_interval}] ({status.ring1_elapsed_s:.1f}s)<br>
-                    Ring 2 Phase: <b>P{status.ring2_phase}</b> [{status.ring2_interval}] ({status.ring2_elapsed_s:.1f}s)<br>
-                    Waiting Queue: <b>{status.queue_m:.1f}m</b>
+                <div style="margin-top: 10px; font-size: 0.85rem; color: #94a3b8; line-height: 1.55;">
+                    Progression Offset: <b style="color: #fff;">{status.offset_s:.1f}s</b> (Eff: <b style="color: #60a5fa;">{status.effective_offset_s:.1f}s</b>)<br>
+                    Ring 1 Phase: <b style="color: #fff;">P{status.ring1_phase}</b> [{status.ring1_interval}] ({status.ring1_elapsed_s:.1f}s)<br>
+                    Ring 2 Phase: <b style="color: #fff;">P{status.ring2_phase}</b> [{status.ring2_interval}] ({status.ring2_elapsed_s:.1f}s)<br>
+                    Waiting Queue: <b style="color: #fbbf24;">{status.queue_m:.1f}m</b>
                 </div>
-                <div style="margin-top: 10px; font-weight: 700; color: {'#00f0ff' if status.is_coordinated_green else '#f87171'};">
+                <div style="margin-top: 12px; font-weight: 700; color: {accent_color}; font-size: 0.82rem; letter-spacing: 0.04em;">
                     {coord_badge}
                 </div>
             </div>
