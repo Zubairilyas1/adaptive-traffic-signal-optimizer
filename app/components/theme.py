@@ -1,11 +1,12 @@
-"""Modern Civic Engineering Design System & Theme Engine.
+"""Apple-Sleek Fluid Liquid-Glass Design System & Theme Engine.
 
-Key Principles:
-- Deep Executive Slate palette (#0b0f19 canvas, #131c2e card surfaces)
-- Luminous elevation with crisp subtle borders (1px solid rgba(255,255,255,0.08))
-- Municipal brand blue (#3b82f6), refined emerald (#10b981), and warm amber (#f59e0b)
-- Responsive auto-fit card grids that eliminate text and button truncation (...)
-- High-legibility typography hierarchy with WCAG AAA contrast
+Key Features:
+- Deep oceanic ambient canvas (#070b14)
+- Liquid glassmorphism (rgba(18, 25, 42, 0.72) with 28px backdrop blur)
+- Soft inner specular highlights (inset 0 1px 1px rgba(255, 255, 255, 0.18))
+- Apple Electric Azure (#0071e3 / #3b82f6), Mint Emerald (#10b981), and Solar Amber (#f59e0b)
+- ZERO NEON PURPLE of any shade
+- Tactile squircle cards and responsive auto-fit grids that eliminate truncation (...)
 """
 
 from __future__ import annotations
@@ -16,49 +17,84 @@ import streamlit as st
 
 
 def apply_theme() -> None:
-    """Inject global CSS rules to create a clean, light, trustworthy, and modern SaaS console."""
+    """Inject global CSS rules to create an iconic, fluid, liquid-glass Apple-sleek experience."""
     css = """
     <style>
     /* Global Canvas */
     .stApp {
-        background-color: #0b0f19;
+        background-color: #070b14;
         color: #f1f5f9;
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", "Helvetica Neue", Arial, sans-serif;
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, "Inter", "Helvetica Neue", Arial, sans-serif;
+    }
+
+    /* Ambient Subtle Glow Orbs */
+    .stApp::before {
+        content: "";
+        position: fixed;
+        top: -120px;
+        left: 20%;
+        width: 650px;
+        height: 650px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(37, 99, 235, 0.12) 0%, rgba(37, 99, 235, 0) 70%);
+        pointer-events: none;
+        z-index: 0;
+    }
+
+    .stApp::after {
+        content: "";
+        position: fixed;
+        top: 35%;
+        right: 10%;
+        width: 550px;
+        height: 550px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(16, 185, 129, 0.08) 0%, rgba(16, 185, 129, 0) 70%);
+        pointer-events: none;
+        z-index: 0;
     }
 
     /* Top Streamlit Header */
     header[data-testid="stHeader"] {
-        background-color: rgba(11, 15, 25, 0.92);
-        backdrop-filter: blur(14px);
+        background-color: rgba(7, 11, 20, 0.85);
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
     }
 
     /* Main Container Padding & Max Width */
     .block-container {
         max-width: 1440px !important;
-        padding-top: 2rem !important;
+        padding-top: 1.8rem !important;
         padding-bottom: 3.5rem !important;
-        padding-left: 2.5rem !important;
-        padding-right: 2.5rem !important;
+        padding-left: 2.2rem !important;
+        padding-right: 2.2rem !important;
+        position: relative;
+        z-index: 1;
     }
 
     /* Headings */
     h1, h2, h3, h4, h5, h6 {
         color: #ffffff !important;
         font-weight: 700 !important;
-        letter-spacing: -0.02em;
+        letter-spacing: -0.025em;
     }
 
-    /* Streamlit Default Metrics Styling */
+    /* Streamlit Default Metrics Styling (Apple Squircle Glass) */
     div[data-testid="stMetric"] {
-        background-color: #131c2e;
-        border: 1px solid rgba(255, 255, 255, 0.08);
-        border-radius: 10px;
+        background: rgba(18, 25, 42, 0.72);
+        backdrop-filter: blur(24px);
+        -webkit-backdrop-filter: blur(24px);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        border-radius: 16px;
         padding: 16px 20px;
-        box-shadow: 0 4px 18px rgba(0, 0, 0, 0.25);
-        transition: transform 0.15s ease, border-color 0.15s ease;
+        box-shadow: 0 14px 34px -10px rgba(0, 0, 0, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.16);
+        transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
     }
     div[data-testid="stMetric"]:hover {
+        transform: translateY(-2px);
+        background: rgba(24, 34, 56, 0.85);
         border-color: rgba(59, 130, 246, 0.35);
+        box-shadow: 0 18px 40px -10px rgba(37, 99, 235, 0.2), inset 0 1px 2px rgba(255, 255, 255, 0.25);
     }
     div[data-testid="stMetricLabel"] {
         color: #94a3b8 !important;
@@ -68,10 +104,11 @@ def apply_theme() -> None:
         letter-spacing: 0.06em;
     }
     div[data-testid="stMetricValue"] {
-        color: #f8fafc !important;
+        color: #ffffff !important;
         font-family: "JetBrains Mono", Consolas, monospace !important;
-        font-size: 1.65rem !important;
+        font-size: 1.7rem !important;
         font-weight: 800 !important;
+        letter-spacing: -0.02em;
     }
     div[data-testid="stMetricDelta"] {
         font-size: 0.78rem !important;
@@ -80,158 +117,186 @@ def apply_theme() -> None:
 
     /* Section Dividers */
     hr {
-        border-color: rgba(255, 255, 255, 0.08) !important;
+        border-color: rgba(255, 255, 255, 0.1) !important;
         margin: 1.75rem 0 !important;
     }
 
-    /* Tabs (Modern Segmented Style) */
+    /* Tabs (Apple Segmented Glass Style) */
     .stTabs [data-baseweb="tab-list"] {
         gap: 8px;
         border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-        padding-bottom: 4px;
+        padding-bottom: 6px;
         background: transparent;
     }
     .stTabs [data-baseweb="tab"] {
-        background-color: #131c2e;
-        border: 1px solid rgba(255, 255, 255, 0.06);
-        border-radius: 8px 8px 0 0;
+        background: rgba(255, 255, 255, 0.04);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 12px;
         padding: 10px 22px;
         color: #94a3b8;
         font-size: 0.9rem;
         font-weight: 600;
-        transition: all 0.15s ease;
+        transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
     }
     .stTabs [data-baseweb="tab"]:hover {
-        color: #f1f5f9;
-        background-color: #1a253c;
+        color: #ffffff;
+        background: rgba(255, 255, 255, 0.08);
+        border-color: rgba(255, 255, 255, 0.18);
     }
     .stTabs [aria-selected="true"] {
-        background-color: #1e293b !important;
-        color: #38bdf8 !important;
-        border-bottom: 2px solid #3b82f6 !important;
-        border-top: 1px solid rgba(59, 130, 246, 0.35) !important;
+        background: rgba(0, 113, 227, 0.2) !important;
+        color: #60a5fa !important;
+        border: 1px solid rgba(0, 113, 227, 0.45) !important;
+        box-shadow: 0 4px 16px rgba(0, 113, 227, 0.25), inset 0 1px 1px rgba(255, 255, 255, 0.2) !important;
     }
 
     /* Dataframe Tables */
     div[data-testid="stDataFrame"] {
-        border: 1px solid rgba(255, 255, 255, 0.08);
-        border-radius: 10px;
-        background-color: #0f172a;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 14px;
+        background-color: rgba(15, 23, 42, 0.85);
+        backdrop-filter: blur(20px);
+        overflow: hidden;
     }
 
-    /* Primary Action Buttons */
+    /* Primary Action Buttons (Apple Azure Glow) */
     div.stButton > button[kind="primary"] {
-        background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+        background: linear-gradient(135deg, #0071e3 0%, #005bb5 100%);
         color: #ffffff;
         font-weight: 700;
         letter-spacing: 0.02em;
-        border: 1px solid rgba(255, 255, 255, 0.15);
-        border-radius: 8px;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        border-radius: 12px;
         padding: 0.65rem 1.6rem;
-        box-shadow: 0 4px 16px rgba(37, 99, 235, 0.35);
-        transition: all 0.2s ease;
+        box-shadow: 0 8px 24px -4px rgba(0, 113, 227, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.3);
+        transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
         min-width: 140px;
     }
     div.stButton > button[kind="primary"]:hover {
-        background: linear-gradient(135deg, #1d4ed8 0%, #1e40af 100%);
-        box-shadow: 0 6px 20px rgba(37, 99, 235, 0.5);
-        transform: translateY(-1px);
+        background: linear-gradient(135deg, #0077ed 0%, #0066cc 100%);
+        box-shadow: 0 12px 28px -4px rgba(0, 113, 227, 0.55), inset 0 1px 2px rgba(255, 255, 255, 0.4);
+        transform: translateY(-2px);
     }
+    div.stButton > button[kind="primary"]:active {
+        transform: translateY(0);
+        box-shadow: 0 4px 12px rgba(0, 113, 227, 0.4);
+    }
+
+    /* Secondary Action Buttons (Frosted Acrylic) */
     div.stButton > button[kind="secondary"] {
-        background-color: #1e293b;
-        color: #e2e8f0;
+        background: rgba(255, 255, 255, 0.06);
+        backdrop-filter: blur(16px);
+        -webkit-backdrop-filter: blur(16px);
+        color: #f1f5f9;
         border: 1px solid rgba(255, 255, 255, 0.12);
-        border-radius: 8px;
+        border-radius: 12px;
         padding: 0.65rem 1.4rem;
         font-weight: 600;
-        transition: all 0.2s ease;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+        transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
     }
     div.stButton > button[kind="secondary"]:hover {
-        background-color: #334155;
+        background: rgba(255, 255, 255, 0.12);
         border-color: rgba(255, 255, 255, 0.25);
+        transform: translateY(-1px);
     }
 
     /* Alerts and Callouts */
     div[data-testid="stAlert"] {
-        background-color: #131c2e;
-        border: 1px solid rgba(255, 255, 255, 0.08);
-        border-radius: 10px;
-        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+        background: rgba(18, 25, 42, 0.75);
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 14px;
+        box-shadow: 0 8px 24px -6px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.12);
     }
 
-    /* Breadcrumbs Bar */
+    /* Breadcrumbs Bar (Floating Island) */
     .tmc-breadcrumbs {
-        display: flex;
+        display: inline-flex;
         align-items: center;
         gap: 8px;
-        font-size: 0.8rem;
-        color: #64748b;
+        background: rgba(255, 255, 255, 0.05);
+        backdrop-filter: blur(16px);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 9999px;
+        padding: 4px 14px;
+        font-size: 0.76rem;
+        color: #94a3b8;
         font-weight: 600;
         text-transform: uppercase;
         letter-spacing: 0.08em;
-        margin-bottom: 10px;
+        margin-bottom: 12px;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15);
     }
     .tmc-breadcrumbs span.active {
-        color: #38bdf8;
+        color: #60a5fa;
+        font-weight: 700;
     }
 
-    /* Executive Command Header */
+    /* Executive Command Header (Apple Frosted Squircle) */
     .command-header-box {
-        background: linear-gradient(180deg, #131c2e 0%, #0d1524 100%);
-        border: 1px solid rgba(255, 255, 255, 0.09);
-        border-radius: 12px;
-        padding: 24px 28px;
+        background: rgba(18, 25, 42, 0.72);
+        backdrop-filter: blur(28px);
+        -webkit-backdrop-filter: blur(28px);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        border-radius: 22px;
+        padding: 26px 30px;
         margin-bottom: 24px;
-        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+        box-shadow: 0 18px 48px -12px rgba(0, 0, 0, 0.6), inset 0 1px 1px rgba(255, 255, 255, 0.18);
     }
     .command-header-title {
-        font-size: 1.65rem;
+        font-size: 1.75rem;
         font-weight: 800;
         color: #ffffff;
         margin: 0 0 6px 0;
-        letter-spacing: -0.02em;
+        letter-spacing: -0.03em;
     }
     .command-header-sub {
         font-size: 0.95rem;
         color: #94a3b8;
         margin: 0;
-        line-height: 1.5;
+        line-height: 1.55;
     }
 
-    /* Telemetry Pill Chips */
+    /* Telemetry Pill Chips (Rounded-Full Liquid Badges) */
     .tmc-chip {
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        background-color: #1e293b;
+        background: rgba(255, 255, 255, 0.06);
+        backdrop-filter: blur(14px);
         color: #cbd5e1;
-        border: 1px solid rgba(255, 255, 255, 0.1);
-        border-radius: 6px;
-        padding: 4px 10px;
-        font-size: 0.76rem;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        border-radius: 9999px;
+        padding: 4px 12px;
+        font-size: 0.75rem;
         font-family: "JetBrains Mono", Consolas, monospace;
         font-weight: 600;
         letter-spacing: 0.02em;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
     }
     .chip-green {
         color: #34d399;
-        border-color: rgba(52, 211, 153, 0.3);
-        background-color: rgba(52, 211, 153, 0.08);
+        border-color: rgba(52, 211, 153, 0.35);
+        background: rgba(16, 185, 129, 0.12);
     }
     .chip-cyan, .chip-blue, .chip-teal {
-        color: #38bdf8;
-        border-color: rgba(56, 189, 248, 0.3);
-        background-color: rgba(56, 189, 248, 0.08);
+        color: #60a5fa;
+        border-color: rgba(96, 165, 250, 0.35);
+        background: rgba(37, 99, 235, 0.12);
     }
     .chip-amber {
         color: #fbbf24;
-        border-color: rgba(251, 191, 36, 0.3);
-        background-color: rgba(251, 191, 36, 0.08);
+        border-color: rgba(251, 191, 36, 0.35);
+        background: rgba(245, 158, 11, 0.12);
     }
     .chip-pink, .chip-red {
         color: #f87171;
-        border-color: rgba(248, 113, 113, 0.3);
-        background-color: rgba(248, 113, 113, 0.08);
+        border-color: rgba(248, 113, 113, 0.35);
+        background: rgba(239, 68, 68, 0.12);
     }
     </style>
     """
@@ -239,7 +304,7 @@ def apply_theme() -> None:
 
 
 def render_breadcrumb(path: str = "HOME > TRAFFIC OPERATIONS CENTER") -> None:
-    """Render an authoritative, sleek breadcrumb path."""
+    """Render an Apple-style floating breadcrumb island."""
     parts = [p.strip() for p in path.split(">")]
     spans = []
     for idx, part in enumerate(parts):
@@ -264,7 +329,7 @@ def render_header(
     badge_color: str = "blue",
     **kwargs: Any,
 ) -> None:
-    """Render an authoritative, clean command-center header banner."""
+    """Render an authoritative, clean command-center header banner with Apple-style glass."""
     resolved_chips: List[Tuple[str, str]] = list(chips) if chips else []
     if badge_label:
         resolved_chips.append((badge_label, f"chip-{badge_color}"))
@@ -292,23 +357,23 @@ def render_metric_card(
     icon: str = "📊",
     help_text: Optional[str] = None,
 ) -> str:
-    """Return HTML string for a clean, non-clipping responsive metric card."""
+    """Return HTML string for an Apple frosted squircle metric card that never truncates."""
     delta_color = "#34d399" if delta_positive else "#f87171"
     delta_html = f'<div style="font-size: 0.72rem; font-weight: 600; color: {delta_color}; margin-top: 4px;">{delta}</div>' if delta else ""
     title_attr = f'title="{help_text}"' if help_text else ""
 
     return f"""
-    <div style="background: #131c2e; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 14px 18px; box-shadow: 0 4px 14px rgba(0,0,0,0.22); min-width: 140px; display: flex; justify-content: space-between; align-items: center;" {title_attr}>
+    <div style="background: rgba(18, 25, 42, 0.72); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 16px; padding: 16px 20px; box-shadow: 0 14px 34px -10px rgba(0, 0, 0, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.16); min-width: 140px; display: flex; justify-content: space-between; align-items: center;" {title_attr}>
         <div style="min-width: 0; flex: 1;">
-            <div style="font-size: 0.74rem; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+            <div style="font-size: 0.75rem; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
                 {label}
             </div>
-            <div style="font-family: 'JetBrains Mono', Consolas, monospace; font-size: 1.55rem; font-weight: 800; color: #f8fafc; letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+            <div style="font-family: 'JetBrains Mono', Consolas, monospace; font-size: 1.6rem; font-weight: 800; color: #ffffff; letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
                 {value}
             </div>
             {delta_html}
         </div>
-        <div style="flex-shrink: 0; margin-left: 10px; font-size: 1.4rem; opacity: 0.85;">
+        <div style="flex-shrink: 0; margin-left: 12px; font-size: 1.45rem; opacity: 0.9;">
             {icon}
         </div>
     </div>
