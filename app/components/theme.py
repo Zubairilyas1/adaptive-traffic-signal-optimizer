@@ -312,20 +312,24 @@ def render_metric_card(
     delta_positive: bool = True,
     icon: Optional[str] = None,
     help_text: Optional[str] = None,
+    domain: Optional[str] = None,
 ) -> str:
-    """Return HTML string for a Swiss-precision matte metric card that never truncates."""
+    """Return HTML string for a Swiss-precision matte metric card with domain grouping."""
     delta_color = "#10b981" if delta_positive else "#ef4444"
     delta_html = f'<div style="font-size: 0.72rem; font-weight: 600; color: {delta_color}; margin-top: 4px;">{delta}</div>' if delta else ""
     title_attr = f'title="{help_text}"' if help_text else ""
-    icon_html = f'<div style="flex-shrink: 0; margin-left: 12px; font-size: 1.25rem; opacity: 0.75;">{icon}</div>' if icon else ""
+    has_icon = icon is not None and str(icon).strip() not in ("", "None")
+    icon_html = f'<div style="flex-shrink: 0; margin-left: 12px; font-size: 1.25rem; opacity: 0.75;">{icon}</div>' if has_icon else ""
+    domain_html = f'<div style="font-size: 0.65rem; font-weight: 700; color: #60a5fa; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 3px;">{domain}</div>' if domain else ""
 
     return f"""
-    <div style="background: #111625; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 16px 20px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35); min-width: 140px; display: flex; justify-content: space-between; align-items: center;" {title_attr}>
+    <div style="background: #111625; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 14px 18px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35); min-width: 140px; display: flex; justify-content: space-between; align-items: center;" {title_attr}>
         <div style="min-width: 0; flex: 1;">
-            <div style="font-size: 0.72rem; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+            {domain_html}
+            <div style="font-size: 0.72rem; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
                 {label}
             </div>
-            <div style="font-family: 'JetBrains Mono', Consolas, monospace; font-size: 1.65rem; font-weight: 700; color: #ffffff; letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+            <div style="font-family: 'JetBrains Mono', Consolas, monospace; font-size: 1.55rem; font-weight: 700; color: #ffffff; letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
                 {value}
             </div>
             {delta_html}
@@ -345,11 +349,12 @@ def render_kpi_grid(cards: List[Dict[str, Any]]) -> None:
             delta_positive=c.get("delta_positive", True),
             icon=c.get("icon"),
             help_text=c.get("help"),
+            domain=c.get("domain"),
         )
         for c in cards
     ]
     grid_html = f"""
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 20px;">
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-bottom: 20px;">
         {"".join(cards_html)}
     </div>
     """

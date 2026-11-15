@@ -25,13 +25,13 @@
     ::-webkit-scrollbar { display: none; }
   </style>
 </head>
-<body class="p-3 select-none">
+<body class="p-2 select-none">
 
   <!-- Interactive Digital Twin Root Container -->
-  <div class="matte-panel p-4 flex flex-col gap-3">
+  <div class="matte-panel p-3.5 flex flex-col gap-2.5">
     
     <!-- Zone 1: Control & Operational Parameter Strip -->
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/10">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2.5 border-b border-white/10">
       <div>
         <div class="flex items-center gap-2">
           <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
@@ -42,31 +42,31 @@
       </div>
 
       <!-- Controls Group -->
-      <div class="flex flex-wrap items-center gap-2.5">
-        <div class="flex items-center gap-2 bg-[#0d121f] px-2.5 py-1.5 rounded-lg border border-white/10">
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="flex items-center gap-2 bg-[#0d121f] px-2.5 py-1 rounded-lg border border-white/10">
           <label class="text-[11px] font-semibold text-slate-300">Design Speed:</label>
           <input type="range" id="speedSlider" min="30" max="60" value="45" step="5" class="w-16 slider-fluid" oninput="updateSpeed(this.value)">
           <span class="text-[11px] font-mono font-bold text-blue-400" id="speedVal">45 km/h</span>
         </div>
 
-        <div class="flex items-center gap-2 bg-[#0d121f] px-2.5 py-1.5 rounded-lg border border-white/10">
+        <div class="flex items-center gap-2 bg-[#0d121f] px-2.5 py-1 rounded-lg border border-white/10">
           <label class="text-[11px] font-semibold text-slate-300">Queue Depth:</label>
           <input type="range" id="queueSlider" min="0" max="50" value="15" step="5" class="w-16 slider-fluid" oninput="updateQueue(this.value)">
           <span class="text-[11px] font-mono font-bold text-amber-400" id="queueVal">15m</span>
         </div>
 
-        <button onclick="toggleAnimation()" id="playPauseBtn" class="bg-[#182032] hover:bg-[#202b42] text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition-all border border-white/10 active:scale-95">
+        <button onclick="toggleAnimation()" id="playPauseBtn" class="bg-[#182032] hover:bg-[#202b42] text-white px-2.5 py-1 rounded-lg text-xs font-semibold transition-all border border-white/10 active:scale-95">
           <span id="playIcon">❚❚</span> <span id="playText">Pause</span>
         </button>
 
-        <button onclick="triggerEmergencyWave()" class="bg-amber-600 hover:bg-amber-500 text-white font-semibold px-3 py-1.5 rounded-lg text-xs shadow-sm transition-all active:scale-95">
+        <button onclick="triggerEmergencyWave()" class="bg-amber-600 hover:bg-amber-500 text-white font-semibold px-2.5 py-1 rounded-lg text-xs shadow-sm transition-all active:scale-95">
           Dispatch Preemption
         </button>
       </div>
     </div>
 
     <!-- Zone 2: Live Arterial Simulation Viewport (Canvas) -->
-    <div class="relative w-full h-[280px] bg-[#0c101c] rounded-xl overflow-hidden border border-white/5">
+    <div class="relative w-full h-[250px] bg-[#0c101c] rounded-xl overflow-hidden border border-white/5">
       <canvas id="corridorCanvas" class="w-full h-full block"></canvas>
       
       <!-- Live HUD Overlay Ticker -->
