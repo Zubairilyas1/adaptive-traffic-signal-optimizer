@@ -13,7 +13,7 @@ import pandas as pd
 import streamlit as st
 
 from app.components.state import init_state
-from app.components.theme import apply_theme, render_breadcrumb, render_header, render_kpi_grid
+from app.components.theme import apply_theme, render_breadcrumb, render_header, render_kpi_grid, sanitize_html
 from src.decision.nema_dual_ring import (
     NEMADecision,
     NEMADualRingController,
@@ -125,7 +125,7 @@ with tab_viz:
         cfg1 = curr_dec.configs[p1]
         c1 = _interval_color(int1)
 
-        st.markdown(f"""
+        st.markdown(sanitize_html(f"""
         <div style="background: #111625; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 18px; margin-bottom: 12px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);">
             <div style="display: flex; justify-content: space-between; align-items: center;">
                 <span style="font-size: 1.15rem; font-weight: 700; color: #ffffff;">Phase {p1.value}: {p1.name}</span>
@@ -138,27 +138,20 @@ with tab_viz:
                 <div style="background: {c1}; width: {min(100.0, (curr_dec.ring1_elapsed_s / cfg1.max_green_s) * 100):.1f}%; height: 100%; border-radius: 3px;"></div>
             </div>
         </div>
-        """, unsafe_allow_html=True)
+        """), unsafe_allow_html=True)
 
         st.markdown("**Ring 1 Sequential Loop:** `Phase 1 (SB Left)` ➔ `Phase 2 (NB Thru)` ❚❚ **[BARRIER]** ❚❚ `Phase 3 (WB Left)` ➔ `Phase 4 (EB Thru)`")
 
     with col_bar:
-        st.markdown("<div style='text-align: center; padding-top: 36px;'>", unsafe_allow_html=True)
         if curr_dec.ring1_interval == PhaseInterval.RED_HOLD or curr_dec.ring2_interval == PhaseInterval.RED_HOLD:
-            st.markdown(
-                """<div style="background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 8px; padding: 12px 6px; text-align: center; color: #fca5a5; font-size: 0.75rem; font-weight: 700; line-height: 1.4;">
-                BARRIER<br>LOCKED
-                </div>""",
-                unsafe_allow_html=True,
-            )
+            badge_html = """<div style="background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 8px; padding: 12px 6px; text-align: center; color: #fca5a5; font-size: 0.75rem; font-weight: 700; line-height: 1.4;">BARRIER<br>LOCKED</div>"""
         else:
-            st.markdown(
-                """<div style="background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 8px; padding: 12px 6px; text-align: center; color: #6ee7b7; font-size: 0.75rem; font-weight: 700; line-height: 1.4;">
-                STAGE<br>ACTIVE
-                </div>""",
-                unsafe_allow_html=True,
-            )
-        st.markdown("</div>", unsafe_allow_html=True)
+            badge_html = """<div style="background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 8px; padding: 12px 6px; text-align: center; color: #6ee7b7; font-size: 0.75rem; font-weight: 700; line-height: 1.4;">STAGE<br>ACTIVE</div>"""
+        st.markdown(sanitize_html(f"""
+        <div style="text-align: center; padding-top: 36px;">
+            {badge_html}
+        </div>
+        """), unsafe_allow_html=True)
 
     with col_r2:
         st.markdown("#### Ring 2 (Bottom)")
@@ -167,7 +160,7 @@ with tab_viz:
         cfg2 = curr_dec.configs[p2]
         c2 = _interval_color(int2)
 
-        st.markdown(f"""
+        st.markdown(sanitize_html(f"""
         <div style="background: #111625; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 18px; margin-bottom: 12px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);">
             <div style="display: flex; justify-content: space-between; align-items: center;">
                 <span style="font-size: 1.15rem; font-weight: 700; color: #ffffff;">Phase {p2.value}: {p2.name}</span>
@@ -180,7 +173,7 @@ with tab_viz:
                 <div style="background: {c2}; width: {min(100.0, (curr_dec.ring2_elapsed_s / cfg2.max_green_s) * 100):.1f}%; height: 100%; border-radius: 3px;"></div>
             </div>
         </div>
-        """, unsafe_allow_html=True)
+        """), unsafe_allow_html=True)
 
         st.markdown("**Ring 2 Sequential Loop:** `Phase 5 (NB Left)` ➔ `Phase 6 (SB Thru)` ❚❚ **[BARRIER]** ❚❚ `Phase 7 (EB Left)` ➔ `Phase 8 (WB Thru)`")
 
@@ -329,12 +322,12 @@ with tab_matrix:
     for idx, (ch, name) in enumerate(zip(tls_str, link_names)):
         col = cols_grid[idx % 6]
         bg_col = "#22c55e" if ch == "G" else ("#eab308" if ch == "y" else "#ef4444")
-        col.markdown(f"""
+        col.markdown(sanitize_html(f"""
         <div style="background: #111625; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 6px; padding: 10px; text-align: center; margin-bottom: 8px;">
             <div style="font-size: 0.75rem; color: #94a3b8; height: 32px; overflow: hidden;">{name}</div>
             <div style="background: {bg_col}; color: #000; font-weight: 700; font-size: 1.25rem; border-radius: 4px; margin-top: 4px;">{ch}</div>
         </div>
-        """, unsafe_allow_html=True)
+        """), unsafe_allow_html=True)
 
     st.markdown(f"**SUMO Signal String (12 Links):** `{tls_str}`")
 

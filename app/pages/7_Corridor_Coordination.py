@@ -16,7 +16,7 @@ import pandas as pd
 import streamlit as st
 
 from app.components.state import init_state
-from app.components.theme import apply_theme, render_breadcrumb, render_header, render_kpi_grid
+from app.components.theme import apply_theme, render_breadcrumb, render_header, render_kpi_grid, sanitize_html
 from src.decision.corridor_coordinator import (
     CorridorCoordinator,
     CorridorTelemetry,
@@ -270,7 +270,7 @@ with tab_tsd:
             badge_border = "rgba(16, 185, 129, 0.4)" if status.is_coordinated_green else "rgba(255, 255, 255, 0.08)"
             accent_color = "#10b981" if status.is_coordinated_green else "#ef4444"
 
-            st.markdown(f"""
+            st.markdown(sanitize_html(f"""
             <div style="background: #111625; border: 1px solid {badge_border}; border-radius: 10px; padding: 18px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);">
                 <div style="display: flex; justify-content: space-between; align-items: center;">
                     <span style="font-weight: 700; color: #fff; font-size: 1.05rem;">{j.name}</span>
@@ -286,7 +286,7 @@ with tab_tsd:
                     {coord_badge}
                 </div>
             </div>
-            """, unsafe_allow_html=True)
+            """), unsafe_allow_html=True)
 
 # ---------------------------------------------------------------------------
 # TAB 2: Corridor Preemption & Queue Clearance
@@ -403,7 +403,7 @@ with tab_audit:
     """)
 
     st.markdown("---")
-    st.markdown("""
+    st.markdown(sanitize_html("""
     <div style="background: #111625; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 22px 26px; margin: 18px 0; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
             <div style="font-size: 1.25rem; font-weight: 700; color: #ffffff;">Official Master Engineering Defense Thesis</div>
@@ -413,7 +413,7 @@ with tab_audit:
             Formal publication-grade academic defense whitepaper compiling all mathematical derivations (Webster, HCM PCU, Homography IPM, NEMA TS2 Dual-Ring, Robertson's Platoon Dispersion 1969), system architectures, paired simulation benchmarks, and the 12-question Examiner Counter-Attack Defense Matrix.
         </div>
     </div>
-    """, unsafe_allow_html=True)
+    """), unsafe_allow_html=True)
 
     thesis_pdf_path = Path("reports/OptiFlow_Master_Engineering_Thesis.pdf")
     if not thesis_pdf_path.exists():

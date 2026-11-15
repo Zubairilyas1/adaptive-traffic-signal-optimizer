@@ -14,7 +14,7 @@ import pandas as pd
 import streamlit as st
 
 from app.components.state import init_state
-from app.components.theme import apply_theme, render_breadcrumb, render_header, render_kpi_grid
+from app.components.theme import apply_theme, render_breadcrumb, render_header, render_kpi_grid, sanitize_html
 from src.decision.fail_safe import HealthState
 from src.inference.live_cctv_worker import (
     LiveCCTVWorker,
@@ -220,28 +220,28 @@ with tab_view:
 
         with c_r1:
             p1_name = NEMA_8_MOVEMENTS.get(telem.ring1_phase, f"Phase {telem.ring1_phase}")
-            st.markdown(f"""
+            st.markdown(sanitize_html(f"""
             <div style="background: #111625; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 12px;">
                 <div style="font-weight: 700; color: #60a5fa;">RING 1: {p1_name}</div>
                 <div style="font-size: 1.1rem; margin-top: 4px; color: #fff;">
                     Status: <b>{telem.ring1_interval}</b> ({telem.ring1_elapsed_s:.1f}s elapsed)
                 </div>
             </div>
-            """, unsafe_allow_html=True)
+            """), unsafe_allow_html=True)
 
         with c_r2:
             p2_name = NEMA_8_MOVEMENTS.get(telem.ring2_phase, f"Phase {telem.ring2_phase}")
-            st.markdown(f"""
+            st.markdown(sanitize_html(f"""
             <div style="background: #111625; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 12px;">
                 <div style="font-weight: 700; color: #10b981;">RING 2: {p2_name}</div>
                 <div style="font-size: 1.1rem; margin-top: 4px; color: #fff;">
                     Status: <b>{telem.ring2_interval}</b> ({telem.ring2_elapsed_s:.1f}s elapsed)
                 </div>
             </div>
-            """, unsafe_allow_html=True)
+            """), unsafe_allow_html=True)
 
         with c_bar:
-            st.markdown(f"""
+            st.markdown(sanitize_html(f"""
             <div style="background: #111625; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 12px;">
                 <div style="font-weight: 700; color: #94a3b8;">BARRIER & TLS MATRIX</div>
                 <div style="font-size: 0.95rem; margin-top: 4px; color: #fff;">
@@ -249,7 +249,7 @@ with tab_view:
                     SUMO TLS: <code style="color: #60a5fa;">{telem.tls_state_12}</code>
                 </div>
             </div>
-            """, unsafe_allow_html=True)
+            """), unsafe_allow_html=True)
 
         # Refresh trigger button
         if st.button("Poll / Refresh Viewport Frame", use_container_width=True):
@@ -328,7 +328,7 @@ with tab_charts:
             st.bar_chart(df_metrics.set_index("Phase")["PCU Demand"], color="#2563eb")
 
         st.markdown("#### Live RL Decision Rationale")
-        st.markdown(f"""
+        st.markdown(sanitize_html(f"""
         <div style="background: #111625; border-left: 4px solid #2563eb; border-radius: 4px; padding: 12px;">
             <div style="font-weight: 700; color: #60a5fa; font-size: 1.05rem;">
                 Action: {telem.latest_action_name} | Step Reward: {telem.latest_reward:+.3f}
@@ -337,6 +337,6 @@ with tab_charts:
                 Rationale: <i>{telem.latest_rationale}</i>
             </div>
         </div>
-        """, unsafe_allow_html=True)
+        """), unsafe_allow_html=True)
     else:
         st.info("Start camera stream to view live queue depth distributions and RL rationale.")

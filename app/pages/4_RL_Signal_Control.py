@@ -23,7 +23,7 @@ import streamlit as st
 
 from app.components.cards import render_executive_kpi_card_row, show_disclaimer
 from app.components.state import init_state
-from app.components.theme import apply_theme, render_breadcrumb, render_header
+from app.components.theme import apply_theme, render_breadcrumb, render_header, sanitize_html
 from src import config
 from src.db.database import log_digital_twin_step, query_digital_twin_logs
 from src.rl.live_policy import (
@@ -234,7 +234,7 @@ with tab_twin:
 
         # Perception Stream Stats
         st.markdown(
-            f"""
+            sanitize_html(f"""
             <div style="background: #111625; border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 14px; margin-top: 10px;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
                     <span style="font-size: 0.85rem; font-weight: 700; color: #f8fafc;">Camera Stream Status</span>
@@ -247,7 +247,7 @@ with tab_twin:
                     • Stream Clock Alignment: <b style="color: #10b981;">0.00s drift</b>
                 </div>
             </div>
-            """,
+            """),
             unsafe_allow_html=True,
         )
 
@@ -282,7 +282,7 @@ with tab_twin:
         q_sumo = telem.queues_sumo if telem else {"N": 0, "S": 0, "E": 0, "W": 0}
 
         # 2D Intersection Schematic Canvas in SVG
-        schematic_svg = f"""
+        schematic_svg = sanitize_html(f"""
         <div style="background: #090e1a; border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 10px; display: flex; justify-content: center;">
             <svg width="340" height="260" viewBox="0 0 340 260" style="max-width: 100%;">
                 <!-- Road Corridors -->
@@ -324,7 +324,7 @@ with tab_twin:
                 <text x="305" y="114" fill="#00f0ff" font-size="11" font-weight="700" text-anchor="middle">Q: {q_sumo.get('E', 0)}</text>
             </svg>
         </div>
-        """
+        """)
         st.markdown(schematic_svg, unsafe_allow_html=True)
 
     # Executive KPI Summary Banner
@@ -436,11 +436,11 @@ with tab_playground:
 
     st.markdown("##### Standardized 6D Observation Vector ($s_t$)")
     st.markdown(
-        f"""
+        sanitize_html(f"""
         <div style="background: #090e1a; border: 1px solid rgba(0, 240, 255, 0.25); border-radius: 8px; padding: 12px; font-family: 'JetBrains Mono', Consolas, monospace; font-size: 0.88rem; color: #00f0ff;">
             [ Q_N={obs_6d[0]:.2f}, Q_S={obs_6d[1]:.2f}, Q_E={obs_6d[2]:.2f}, Q_W={obs_6d[3]:.2f}, Phase={obs_6d[4]:.0f}, Green_Ratio={obs_6d[5]:.2f} ]
         </div>
-        """,
+        """),
         unsafe_allow_html=True,
     )
 
@@ -455,7 +455,7 @@ with tab_playground:
 
     with d_col1:
         st.markdown(
-            f"""
+            sanitize_html(f"""
             <div style="background: #111625; border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 16px; min-height: 220px;">
                 <div style="font-size: 0.72rem; font-weight: 700; color: #94a3b8; text-transform: uppercase;">1. Fixed-Time Baseline</div>
                 <div style="font-size: 1.25rem; font-weight: 700; color: #ffffff; margin-top: 4px;">Pre-Timed Plan</div>
@@ -471,7 +471,7 @@ with tab_playground:
                     Confidence: 100% (Deterministic)
                 </div>
             </div>
-            """,
+            """),
             unsafe_allow_html=True,
         )
 
@@ -496,7 +496,7 @@ with tab_playground:
 
     with d_col2:
         st.markdown(
-            f"""
+            sanitize_html(f"""
             <div style="background: #111625; border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 16px; min-height: 220px;">
                 <div style="font-size: 0.72rem; font-weight: 700; color: #94a3b8; text-transform: uppercase;">2. Rule-Based Actuator</div>
                 <div style="font-size: 1.25rem; font-weight: 700; color: #ffffff; margin-top: 4px;">Dynamic Gap/Max</div>
@@ -512,7 +512,7 @@ with tab_playground:
                     Margin Threshold: 2.0 veh
                 </div>
             </div>
-            """,
+            """),
             unsafe_allow_html=True,
         )
 
@@ -536,7 +536,7 @@ with tab_playground:
 
     with d_col3:
         st.markdown(
-            f"""
+            sanitize_html(f"""
             <div style="background: #111625; border: 1px solid rgba(37, 99, 235, 0.4); border-radius: 10px; padding: 16px; min-height: 220px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);">
                 <div style="font-size: 0.72rem; font-weight: 700; color: #60a5fa; text-transform: uppercase;">3. Neural PPO Agent</div>
                 <div style="font-size: 1.25rem; font-weight: 700; color: #ffffff; margin-top: 4px;">Deep Actor-Critic</div>
@@ -552,7 +552,7 @@ with tab_playground:
                     Policy Confidence: <b>{ppo_conf*100:.1f}%</b> [Hold: {ppo_probs[0]*100:.1f}% | Switch: {ppo_probs[1]*100:.1f}%]
                 </div>
             </div>
-            """,
+            """),
             unsafe_allow_html=True,
         )
 

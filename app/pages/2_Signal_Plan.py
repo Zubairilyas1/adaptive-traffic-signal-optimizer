@@ -19,7 +19,7 @@ from app.components.cards import (
     show_disclaimer,
 )
 from app.components.state import get_intersection, init_state
-from app.components.theme import apply_theme, render_breadcrumb, render_header
+from app.components.theme import apply_theme, render_breadcrumb, render_header, sanitize_html
 from app.utils import delay_csv, delay_records, plan_csv, plan_pdf, plan_records
 from src import config
 from src.decision.dual_regime import OptimizationRegime
@@ -42,7 +42,7 @@ render_header(
 
 counts = st.session_state.get("counts")
 if counts is None:
-    st.markdown("""
+    st.markdown(sanitize_html("""
     <div style="background: #111625; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 26px; text-align: center; margin: 16px 0 24px 0; box-shadow: 0 4px 16px rgba(0,0,0,0.3);">
         <div style="font-size: 1.25rem; font-weight: 700; color: #ffffff; margin-bottom: 8px;">Explore Adaptive Signal Timing Optimization</div>
         <div style="font-size: 0.9rem; color: #94a3b8; max-width: 620px; margin: 0 auto 20px auto; line-height: 1.5;">
@@ -50,7 +50,7 @@ if counts is None:
             Inspect Webster three-term delay models, PCU saturation curves, and real-time green allocations.
         </div>
     </div>
-    """, unsafe_allow_html=True)
+    """), unsafe_allow_html=True)
 
     c_btn1, c_btn2, c_btn3 = st.columns([1, 2, 1])
     with c_btn2:

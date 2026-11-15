@@ -13,6 +13,8 @@ except ImportError:
 import pandas as pd
 import streamlit as st
 
+from app.components.theme import sanitize_html
+
 
 DISCLAIMER_TEXT = (
     "Research prototype for autonomous signal timing estimation. "
@@ -22,12 +24,12 @@ DISCLAIMER_TEXT = (
 
 def show_disclaimer() -> None:
     """Render a clean, professional engineering advisory notice in the footer."""
-    html = f"""
+    html = sanitize_html(f"""
     <div style="margin-top: 2.5rem; padding: 14px 18px; background: #111625; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; font-size: 0.82rem; color: #94a3b8; display: flex; align-items: center; gap: 12px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);">
         <span style="color: #f59e0b; font-weight: 700; font-size: 0.85rem; letter-spacing: 0.04em;">ADVISORY:</span>
         <span><b>Engineering Notice:</b> {DISCLAIMER_TEXT}</span>
     </div>
-    """
+    """)
     st.markdown(html, unsafe_allow_html=True)
 
 
@@ -82,7 +84,7 @@ def render_signal_light_widget(plan, intersection) -> None:
         green_color = "#10b981" if is_active else "#0e1f18"
         border_highlight = "1px solid #10b981" if is_active else "1px solid rgba(255, 255, 255, 0.08)"
 
-        html_code = f"""
+        html_code = sanitize_html(f"""
         <div style="background-color: #111625; border-radius: 8px; padding: 16px 12px; border: {border_highlight}; text-align: center; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
                 <span style="font-weight: 700; color: #f8fafc; font-size: 0.92rem;">{phase_name}</span>
@@ -106,6 +108,6 @@ def render_signal_light_widget(plan, intersection) -> None:
                 {'Active Green Phase' if is_active else 'Resting Red Phase'}
             </div>
         </div>
-        """
+        """)
         with cols[idx]:
             st.markdown(html_code, unsafe_allow_html=True)

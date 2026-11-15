@@ -260,6 +260,15 @@ def apply_theme() -> None:
     st.markdown(css, unsafe_allow_html=True)
 
 
+def sanitize_html(html_str: str) -> str:
+    """Strip all leading and trailing indentation from each line of HTML.
+
+    Prevents Markdown parsers from interpreting indented HTML lines (4+ spaces)
+    as indented code blocks (<pre><code>).
+    """
+    return "\n".join(line.strip() for line in html_str.splitlines() if line.strip())
+
+
 def render_breadcrumb(path: str = "HOME > TRAFFIC OPERATIONS CENTER") -> None:
     """Render a clean, minimal breadcrumb bar without emoji clutter."""
     parts = [p.strip() for p in path.split(">")]
@@ -269,11 +278,11 @@ def render_breadcrumb(path: str = "HOME > TRAFFIC OPERATIONS CENTER") -> None:
         cls = 'class="active"' if is_last else ""
         spans.append(f"<span {cls}>{part}</span>")
 
-    html = f"""
+    html = sanitize_html(f"""
     <div class="tmc-breadcrumbs">
         {" / ".join(spans)}
     </div>
-    """
+    """)
     st.markdown(html, unsafe_allow_html=True)
 
 
@@ -295,13 +304,13 @@ def render_header(
         chips_spans = [f'<span class="tmc-chip {style_class}">{text}</span>' for text, style_class in resolved_chips]
         chips_html = f'<div style="margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px;">{" ".join(chips_spans)}</div>'
 
-    html = f"""
+    html = sanitize_html(f"""
     <div class="command-header-box">
         <div class="command-header-title">{title}</div>
         <div class="command-header-sub">{subtitle}</div>
         {chips_html}
     </div>
-    """
+    """)
     st.markdown(html, unsafe_allow_html=True)
 
 
@@ -322,7 +331,7 @@ def render_metric_card(
     icon_html = f'<div style="flex-shrink: 0; margin-left: 12px; font-size: 1.25rem; opacity: 0.75;">{icon}</div>' if has_icon else ""
     domain_html = f'<div style="font-size: 0.65rem; font-weight: 700; color: #60a5fa; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 3px;">{domain}</div>' if domain else ""
 
-    return f"""
+    raw_html = f"""
     <div style="background: #111625; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 14px 18px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35); min-width: 140px; display: flex; justify-content: space-between; align-items: center;" {title_attr}>
         <div style="min-width: 0; flex: 1;">
             {domain_html}
@@ -337,6 +346,7 @@ def render_metric_card(
         {icon_html}
     </div>
     """
+    return sanitize_html(raw_html)
 
 
 def render_kpi_grid(cards: List[Dict[str, Any]]) -> None:
@@ -353,9 +363,9 @@ def render_kpi_grid(cards: List[Dict[str, Any]]) -> None:
         )
         for c in cards
     ]
-    grid_html = f"""
+    grid_html = sanitize_html(f"""
     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-bottom: 20px;">
-        {"".join(cards_html)}
+        {"\n".join(cards_html)}
     </div>
-    """
+    """)
     st.markdown(grid_html, unsafe_allow_html=True)

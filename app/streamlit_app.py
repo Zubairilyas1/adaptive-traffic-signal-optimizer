@@ -21,7 +21,7 @@ import streamlit.components.v1 as components
 
 from app.components.cards import show_disclaimer
 from app.components.state import init_state
-from app.components.theme import apply_theme, render_header, render_kpi_grid
+from app.components.theme import apply_theme, render_header, render_kpi_grid, sanitize_html
 from app.utils import demo_video_path, list_annotated_videos
 from src import config
 from src.decision.intersection import load_intersection
@@ -135,16 +135,16 @@ deck_col1, deck_col2 = st.columns(2)
 # DECK A: Perception, Surveillance & Field Enforcement
 # ------------------------------------------------------------------------------
 with deck_col1:
-    st.markdown("""
+    st.markdown(sanitize_html("""
     <div style="background: #0d121f; border-left: 3px solid #2563eb; padding: 6px 12px; margin-bottom: 12px; border-radius: 0 6px 6px 0;">
         <span style="font-size: 0.75rem; font-weight: 700; color: #60a5fa; text-transform: uppercase; letter-spacing: 0.08em;">
             Deck A · Field Perception &amp; Surveillance
         </span>
     </div>
-    """, unsafe_allow_html=True)
+    """), unsafe_allow_html=True)
 
     # Studio 1
-    st.markdown("""
+    st.markdown(sanitize_html("""
     <div style="background: #111625; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 14px 16px; margin-bottom: 8px;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
             <span style="font-weight: 700; color: #ffffff; font-size: 0.95rem;">Studio 1 · Intersection Video Analysis</span>
@@ -159,14 +159,14 @@ with deck_col1:
             <span style="background: #182032; padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.06);">SQLite WAL</span>
         </div>
     </div>
-    """, unsafe_allow_html=True)
+    """), unsafe_allow_html=True)
     if st.button("Launch Studio 1: Intersection Analysis →", key="btn_launch_s1", type="primary", use_container_width=True):
         st.switch_page("pages/1_Intersection_Analysis.py")
 
     st.markdown("<div style='height: 8px;'></div>", unsafe_allow_html=True)
 
     # Studio 3
-    st.markdown("""
+    st.markdown(sanitize_html("""
     <div style="background: #111625; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 14px 16px; margin-bottom: 8px;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
             <span style="font-weight: 700; color: #ffffff; font-size: 0.95rem;">Studio 3 · Perception Models &amp; Metrics</span>
@@ -181,14 +181,14 @@ with deck_col1:
             <span style="background: #182032; padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.06);">IRC:106 Standard</span>
         </div>
     </div>
-    """, unsafe_allow_html=True)
+    """), unsafe_allow_html=True)
     if st.button("Launch Studio 3: Model & Metrics →", key="btn_launch_s3", use_container_width=True):
         st.switch_page("pages/3_Model_and_Metrics.py")
 
     st.markdown("<div style='height: 8px;'></div>", unsafe_allow_html=True)
 
     # Studio 6
-    st.markdown("""
+    st.markdown(sanitize_html("""
     <div style="background: #111625; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 14px 16px; margin-bottom: 8px;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
             <span style="font-weight: 700; color: #ffffff; font-size: 0.95rem;">Studio 6 · Live CCTV &amp; RTSP Ingestion</span>
@@ -203,7 +203,7 @@ with deck_col1:
             <span style="background: #182032; padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.06);">&lt;28ms Socket Latency</span>
         </div>
     </div>
-    """, unsafe_allow_html=True)
+    """), unsafe_allow_html=True)
     if st.button("Launch Studio 6: Live CCTV Studio →", key="btn_launch_s6", use_container_width=True):
         st.switch_page("pages/6_Live_CCTV_Studio.py")
 
@@ -211,16 +211,16 @@ with deck_col1:
 # DECK B: Adaptive Control & Corridor Coordination
 # ------------------------------------------------------------------------------
 with deck_col2:
-    st.markdown("""
+    st.markdown(sanitize_html("""
     <div style="background: #0d121f; border-left: 3px solid #10b981; padding: 6px 12px; margin-bottom: 12px; border-radius: 0 6px 6px 0;">
         <span style="font-size: 0.75rem; font-weight: 700; color: #34d399; text-transform: uppercase; letter-spacing: 0.08em;">
             Deck B · Adaptive Control &amp; Corridor Coordination
         </span>
     </div>
-    """, unsafe_allow_html=True)
+    """), unsafe_allow_html=True)
 
     # Studio 2
-    st.markdown("""
+    st.markdown(sanitize_html("""
     <div style="background: #111625; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 14px 16px; margin-bottom: 8px;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
             <span style="font-weight: 700; color: #ffffff; font-size: 0.95rem;">Studio 2 · Signal Timing Plan &amp; Optimization</span>
@@ -235,14 +235,14 @@ with deck_col2:
             <span style="background: #182032; padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.06);">14-Page PDF Thesis</span>
         </div>
     </div>
-    """, unsafe_allow_html=True)
+    """), unsafe_allow_html=True)
     if st.button("Launch Studio 2: Signal Timing Plan →", key="btn_launch_s2", use_container_width=True):
         st.switch_page("pages/2_Signal_Plan.py")
 
     st.markdown("<div style='height: 8px;'></div>", unsafe_allow_html=True)
 
     # Studio 4
-    st.markdown("""
+    st.markdown(sanitize_html("""
     <div style="background: #111625; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 14px 16px; margin-bottom: 8px;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
             <span style="font-weight: 700; color: #ffffff; font-size: 0.95rem;">Studio 4 · Deep RL Signal Control (Digital Twin)</span>
@@ -257,14 +257,14 @@ with deck_col2:
             <span style="background: #182032; padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.06);">+57.6% Delay Reduction</span>
         </div>
     </div>
-    """, unsafe_allow_html=True)
+    """), unsafe_allow_html=True)
     if st.button("Launch Studio 4: RL Signal Control →", key="btn_launch_s4", use_container_width=True):
         st.switch_page("pages/4_RL_Signal_Control.py")
 
     st.markdown("<div style='height: 8px;'></div>", unsafe_allow_html=True)
 
     # Studio 5
-    st.markdown("""
+    st.markdown(sanitize_html("""
     <div style="background: #111625; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 14px 16px; margin-bottom: 8px;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
             <span style="font-weight: 700; color: #ffffff; font-size: 0.95rem;">Studio 5 · NEMA TS 2 Dual-Ring 8-Phase Studio</span>
@@ -279,14 +279,14 @@ with deck_col2:
             <span style="background: #182032; padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.06);">Fail-Safe Red Lock</span>
         </div>
     </div>
-    """, unsafe_allow_html=True)
+    """), unsafe_allow_html=True)
     if st.button("Launch Studio 5: NEMA 8-Phase Studio →", key="btn_launch_s5", use_container_width=True):
         st.switch_page("pages/5_NEMA_8Phase_Studio.py")
 
     st.markdown("<div style='height: 8px;'></div>", unsafe_allow_html=True)
 
     # Studio 7
-    st.markdown("""
+    st.markdown(sanitize_html("""
     <div style="background: #111625; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 14px 16px; margin-bottom: 8px;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
             <span style="font-weight: 700; color: #ffffff; font-size: 0.95rem;">Studio 7 · Arterial Corridor Coordination Studio</span>
@@ -301,7 +301,7 @@ with deck_col2:
             <span style="background: #182032; padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.06);">78.4% Stops Avoided</span>
         </div>
     </div>
-    """, unsafe_allow_html=True)
+    """), unsafe_allow_html=True)
     if st.button("Launch Studio 7: Corridor Coordination Studio →", key="btn_launch_s7", use_container_width=True):
         st.switch_page("pages/7_Corridor_Coordination.py")
 
@@ -365,7 +365,7 @@ with tab_vision:
     with col_v2:
         st.markdown("##### Perception Subsystem Specifications")
         st.markdown(
-            """
+            sanitize_html("""
             <div style="background: #111625; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 18px; line-height: 1.6; font-size: 0.88rem;">
                 <div style="font-weight: 700; color: #ffffff; margin-bottom: 8px; border-bottom: 1px solid rgba(255,255,255,0.08); padding-bottom: 6px;">
                     Perception &amp; Tracking Architecture
@@ -381,7 +381,7 @@ with tab_vision:
                 • 4-point homography Inverse Perspective Mapping (IPM) computing physical distance in meters ($m$)<br/>
                 • Dynamic headway calibrator: $s = 3600 / h$
             </div>
-            """,
+            """),
             unsafe_allow_html=True,
         )
 
@@ -407,7 +407,7 @@ with tab_topo:
         inter_data = load_intersection(cfg_path)
         c_left, c_right = st.columns([1, 2])
         with c_left:
-            st.markdown(f"""
+            st.markdown(sanitize_html(f"""
             <div style="background: #111625; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 18px; margin-bottom: 12px;">
                 <div style="font-weight: 700; color: #ffffff; margin-bottom: 6px;">Operational Logic:</div>
                 <div style="font-size: 0.88rem; color: #94a3b8; line-height: 1.5; margin-bottom: 14px;">{desc}</div>
@@ -422,7 +422,7 @@ with tab_topo:
                     </div>
                 </div>
             </div>
-            """, unsafe_allow_html=True)
+            """), unsafe_allow_html=True)
         with c_right:
             lane_badges = []
             for p in inter_data.phases:
