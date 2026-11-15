@@ -50,36 +50,28 @@ if fine:
             "value": f"{fine['map50']:.3f}",
             "delta": "+0.082 vs COCO Baseline",
             "delta_positive": True,
-            "icon": "🎯",
-            "icon_bg": "rgba(37, 99, 235, 0.15)",
-            "icon_color": "#3b82f6",
+            "icon": None,
         },
         {
             "header": "mAP@[0.5:0.95]",
             "value": f"{fine['map50_95']:.3f}",
             "delta": "High IoU Rigor",
             "delta_positive": True,
-            "icon": "📐",
-            "icon_bg": "rgba(16, 185, 129, 0.15)",
-            "icon_color": "#10b981",
+            "icon": None,
         },
         {
             "header": "Vehicle Classes",
             "value": f"{len(fine['per_class'])} classes",
             "delta": "+3 Non-COCO Types",
             "delta_positive": True,
-            "icon": "🚗",
-            "icon_bg": "rgba(245, 158, 11, 0.15)",
-            "icon_color": "#f59e0b",
+            "icon": None,
         },
         {
             "header": "Held-Out Test Split",
             "value": "805 imgs",
             "delta": "Annotated Benchmark",
             "delta_positive": True,
-            "icon": "📊",
-            "icon_bg": "rgba(14, 165, 233, 0.15)",
-            "icon_color": "#38bdf8",
+            "icon": None,
         },
     ])
 
@@ -127,10 +119,10 @@ st.divider()
 
 # Validation Tabs
 tab_count, tab_ablation, tab_domain, tab_curves = st.tabs([
-    "🎯 Count Accuracy",
-    "⚖️ PCU Weighting Ablation",
-    "🌍 Domain Gap Evaluation",
-    "📈 Training Curves",
+    "Count Accuracy",
+    "PCU Weighting Ablation",
+    "Domain Gap Evaluation",
+    "Training Curves",
 ])
 
 with tab_count:
@@ -142,36 +134,28 @@ with tab_count:
                 "value": f"{count['mae']:.2f}",
                 "delta": "VEH / IMAGE",
                 "delta_positive": count["mae"] < 2.0,
-                "icon": "🎯",
-                "icon_bg": "rgba(0, 240, 255, 0.12)",
-                "icon_color": "#00f0ff",
+                "icon": None,
             },
             {
                 "header": "Root Mean Squared Error",
                 "value": f"{count['rmse']:.2f}",
                 "delta": "STDEV SENSITIVE",
                 "delta_positive": count["rmse"] < 3.0,
-                "icon": "📉",
-                "icon_bg": "rgba(0, 255, 157, 0.12)",
-                "icon_color": "#00ff9d",
+                "icon": None,
             },
             {
                 "header": "Systematic Bias",
                 "value": f"{count['bias']:+.2f}",
                 "delta": "NEAR ZERO OFFSET",
                 "delta_positive": abs(count["bias"]) < 0.5,
-                "icon": "⚖️",
-                "icon_bg": "rgba(255, 170, 0, 0.12)",
-                "icon_color": "#ffaa00",
+                "icon": None,
             },
             {
                 "header": "Exact Match Rate",
                 "value": f"{count['exact_match_pct']:.1f}%",
                 "delta": "PERFECT MATCH",
                 "delta_positive": True,
-                "icon": "🏆",
-                "icon_bg": "rgba(255, 51, 102, 0.12)",
-                "icon_color": "#ff3366",
+                "icon": None,
             },
         ])
         scatter = config.FIGURES_DIR / "count_accuracy.png"

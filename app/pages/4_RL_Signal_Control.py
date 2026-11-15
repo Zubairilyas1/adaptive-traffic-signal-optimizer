@@ -50,9 +50,9 @@ render_header(
 )
 
 tab_twin, tab_playground, tab_benchmarks = st.tabs([
-    "🌐 Live Digital Twin Co-Simulation",
-    "🎮 Interactive Policy Playground",
-    "📊 Empirical Benchmarks",
+    "Digital Twin Co-Simulation",
+    "Interactive Policy Playground",
+    "Empirical Benchmarks",
 ])
 
 
@@ -89,7 +89,7 @@ with tab_twin:
     with c_ctrl:
         ctrl_mode = st.selectbox(
             "Signal Controller Mode",
-            ["🧠 Neural PPO Agent", "⚡ Rule-Based Actuated", "⏱️ Pre-Timed Fixed Baseline"],
+            ["Neural PPO Agent", "Rule-Based Actuated", "Pre-Timed Fixed Baseline"],
             index=0,
             key="twin_ctrl_select",
         )
@@ -100,16 +100,16 @@ with tab_twin:
         demand_profile = st.selectbox(
             "Background Traffic Demand",
             [
-                "📹 Pure Camera Injection (0 bg veh/h)",
-                "🚗 Balanced Moderate (1000 veh/h)",
-                "🚨 Asymmetric Stress (2400 veh/h)",
+                "Camera Feed Injection (0 bg veh/h)",
+                "Balanced Moderate (1000 veh/h)",
+                "Asymmetric Stress (2400 veh/h)",
             ],
             index=0,
             key="twin_demand_select",
         )
 
     # Resolve demand dict
-    if "Pure Camera" in demand_profile:
+    if "Camera Feed" in demand_profile:
         active_demand = {"N": 0, "S": 0, "E": 0, "W": 0}
     elif "Balanced" in demand_profile:
         active_demand = {"N": 1000, "S": 1000, "E": 600, "W": 600}
@@ -135,9 +135,9 @@ with tab_twin:
 
     st.markdown("<div style='height: 4px;'></div>", unsafe_allow_html=True)
     b1, b2, b3 = st.columns([1, 1, 1])
-    do_step1 = b1.button("▶️ Step Controller (1s)", type="primary", use_container_width=True)
-    do_step5 = b2.button("⏩ Fast-Forward (5s)", use_container_width=True)
-    do_reset = b3.button("🔄 Reset Digital Twin", use_container_width=True)
+    do_step1 = b1.button("Step (1s)", type="primary", use_container_width=True)
+    do_step5 = b2.button("Fast-Forward (5s)", use_container_width=True)
+    do_reset = b3.button("Reset Simulation", use_container_width=True)
 
     if do_reset:
         if st.session_state.get("twin_sync") is not None:
@@ -221,7 +221,7 @@ with tab_twin:
     col_cv, col_sumo = st.columns([1, 1.2])
 
     with col_cv:
-        st.markdown("##### 📹 Edge Perception Feed & Live Injection")
+        st.markdown("##### Edge Perception Feed & Live Injection")
         st.caption("Real-world vehicle detections (YOLOv8 + ByteTrack) driving dynamic TraCI spawns:")
 
         # Interactive Camera Queue Tweak
@@ -235,16 +235,16 @@ with tab_twin:
         # Perception Stream Stats
         st.markdown(
             f"""
-            <div style="background: #0d1424; border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 14px; margin-top: 10px;">
+            <div style="background: #111625; border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 14px; margin-top: 10px;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
                     <span style="font-size: 0.85rem; font-weight: 700; color: #f8fafc;">Camera Stream Status</span>
-                    <span style="background: rgba(0, 255, 157, 0.15); color: #00ff9d; font-size: 0.72rem; padding: 2px 8px; border-radius: 12px; font-weight: 700;">🟢 SYNCHRONIZED</span>
+                    <span style="background: rgba(16, 185, 129, 0.15); color: #10b981; font-size: 0.72rem; padding: 2px 8px; border-radius: 4px; font-weight: 700;">SYNCHRONIZED</span>
                 </div>
                 <div style="font-size: 0.8rem; color: #94a3b8; line-height: 1.6;">
-                    • Injected Vehicles to SUMO: <b style="color: #00f0ff;">{telem.injected_count if telem else 0}</b><br/>
+                    • Injected Vehicles to SUMO: <b style="color: #60a5fa;">{telem.injected_count if telem else 0}</b><br/>
                     • Active Physical Vehicles in Sim: <b style="color: #ffffff;">{telem.active_vehicles if telem else 0}</b><br/>
                     • Perception Sampling Rate: <b style="color: #ffffff;">1.0 Hz (Δt = 1.0s)</b><br/>
-                    • Stream Clock Alignment: <b style="color: #00ff9d;">0.00s drift</b>
+                    • Stream Clock Alignment: <b style="color: #10b981;">0.00s drift</b>
                 </div>
             </div>
             """,
@@ -252,17 +252,17 @@ with tab_twin:
         )
 
         inj_b1, inj_b2 = st.columns(2)
-        if inj_b1.button("🚗 Spawn Car (North)", use_container_width=True):
+        if inj_b1.button("Spawn Car (North)", use_container_width=True):
             _ensure_twin_running()
             st.session_state["twin_sync"].inject(track_id=np.random.randint(100, 999), class_name="car", approach="N")
             st.toast("Spawned car on Northbound incoming edge N2C!")
-        if inj_b2.button("🚌 Spawn Bus (East)", use_container_width=True):
+        if inj_b2.button("Spawn Bus (East)", use_container_width=True):
             _ensure_twin_running()
             st.session_state["twin_sync"].inject(track_id=np.random.randint(100, 999), class_name="bus", approach="E")
             st.toast("Spawned bus on Eastbound incoming edge E2C!")
 
     with col_sumo:
-        st.markdown("##### 🚦 Live SUMO Intersection Physics (Node C)")
+        st.markdown("##### Live SUMO Intersection Physics (Node C)")
         st.caption("Real-time TraCI physics state & NEMA signal aspect display:")
 
         # Derive aspect visual colors
@@ -339,42 +339,34 @@ with tab_twin:
             "value": f"{active_phase_name[:2]}-{active_aspect_name}",
             "delta": f"{active_phase_name.upper()} CORRIDOR",
             "delta_positive": (active_aspect_name == "GREEN"),
-            "icon": "🚦",
-            "icon_bg": "rgba(0, 255, 157, 0.12)" if active_aspect_name == "GREEN" else "rgba(255, 170, 0, 0.12)",
-            "icon_color": "#00ff9d" if active_aspect_name == "GREEN" else "#ffaa00",
+            "icon": None,
         },
         {
             "header": "Twin Divergence (ΔQ)",
             "value": f"{div_mae:.2f}",
             "delta": "CAMERA VS SUMO MAE",
             "delta_positive": (div_mae < 2.0),
-            "icon": "🎯",
-            "icon_bg": "rgba(0, 240, 255, 0.12)",
-            "icon_color": "#00f0ff",
+            "icon": None,
         },
         {
             "header": "Accumulated Wait Time",
             "value": f"{telem.waiting_time_s:.0f}s" if telem else "0s",
             "delta": "TOTAL VEH-SECONDS",
             "delta_positive": True,
-            "icon": "⏱️",
-            "icon_bg": "rgba(180, 100, 255, 0.12)",
-            "icon_color": "#b464ff",
+            "icon": None,
         },
         {
             "header": "Completed Throughput",
             "value": f"{telem.throughput} veh" if telem else "0 veh",
             "delta": "TRIPS DISCHARGED",
             "delta_positive": True,
-            "icon": "⚡",
-            "icon_bg": "rgba(0, 255, 157, 0.12)",
-            "icon_color": "#00ff9d",
+            "icon": None,
         },
     ])
 
     # Rolling Timeline Chart
     if st.session_state["twin_history"]:
-        st.markdown("##### 📈 Real-Time Perception vs. SUMO Queue Timeline")
+        st.markdown("##### Real-Time Perception vs. SUMO Queue Timeline")
         rows = []
         for h in st.session_state["twin_history"]:
             t = h["sim_time"]
@@ -403,7 +395,7 @@ with tab_twin:
 # TAB 2: INTERACTIVE POLICY PLAYGROUND
 # ==============================================================================
 with tab_playground:
-    st.subheader("🎮 Interactive Policy Sandbox: PPO vs. Classical Controllers")
+    st.subheader("Interactive Policy Sandbox: PPO vs. Classical Controllers")
     st.markdown(
         "Manipulate queue backlogs and signal elapsed timers using the tactile controls below. "
         "The system evaluates the exact same state simultaneously through the **trained PPO Neural Agent**, "
@@ -442,7 +434,7 @@ with tab_playground:
     queues_map = {"N": float(s_qn), "S": float(s_qs), "E": float(s_qe), "W": float(s_qw)}
     obs_6d = assemble_observation(queues_map, active_phase=p_phase, elapsed_green=s_elapsed)
 
-    st.markdown("##### 📐 Standardized 6D Observation Vector ($s_t$)")
+    st.markdown("##### Standardized 6D Observation Vector ($s_t$)")
     st.markdown(
         f"""
         <div style="background: #090e1a; border: 1px solid rgba(0, 240, 255, 0.25); border-radius: 8px; padding: 12px; font-family: 'JetBrains Mono', Consolas, monospace; font-size: 0.88rem; color: #00f0ff;">
@@ -452,19 +444,19 @@ with tab_playground:
         unsafe_allow_html=True,
     )
 
-    st.markdown("##### ⚖️ Multi-Controller Real-Time Arbitration Matrix")
+    st.markdown("##### Multi-Controller Real-Time Arbitration Matrix")
     d_col1, d_col2, d_col3 = st.columns(3)
 
     # 1. Fixed-Time Evaluation
     fixed_act = 1 if s_elapsed >= 30.0 else 0
-    fixed_badge = "🟡 SWITCH PHASE" if fixed_act == 1 else "🟢 HOLD GREEN"
-    fixed_color = "#ffaa00" if fixed_act == 1 else "#00ff9d"
+    fixed_badge = "SWITCH PHASE" if fixed_act == 1 else "HOLD GREEN"
+    fixed_color = "#f59e0b" if fixed_act == 1 else "#10b981"
     fixed_rat = f"Elapsed {s_elapsed:.1f}s >= 30.0s cycle split limit" if fixed_act == 1 else f"Holding green ({s_elapsed:.1f}s < 30.0s rigid cycle)"
 
     with d_col1:
         st.markdown(
             f"""
-            <div style="background: #0d1424; border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 16px; min-height: 220px;">
+            <div style="background: #111625; border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 16px; min-height: 220px;">
                 <div style="font-size: 0.72rem; font-weight: 700; color: #94a3b8; text-transform: uppercase;">1. Fixed-Time Baseline</div>
                 <div style="font-size: 1.25rem; font-weight: 700; color: #ffffff; margin-top: 4px;">Pre-Timed Plan</div>
                 <div style="margin: 12px 0;">
@@ -499,13 +491,13 @@ with tab_playground:
         act_act = 0
         act_rat = f"Active corridor dominant ({curr_q} veh vs cross {other_q} veh)"
 
-    act_badge = "🟡 SWITCH PHASE" if act_act == 1 else "🟢 HOLD GREEN"
-    act_color = "#ffaa00" if act_act == 1 else "#00ff9d"
+    act_badge = "SWITCH PHASE" if act_act == 1 else "HOLD GREEN"
+    act_color = "#f59e0b" if act_act == 1 else "#10b981"
 
     with d_col2:
         st.markdown(
             f"""
-            <div style="background: #0d1424; border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 16px; min-height: 220px;">
+            <div style="background: #111625; border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 16px; min-height: 220px;">
                 <div style="font-size: 0.72rem; font-weight: 700; color: #94a3b8; text-transform: uppercase;">2. Rule-Based Actuator</div>
                 <div style="font-size: 1.25rem; font-weight: 700; color: #ffffff; margin-top: 4px;">Dynamic Gap/Max</div>
                 <div style="margin: 12px 0;">
@@ -539,14 +531,14 @@ with tab_playground:
         final_ppo_act = 0
         ppo_rat = f"PPO Neural Network predicts hold green (confidence {ppo_conf*100:.1f}%) to maximize throughput"
 
-    ppo_badge = "🟡 SWITCH PHASE" if final_ppo_act == 1 else "🟢 HOLD GREEN"
-    ppo_color = "#ffaa00" if final_ppo_act == 1 else "#00ff9d"
+    ppo_badge = "SWITCH PHASE" if final_ppo_act == 1 else "HOLD GREEN"
+    ppo_color = "#f59e0b" if final_ppo_act == 1 else "#10b981"
 
     with d_col3:
         st.markdown(
             f"""
-            <div style="background: #0d1424; border: 1px solid rgba(0, 240, 255, 0.3); border-radius: 10px; padding: 16px; min-height: 220px; box-shadow: 0 4px 18px rgba(0, 240, 255, 0.08);">
-                <div style="font-size: 0.72rem; font-weight: 700; color: #00f0ff; text-transform: uppercase;">3. Neural PPO Agent</div>
+            <div style="background: #111625; border: 1px solid rgba(37, 99, 235, 0.4); border-radius: 10px; padding: 16px; min-height: 220px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);">
+                <div style="font-size: 0.72rem; font-weight: 700; color: #60a5fa; text-transform: uppercase;">3. Neural PPO Agent</div>
                 <div style="font-size: 1.25rem; font-weight: 700; color: #ffffff; margin-top: 4px;">Deep Actor-Critic</div>
                 <div style="margin: 12px 0;">
                     <span style="background: {ppo_color}22; color: {ppo_color}; border: 1px solid {ppo_color}66; padding: 4px 10px; border-radius: 6px; font-weight: 700; font-size: 0.85rem;">
@@ -556,7 +548,7 @@ with tab_playground:
                 <div style="font-size: 0.8rem; color: #cbd5e1; line-height: 1.5; margin-top: 10px;">
                     <b>Rationale:</b> {ppo_rat}
                 </div>
-                <div style="font-size: 0.74rem; color: #00f0ff; margin-top: 8px;">
+                <div style="font-size: 0.74rem; color: #60a5fa; margin-top: 8px;">
                     Policy Confidence: <b>{ppo_conf*100:.1f}%</b> [Hold: {ppo_probs[0]*100:.1f}% | Switch: {ppo_probs[1]*100:.1f}%]
                 </div>
             </div>
@@ -569,7 +561,7 @@ with tab_playground:
 # TAB 3: EMPIRICAL BENCHMARKS
 # ==============================================================================
 with tab_benchmarks:
-    st.subheader("📊 Empirical Micro-Simulation Benchmarks")
+    st.subheader("Empirical Micro-Simulation Benchmarks")
     st.markdown(
         "Validated 10-episode Monte Carlo micro-simulation comparisons across standard and severe stress traffic demands. "
         "Benchmarks prove that the PPO Neural Controller reduces average vehicle control delay by up to **79.4%** compared to rigid fixed-time cycling."

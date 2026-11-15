@@ -201,10 +201,10 @@ with deck_right:
     st.markdown("<div style='height: 8px;'></div>", unsafe_allow_html=True)
 
     if is_live_mode:
-        run_live = st.button("🔴 Launch Live Stream Console", type="primary", use_container_width=True)
+        run_live = st.button("Launch Live Stream Console", type="primary", use_container_width=True)
         run_batch = False
     else:
-        run_batch = st.button("⚡ Run Video Analysis & Generate Plan", type="primary", use_container_width=True)
+        run_batch = st.button("Execute Video Analysis & Generate Plan", type="primary", use_container_width=True)
         run_live = False
 
 # -------------------------------------------------------------
@@ -217,7 +217,7 @@ if run_live:
         st.stop()
 
     st.divider()
-    st.markdown("### 🔴 Live Real-Time Perception & Enforcement Desk")
+    st.markdown("### Real-Time Perception & Enforcement Console")
     
     detector = get_detector(st.session_state["detector_weights"])
     watchdog = NEMAFailSafeWatchdog(timeout_s=2.5, min_variance=4.0)
@@ -316,45 +316,37 @@ if run_live:
                             "value": f"{ctrl.active_phase_id} {ctrl.active_aspect.value.upper()}",
                             "delta": "REAL-TIME ASPECT",
                             "delta_positive": ctrl.active_aspect == SignalAspect.GREEN,
-                            "icon": "🚦",
-                            "icon_bg": "rgba(0, 240, 255, 0.12)",
-                            "icon_color": "#00f0ff",
+                            "icon": None,
                         },
                         {
                             "header": "Current Queue",
                             "value": f"{snap.total_halted_pcu:.1f} PCU",
                             "delta": "HALTED DEMAND",
                             "delta_positive": snap.total_halted_pcu < 10.0,
-                            "icon": "⚡",
-                            "icon_bg": "rgba(0, 255, 157, 0.12)",
-                            "icon_color": "#00ff9d",
+                            "icon": None,
                         },
                         {
                             "header": "Violations",
                             "value": f"{viol_detector.total_violations}",
                             "delta": "RED-LIGHT RUNNERS",
                             "delta_positive": viol_detector.total_violations == 0,
-                            "icon": "🚨",
-                            "icon_bg": "rgba(255, 51, 102, 0.12)",
-                            "icon_color": "#ff3366",
+                            "icon": None,
                         },
                         {
                             "header": "Camera Link",
                             "value": f"{worker.get_metrics()['effective_fps']:.0f} FPS",
                             "delta": "EDGE STREAM",
                             "delta_positive": True,
-                            "icon": "📹",
-                            "icon_bg": "rgba(255, 170, 0, 0.12)",
-                            "icon_color": "#ffaa00",
+                            "icon": None,
                         },
                     ])
 
                 if new_viols:
                     with viol_alert:
                         v = new_viols[-1]
-                        st.error(f"🚨 **RED-LIGHT VIOLATION:** Track #{v.track_id} ({v.vehicle_class.upper()}) at {v.speed_km_h:.1f} km/h!")
+                        st.error(f"**RED-LIGHT VIOLATION:** Track #{v.track_id} ({v.vehicle_class.upper()}) at {v.speed_km_h:.1f} km/h!")
 
-            st.success(f"✅ Live edge stream completed ({now_ts:.1f}s processed). Telemetry and violations logged to SQLite.")
+            st.success(f"Live edge stream completed ({now_ts:.1f}s processed). Telemetry and violations logged to SQLite.")
 
     except Exception as exc:
         st.error(f"Live streaming interrupted: {exc}")
@@ -423,43 +415,35 @@ if counts is not None:
     max_queue_m = max(last_snap.approach_queue_m.values()) if last_snap and last_snap.approach_queue_m else 0.0
     wasted_saved = charts.compute_wasted_green_saved(counts)
 
-    # 4 Executive KPI Stat Tiles (Image 1 style dark-header cards with circular icon badges)
+    # 4 Executive KPI Stat Tiles
     render_executive_kpi_card_row([
         {
             "header": "Total Vehicles",
             "value": f"{counts.total_vehicles}",
             "delta": "DE-DUPLICATED",
             "delta_positive": True,
-            "icon": "🚗",
-            "icon_bg": "rgba(0, 240, 255, 0.12)",
-            "icon_color": "#00f0ff",
+            "icon": None,
         },
         {
             "header": "PCU Demand Load",
             "value": f"{sum(counts.pcu_by_approach.values()):.1f}",
             "delta": "EQUIVALENT PCU",
             "delta_positive": True,
-            "icon": "⚡",
-            "icon_bg": "rgba(0, 255, 157, 0.12)",
-            "icon_color": "#00ff9d",
+            "icon": None,
         },
         {
             "header": "Max Queue Backlog",
             "value": f"{max_queue_m:.1f} m",
             "delta": "IPM HOMOGRAPHY",
             "delta_positive": max_queue_m < 50.0,
-            "icon": "📏",
-            "icon_bg": "rgba(255, 170, 0, 0.12)",
-            "icon_color": "#ffaa00",
+            "icon": None,
         },
         {
             "header": "Wasted Green Saved",
             "value": f"{wasted_saved:.1f} s",
             "delta": "DYNAMIC GAP-OUT",
             "delta_positive": True,
-            "icon": "⏱️",
-            "icon_bg": "rgba(255, 51, 102, 0.12)",
-            "icon_color": "#ff3366",
+            "icon": None,
         },
     ])
 
@@ -485,11 +469,11 @@ if counts is not None:
 
     # Operational Ledger Tabs
     tab_spatial, tab_ledger, tab_plan, tab_viols, tab_export = st.tabs([
-        "📐 Spatial Queue & Approach Backlog",
-        "⚡ Second-by-Second Actuation Log",
-        "🚦 Dual-Regime Signal Plan",
-        "🚨 Red-Light Enforcement & Evidence",
-        "📥 Data Export",
+        "Spatial Queue & Backlog",
+        "Second-by-Second Actuation Log",
+        "Dual-Regime Signal Plan",
+        "Red-Light Enforcement & Evidence",
+        "Data Export",
     ])
 
     with tab_spatial:
@@ -542,11 +526,11 @@ if counts is not None:
 
             if hasattr(plan, "regime"):
                 if plan.regime == OptimizationRegime.UNDERSATURATED_WEBSTER:
-                    st.success(f"🟢 **{plan.regime.value}** — {plan.regime_rationale}")
+                    st.success(f"**{plan.regime.value}** — {plan.regime_rationale}")
                 elif plan.regime == OptimizationRegime.NEAR_CAPACITY:
-                    st.warning(f"🟡 **{plan.regime.value}** — {plan.regime_rationale}")
+                    st.warning(f"**{plan.regime.value}** — {plan.regime_rationale}")
                 else:
-                    st.error(f"🔴 **{plan.regime.value}** — {plan.regime_rationale}")
+                    st.error(f"**{plan.regime.value}** — {plan.regime_rationale}")
 
             m_col = st.columns(4)
             m_col[0].metric("Critical Flow Ratio Y", f"{plan.critical_flow_ratio:.3f}")
@@ -566,7 +550,7 @@ if counts is not None:
     with tab_viols:
         recorded_viols = query_violations(limit=50)
         if recorded_viols:
-            st.markdown("##### 🚨 Monitored Stopline Infractions (SQLite Audit Store)")
+            st.markdown("##### Monitored Stopline Infractions (SQLite Audit Store)")
             v_df = pd.DataFrame(recorded_viols)
             display_cols = ["id", "timestamp", "approach", "track_id", "vehicle_class", "speed_km_h", "image_path"]
             available_cols = [c for c in display_cols if c in v_df.columns]
@@ -580,7 +564,7 @@ if counts is not None:
                     with img_cols[idx]:
                         st.image(str(p_img), caption=f"ID #{r_viol.get('track_id')} ({r_viol.get('vehicle_class')}) @ {r_viol.get('speed_km_h')} km/h")
         else:
-            st.info("🟢 No red-light violations detected. Monitored stoplines are currently clear of infractions.")
+            st.info("No red-light violations detected. Monitored stoplines are currently clear of infractions.")
 
     with tab_export:
         st.download_button(
