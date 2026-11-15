@@ -36,7 +36,7 @@ render_header(
     subtitle="Comparative delay analysis: Fixed-time baseline vs. Dual-Regime adaptive allocation",
     chips=[
         ("OPTIMIZER: DUAL-REGIME", "chip-green"),
-        ("DELAY MODEL: WEBSTER THREE-TERM", "chip-cyan"),
+        ("DELAY MODEL: WEBSTER THREE-TERM", "chip-blue"),
     ],
 )
 
