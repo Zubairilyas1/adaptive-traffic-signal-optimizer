@@ -63,28 +63,28 @@ render_kpi_grid([
         "value": stage_label,
         "delta": "Coordinated" if curr_dec.ring1_phase in (2, 4) else "Protected Lefts",
         "delta_positive": True,
-        "icon": "🛡️",
+        "icon": None,
     },
     {
         "label": "Ring 1 Active Movement",
         "value": f"Phase {curr_dec.ring1_phase.value} · {curr_dec.ring1_interval.value}",
         "delta": f"{curr_dec.ring1_elapsed_s:.1f}s Elapsed",
         "delta_positive": True,
-        "icon": "🔵",
+        "icon": None,
     },
     {
         "label": "Ring 2 Active Movement",
         "value": f"Phase {curr_dec.ring2_phase.value} · {curr_dec.ring2_interval.value}",
         "delta": f"{curr_dec.ring2_elapsed_s:.1f}s Elapsed",
         "delta_positive": True,
-        "icon": "🟣",
+        "icon": None,
     },
     {
         "label": "Barrier Synchronization",
         "value": "Holding at Barrier" if curr_dec.ring1_interval == PhaseInterval.RED_HOLD or curr_dec.ring2_interval == PhaseInterval.RED_HOLD else "Concurrent Flow",
         "delta": "Zero-Conflict Lock",
         "delta_positive": True,
-        "icon": "🔒",
+        "icon": None,
     },
 ])
 
@@ -94,16 +94,16 @@ st.markdown("---")
 # Main Tabs: 1. Dual-Ring Visualizer | 2. Demand Injector | 3. Signal Matrix & PDF
 # ---------------------------------------------------------------------------
 tab_viz, tab_demand, tab_matrix = st.tabs([
-    "🚦 Dual-Ring Barrier Visualizer & Live Actuator",
-    "🎛️ Demand Injector & Emergency Preemption",
-    "📑 12-Link SUMO Matrix & Municipal PDF Audit",
+    "Dual-Ring Visualizer & Actuator",
+    "Demand Simulator & Preemption",
+    "12-Link SUMO Matrix & Audit Report",
 ])
 
 # ---------------------------------------------------------------------------
 # TAB 1: Dual-Ring Visualizer
 # ---------------------------------------------------------------------------
 with tab_viz:
-    st.markdown("### 🚦 NEMA TS2 Dual-Ring Barrier State Machine")
+    st.markdown("### NEMA TS 2 Dual-Ring Barrier State Machine")
     st.caption("Parallel rings execute independently within each stage, but must cross the barrier simultaneously to guarantee zero conflicting movements.")
 
     col_r1, col_bar, col_r2 = st.columns([5, 1, 5])
@@ -119,23 +119,23 @@ with tab_viz:
             return "#64748b"
 
     with col_r1:
-        st.markdown("#### 🔵 Ring 1 (Top)")
+        st.markdown("#### Ring 1 (Top)")
         p1 = curr_dec.ring1_phase
         int1 = curr_dec.ring1_interval
         cfg1 = curr_dec.configs[p1]
         c1 = _interval_color(int1)
 
         st.markdown(f"""
-        <div style="background: rgba(18, 25, 42, 0.72); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 16px; padding: 18px; margin-bottom: 12px; box-shadow: 0 14px 34px -10px rgba(0, 0, 0, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.16);">
+        <div style="background: #111625; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 18px; margin-bottom: 12px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);">
             <div style="display: flex; justify-content: space-between; align-items: center;">
-                <span style="font-size: 1.15rem; font-weight: 800; color: #ffffff;">Phase {p1.value}: {p1.name}</span>
-                <span style="background: {c1}; color: #000; font-weight: 800; padding: 4px 10px; border-radius: 6px; font-size: 0.8rem; letter-spacing: 0.04em;">{int1.value}</span>
+                <span style="font-size: 1.15rem; font-weight: 700; color: #ffffff;">Phase {p1.value}: {p1.name}</span>
+                <span style="background: {c1}; color: #000; font-weight: 700; padding: 4px 10px; border-radius: 6px; font-size: 0.8rem; letter-spacing: 0.04em;">{int1.value}</span>
             </div>
             <p style="color: #94a3b8; font-size: 0.88rem; margin-top: 8px;">
                 Elapsed: <b style="color: #fff;">{curr_dec.ring1_elapsed_s:.1f}s</b> / Min: {cfg1.min_green_s}s / Max: {cfg1.max_green_s}s
             </p>
-            <div style="background: rgba(255, 255, 255, 0.08); height: 8px; border-radius: 4px; overflow: hidden; margin-top: 8px;">
-                <div style="background: {c1}; width: {min(100.0, (curr_dec.ring1_elapsed_s / cfg1.max_green_s) * 100):.1f}%; height: 100%; border-radius: 4px;"></div>
+            <div style="background: rgba(255, 255, 255, 0.08); height: 6px; border-radius: 3px; overflow: hidden; margin-top: 8px;">
+                <div style="background: {c1}; width: {min(100.0, (curr_dec.ring1_elapsed_s / cfg1.max_green_s) * 100):.1f}%; height: 100%; border-radius: 3px;"></div>
             </div>
         </div>
         """, unsafe_allow_html=True)
@@ -146,38 +146,38 @@ with tab_viz:
         st.markdown("<div style='text-align: center; padding-top: 36px;'>", unsafe_allow_html=True)
         if curr_dec.ring1_interval == PhaseInterval.RED_HOLD or curr_dec.ring2_interval == PhaseInterval.RED_HOLD:
             st.markdown(
-                """<div style="background: rgba(239, 68, 68, 0.15); backdrop-filter: blur(16px); border: 1px solid rgba(239, 68, 68, 0.4); border-radius: 12px; padding: 14px 6px; text-align: center; color: #fca5a5; font-size: 0.78rem; font-weight: 800; line-height: 1.4; box-shadow: 0 8px 20px rgba(239, 68, 68, 0.2);">
-                ❚❚<br>BARRIER<br>LOCKED
+                """<div style="background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 8px; padding: 12px 6px; text-align: center; color: #fca5a5; font-size: 0.75rem; font-weight: 700; line-height: 1.4;">
+                BARRIER<br>LOCKED
                 </div>""",
                 unsafe_allow_html=True,
             )
         else:
             st.markdown(
-                """<div style="background: rgba(16, 185, 129, 0.15); backdrop-filter: blur(16px); border: 1px solid rgba(16, 185, 129, 0.4); border-radius: 12px; padding: 14px 6px; text-align: center; color: #6ee7b7; font-size: 0.78rem; font-weight: 800; line-height: 1.4; box-shadow: 0 8px 20px rgba(16, 185, 129, 0.2);">
-                ❚❚<br>STAGE<br>ACTIVE
+                """<div style="background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 8px; padding: 12px 6px; text-align: center; color: #6ee7b7; font-size: 0.75rem; font-weight: 700; line-height: 1.4;">
+                STAGE<br>ACTIVE
                 </div>""",
                 unsafe_allow_html=True,
             )
         st.markdown("</div>", unsafe_allow_html=True)
 
     with col_r2:
-        st.markdown("#### 🟣 Ring 2 (Bottom)")
+        st.markdown("#### Ring 2 (Bottom)")
         p2 = curr_dec.ring2_phase
         int2 = curr_dec.ring2_interval
         cfg2 = curr_dec.configs[p2]
         c2 = _interval_color(int2)
 
         st.markdown(f"""
-        <div style="background: rgba(18, 25, 42, 0.72); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 16px; padding: 18px; margin-bottom: 12px; box-shadow: 0 14px 34px -10px rgba(0, 0, 0, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.16);">
+        <div style="background: #111625; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 18px; margin-bottom: 12px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);">
             <div style="display: flex; justify-content: space-between; align-items: center;">
-                <span style="font-size: 1.15rem; font-weight: 800; color: #ffffff;">Phase {p2.value}: {p2.name}</span>
-                <span style="background: {c2}; color: #000; font-weight: 800; padding: 4px 10px; border-radius: 6px; font-size: 0.8rem; letter-spacing: 0.04em;">{int2.value}</span>
+                <span style="font-size: 1.15rem; font-weight: 700; color: #ffffff;">Phase {p2.value}: {p2.name}</span>
+                <span style="background: {c2}; color: #000; font-weight: 700; padding: 4px 10px; border-radius: 6px; font-size: 0.8rem; letter-spacing: 0.04em;">{int2.value}</span>
             </div>
             <p style="color: #94a3b8; font-size: 0.88rem; margin-top: 8px;">
                 Elapsed: <b style="color: #fff;">{curr_dec.ring2_elapsed_s:.1f}s</b> / Min: {cfg2.min_green_s}s / Max: {cfg2.max_green_s}s
             </p>
-            <div style="background: rgba(255, 255, 255, 0.08); height: 8px; border-radius: 4px; overflow: hidden; margin-top: 8px;">
-                <div style="background: {c2}; width: {min(100.0, (curr_dec.ring2_elapsed_s / cfg2.max_green_s) * 100):.1f}%; height: 100%; border-radius: 4px;"></div>
+            <div style="background: rgba(255, 255, 255, 0.08); height: 6px; border-radius: 3px; overflow: hidden; margin-top: 8px;">
+                <div style="background: {c2}; width: {min(100.0, (curr_dec.ring2_elapsed_s / cfg2.max_green_s) * 100):.1f}%; height: 100%; border-radius: 3px;"></div>
             </div>
         </div>
         """, unsafe_allow_html=True)
@@ -190,7 +190,7 @@ with tab_viz:
     c_ctrl1, c_ctrl2, c_ctrl3, c_ctrl4 = st.columns([2, 2, 2, 2])
 
     with c_ctrl1:
-        if st.button("▶️ Step Controller (1.0s)", use_container_width=True):
+        if st.button("Step (1.0s)", use_container_width=True):
             # Extract demand from session state or defaults
             q_m = st.session_state.get("nema_queues", {p: 15.0 for p in NEMAPhase})
             pcu = st.session_state.get("nema_pcu", {p: 10.0 for p in NEMAPhase})
@@ -203,7 +203,7 @@ with tab_viz:
             st.rerun()
 
     with c_ctrl2:
-        if st.button("⏩ Run 10s Fast-Forward", use_container_width=True):
+        if st.button("Fast-Forward (10s)", use_container_width=True):
             q_m = st.session_state.get("nema_queues", {p: 15.0 for p in NEMAPhase})
             pcu = st.session_state.get("nema_pcu", {p: 10.0 for p in NEMAPhase})
             hway = st.session_state.get("nema_headway", {p.value: 2.0 for p in NEMAPhase})
@@ -216,7 +216,7 @@ with tab_viz:
             st.rerun()
 
     with c_ctrl3:
-        if st.button("🔄 Reset Controller State", use_container_width=True):
+        if st.button("Reset Simulation State", use_container_width=True):
             st.session_state["nema_agent"] = NEMADualRingAgent(policy_mode="max_pressure")
             st.session_state["nema_history"] = []
             st.session_state["nema_sim_time"] = 0.0
@@ -228,7 +228,7 @@ with tab_viz:
 
     # Recent Telemetry Log Table
     if st.session_state["nema_history"]:
-        st.markdown("#### 📊 Live Closed-Loop Decision Log")
+        st.markdown("#### Live Closed-Loop Decision Log")
         df_hist = pd.DataFrame(st.session_state["nema_history"][-8:])
         st.dataframe(df_hist, use_container_width=True)
 
@@ -236,7 +236,7 @@ with tab_viz:
 # TAB 2: Demand Injector & Preemption
 # ---------------------------------------------------------------------------
 with tab_demand:
-    st.markdown("### 🎛️ 8-Movement Traffic Demand & Queue Simulator")
+    st.markdown("### 8-Movement Traffic Demand & Queue Simulator")
     st.caption("Adjust real-time queues and vehicle arrivals across all 8 standard NEMA movements to test dynamic gap-out and barrier coordination.")
 
     c_d1, c_d2 = st.columns(2)
@@ -273,7 +273,7 @@ with tab_demand:
         st.session_state["nema_queues"][NEMAPhase.P8_WB_THROUGH] = q8
 
     st.markdown("---")
-    st.markdown("### 🚑 Emergency Vehicle Preemption Priority Dispatcher")
+    st.markdown("### Emergency Vehicle Preemption Priority Dispatcher")
     st.caption("Instantly seizes control from standard actuation, expediting clearance to open a safe green wave corridor.")
 
     c_pre1, c_pre2, c_pre3 = st.columns([3, 2, 2])
@@ -292,14 +292,14 @@ with tab_demand:
 
     with c_pre2:
         st.markdown("<div style='height: 28px;'></div>", unsafe_allow_html=True)
-        if st.button("🚨 Dispatch Priority", type="primary", use_container_width=True):
+        if st.button("Dispatch Preemption Clearance", type="primary", use_container_width=True):
             st.session_state["nema_preemption"] = target_p[0]
-            st.warning(f"🚨 Preemption Priority Called for Phase {target_p[0]}!")
+            st.warning(f"Preemption Priority Called for Phase {target_p[0]}!")
             st.rerun()
 
     with c_pre3:
         st.markdown("<div style='height: 28px;'></div>", unsafe_allow_html=True)
-        if st.button("✅ Clear Preemption", use_container_width=True):
+        if st.button("Clear Preemption", use_container_width=True):
             st.session_state["nema_preemption"] = None
             st.success("Preemption cleared. Resuming normal dual-ring actuation.")
             st.rerun()
@@ -308,7 +308,7 @@ with tab_demand:
 # TAB 3: 12-Link SUMO Signal Matrix & Municipal Audit PDF
 # ---------------------------------------------------------------------------
 with tab_matrix:
-    st.markdown("### 🚦 12-Link Microscopic SUMO Signal State Matrix")
+    st.markdown("### 12-Link Microscopic SUMO Signal State Matrix")
     st.caption("Shows the instantaneous signal aspect applied across all 12 junction turning links in the microscopic SUMO simulator.")
 
     tls_str = build_nema_tls_state_string(
@@ -330,19 +330,19 @@ with tab_matrix:
         col = cols_grid[idx % 6]
         bg_col = "#22c55e" if ch == "G" else ("#eab308" if ch == "y" else "#ef4444")
         col.markdown(f"""
-        <div style="background: #0d1424; border: 1px solid #1e293b; border-radius: 6px; padding: 10px; text-align: center; margin-bottom: 8px;">
+        <div style="background: #111625; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 6px; padding: 10px; text-align: center; margin-bottom: 8px;">
             <div style="font-size: 0.75rem; color: #94a3b8; height: 32px; overflow: hidden;">{name}</div>
-            <div style="background: {bg_col}; color: #000; font-weight: 800; font-size: 1.25rem; border-radius: 4px; margin-top: 4px;">{ch}</div>
+            <div style="background: {bg_col}; color: #000; font-weight: 700; font-size: 1.25rem; border-radius: 4px; margin-top: 4px;">{ch}</div>
         </div>
         """, unsafe_allow_html=True)
 
     st.markdown(f"**SUMO Signal String (12 Links):** `{tls_str}`")
 
     st.markdown("---")
-    st.markdown("### 📑 Official Municipal Traffic Engineering Audit Report (PDF)")
+    st.markdown("### Official Municipal Traffic Engineering Audit Report (PDF)")
     st.caption("Generate a certified vector PDF engineering audit document containing the NEMA TS2 dual-ring timing calculations.")
 
-    if st.button("📥 Generate & Download Municipal NEMA Audit Report (PDF)", use_container_width=True):
+    if st.button("Generate Municipal Audit Report (PDF)", use_container_width=True):
         muni_data = MunicipalAuditData(
             intersection_name="Central Arterial Junction (NEMA TS2 8-Phase)",
             controller_mode=f"NEMA TS2 Dual-Ring Actuated ({stage_label})",
@@ -355,7 +355,7 @@ with tab_matrix:
         )
         pdf_bytes = generate_municipal_pdf_report(muni_data)
         st.download_button(
-            label="💾 Download Official PDF Timing Sheet",
+            label="Download Official PDF Timing Sheet",
             data=pdf_bytes,
             file_name="NEMA_TS2_Dual_Ring_Traffic_Audit.pdf",
             mime="application/pdf",

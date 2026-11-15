@@ -43,10 +43,9 @@ render_header(
 counts = st.session_state.get("counts")
 if counts is None:
     st.markdown("""
-    <div style="background: #131c2e; border: 1px solid rgba(59, 130, 246, 0.3); border-radius: 12px; padding: 28px; text-align: center; margin: 16px 0 24px 0; box-shadow: 0 4px 20px rgba(0,0,0,0.3);">
-        <div style="font-size: 2.2rem; margin-bottom: 10px;">🚦</div>
-        <div style="font-size: 1.3rem; font-weight: 800; color: #ffffff; margin-bottom: 8px;">Explore Adaptive Signal Timing Optimization</div>
-        <div style="font-size: 0.92rem; color: #94a3b8; max-width: 620px; margin: 0 auto 20px auto; line-height: 1.5;">
+    <div style="background: #111625; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 26px; text-align: center; margin: 16px 0 24px 0; box-shadow: 0 4px 16px rgba(0,0,0,0.3);">
+        <div style="font-size: 1.25rem; font-weight: 700; color: #ffffff; margin-bottom: 8px;">Explore Adaptive Signal Timing Optimization</div>
+        <div style="font-size: 0.9rem; color: #94a3b8; max-width: 620px; margin: 0 auto 20px auto; line-height: 1.5;">
             Compare pre-timed municipal baseline signal plans against our dual-regime adaptive controller.
             Inspect Webster three-term delay models, PCU saturation curves, and real-time green allocations.
         </div>
@@ -55,7 +54,7 @@ if counts is None:
 
     c_btn1, c_btn2, c_btn3 = st.columns([1, 2, 1])
     with c_btn2:
-        if st.button("⚡ Load Benchmark Intersection Plan (Demo)", type="primary", use_container_width=True):
+        if st.button("Load Benchmark Intersection Plan (Demo)", type="primary", use_container_width=True):
             from app.components import video
             from app.components.roi_editor import default_rois
             rois = default_rois()
@@ -97,56 +96,47 @@ st.session_state["flows"] = flows
 
 if hasattr(plan, "regime"):
     if plan.regime == OptimizationRegime.UNDERSATURATED_WEBSTER:
-        st.success(f"🟢 **{plan.regime.value}** — {plan.regime_rationale}")
+        st.success(f"**{plan.regime.value}** — {plan.regime_rationale}")
     elif plan.regime == OptimizationRegime.NEAR_CAPACITY:
-        st.warning(f"🟡 **{plan.regime.value}** — {plan.regime_rationale}")
+        st.warning(f"**{plan.regime.value}** — {plan.regime_rationale}")
     else:
-        st.error(f"🔴 **{plan.regime.value}** — {plan.regime_rationale}")
+        st.error(f"**{plan.regime.value}** — {plan.regime_rationale}")
 elif plan.oversaturated:
     st.warning(
-        "Intersection is oversaturated (Y >= 1): maximum practical cycle is enforced as safety bound.",
-        icon="🚧",
+        "Intersection is oversaturated (Y >= 1): maximum practical cycle is enforced as safety bound."
     )
 
 st.divider()
 
-# Executive KPI Stat Tiles (Image 1 style)
+# Executive KPI Stat Tiles
 render_executive_kpi_card_row([
     {
         "header": "Critical Flow Ratio Y",
         "value": f"{plan.critical_flow_ratio:.3f}",
         "delta": "SUM (v_i / s_i)",
         "delta_positive": plan.critical_flow_ratio < 0.85,
-        "icon": "📈",
-        "icon_bg": "rgba(0, 240, 255, 0.12)",
-        "icon_color": "#00f0ff",
+        "icon": None,
     },
     {
         "header": "Optimized Cycle",
         "value": f"{plan.cycle:.1f} s",
         "delta": "WEBSTER OPTIMUM",
         "delta_positive": True,
-        "icon": "⏱️",
-        "icon_bg": "rgba(0, 255, 157, 0.12)",
-        "icon_color": "#00ff9d",
+        "icon": None,
     },
     {
         "header": "Fixed Baseline Delay",
         "value": f"{comparison.fixed_avg_delay:.2f} s",
         "delta": "UNTIMED REFERENCE",
         "delta_positive": False,
-        "icon": "⚠️",
-        "icon_bg": "rgba(255, 170, 0, 0.12)",
-        "icon_color": "#ffaa00",
+        "icon": None,
     },
     {
         "header": "Adaptive Delay",
         "value": f"{comparison.optimized_avg_delay:.2f} s",
         "delta": f"-{comparison.improvement_s:.2f}s ({comparison.reduction_pct:.1f}%)",
         "delta_positive": True,
-        "icon": "⚡",
-        "icon_bg": "rgba(255, 51, 102, 0.12)",
-        "icon_color": "#ff3366",
+        "icon": None,
     },
 ])
 
@@ -156,9 +146,9 @@ st.divider()
 
 # Allocation & Delay Reduction Tabs
 tab_alloc, tab_delay, tab_congestion = st.tabs([
-    "⏱️ Green Allocation Table",
-    "📊 Delay Comparison Chart",
-    "🚦 Approach Congestion Index",
+    "Green Allocation Table",
+    "Delay Comparison Chart",
+    "Approach Congestion Index",
 ])
 
 with tab_alloc:
@@ -204,7 +194,7 @@ with tab_alloc:
             approach_volumes=app_vols or None,
         )
         st.download_button(
-            "📑 Municipal Audit Report (PDF)",
+            "Municipal Audit Report (PDF)",
             generate_municipal_pdf_report(muni_data),
             file_name="official_municipal_audit_report.pdf",
             mime="application/pdf",

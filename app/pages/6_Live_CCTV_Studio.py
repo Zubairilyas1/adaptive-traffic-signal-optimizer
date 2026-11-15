@@ -41,7 +41,7 @@ render_header(
 # Sidebar: Stream Source Configuration
 # ---------------------------------------------------------------------------
 with st.sidebar:
-    st.markdown("### 📡 Camera Ingestion Settings")
+    st.markdown("### Camera Ingestion Settings")
 
     source_choice = st.radio(
         "Camera Source",
@@ -67,8 +67,8 @@ with st.sidebar:
     st.markdown("---")
 
     col_btn1, col_btn2 = st.columns(2)
-    start_btn = col_btn1.button("▶ Start Stream", use_container_width=True, type="primary")
-    stop_btn = col_btn2.button("⏹ Stop Stream", use_container_width=True)
+    start_btn = col_btn1.button("Start Stream", use_container_width=True, type="primary")
+    stop_btn = col_btn2.button("Stop Stream", use_container_width=True)
 
 # ---------------------------------------------------------------------------
 # Session State Lifecycle Management
@@ -142,44 +142,44 @@ if is_streaming and worker is not None:
             "value": f"{telem.stream_telemetry.capture_fps:.1f} FPS",
             "delta": "Zero Socket Lag",
             "delta_positive": True,
-            "icon": "📹",
+            "icon": None,
         },
         {
             "label": "Frame Latency",
             "value": f"{telem.stream_telemetry.frame_latency_ms:.1f} ms",
             "delta": "<30ms Clamped Freshness",
             "delta_positive": True,
-            "icon": "⚡",
+            "icon": None,
         },
         {
             "label": "Buffer Drop Rate",
             "value": f"{telem.stream_telemetry.drop_rate_pct:.1f}%",
             "delta": f"{telem.stream_telemetry.total_dropped_frames} Frames Dropped",
             "delta_positive": False,
-            "icon": "🔄",
+            "icon": None,
         },
         {
             "label": "Inference FPS",
             "value": f"{telem.fps_inference:.1f} FPS",
             "delta": f"{telem.active_vehicles_count} Vehicles Tracked",
             "delta_positive": True,
-            "icon": "🎯",
+            "icon": None,
         },
         {
             "label": "Watchdog Health",
             "value": health_label,
             "delta": "Auto-Supervised Feed",
             "delta_positive": telem.health_state == HealthState.NORMAL,
-            "icon": "🛡️",
+            "icon": None,
         },
     ])
 else:
     render_kpi_grid([
-        {"label": "Capture FPS", "value": "0.0 FPS", "delta": "Standby Mode", "delta_positive": True, "icon": "📹"},
-        {"label": "Frame Latency", "value": "0.0 ms", "delta": "Target: <30ms", "delta_positive": True, "icon": "⚡"},
-        {"label": "Buffer Drop Rate", "value": "0.0%", "delta": "Queue Ready (maxsize=1)", "delta_positive": True, "icon": "🔄"},
-        {"label": "Inference FPS", "value": "0.0 FPS", "delta": "YOLOv8 Edge Ingestion", "delta_positive": True, "icon": "🎯"},
-        {"label": "Watchdog Health", "value": "Standby", "delta": "Ready to Ingest", "delta_positive": True, "icon": "🛡️"},
+        {"label": "Capture FPS", "value": "0.0 FPS", "delta": "Standby Mode", "delta_positive": True, "icon": None},
+        {"label": "Frame Latency", "value": "0.0 ms", "delta": "Target: <30ms", "delta_positive": True, "icon": None},
+        {"label": "Buffer Drop Rate", "value": "0.0%", "delta": "Queue Ready (maxsize=1)", "delta_positive": True, "icon": None},
+        {"label": "Inference FPS", "value": "0.0 FPS", "delta": "YOLOv8 Edge Ingestion", "delta_positive": True, "icon": None},
+        {"label": "Watchdog Health", "value": "Standby", "delta": "Ready to Ingest", "delta_positive": True, "icon": None},
     ])
 
 st.markdown("---")
@@ -188,9 +188,9 @@ st.markdown("---")
 # Main Tabs: 1. Live Viewport | 2. Emergency Preemption | 3. Telemetry & Queues
 # ---------------------------------------------------------------------------
 tab_view, tab_preempt, tab_charts = st.tabs([
-    "📹 Live Viewport & NEMA HUD",
-    "🚨 Emergency Vehicle Preemption Dispatcher",
-    "📊 8-Phase Telemetry & Metric Queues",
+    "Live Viewport & NEMA HUD",
+    "Emergency Vehicle Preemption Dispatcher",
+    "8-Phase Telemetry & Metric Queues",
 ])
 
 # ---------------------------------------------------------------------------
@@ -198,7 +198,7 @@ tab_view, tab_preempt, tab_charts = st.tabs([
 # ---------------------------------------------------------------------------
 with tab_view:
     if not is_streaming or worker is None:
-        st.info("👈 Select a camera source from the sidebar and click **▶ Start Stream** to begin live ingestion.")
+        st.info("Select a camera source from the sidebar and click **Start Stream** to begin live ingestion.")
         st.image(
             "https://placehold.co/1280x720/0a0f1d/00f0ff?text=Live+CCTV+Stream+Standby+Press+Start",
             caption="CCTV Viewport Standby",
@@ -221,8 +221,8 @@ with tab_view:
         with c_r1:
             p1_name = NEMA_8_MOVEMENTS.get(telem.ring1_phase, f"Phase {telem.ring1_phase}")
             st.markdown(f"""
-            <div style="background: #0d1424; border: 2px solid #00f0ff; border-radius: 8px; padding: 12px;">
-                <div style="font-weight: 700; color: #00f0ff;">🔵 RING 1: {p1_name}</div>
+            <div style="background: #111625; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 12px;">
+                <div style="font-weight: 700; color: #60a5fa;">RING 1: {p1_name}</div>
                 <div style="font-size: 1.1rem; margin-top: 4px; color: #fff;">
                     Status: <b>{telem.ring1_interval}</b> ({telem.ring1_elapsed_s:.1f}s elapsed)
                 </div>
@@ -232,8 +232,8 @@ with tab_view:
         with c_r2:
             p2_name = NEMA_8_MOVEMENTS.get(telem.ring2_phase, f"Phase {telem.ring2_phase}")
             st.markdown(f"""
-            <div style="background: #0d1424; border: 2px solid #10b981; border-radius: 8px; padding: 12px;">
-                <div style="font-weight: 700; color: #10b981;">🟢 RING 2: {p2_name}</div>
+            <div style="background: #111625; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 12px;">
+                <div style="font-weight: 700; color: #10b981;">RING 2: {p2_name}</div>
                 <div style="font-size: 1.1rem; margin-top: 4px; color: #fff;">
                     Status: <b>{telem.ring2_interval}</b> ({telem.ring2_elapsed_s:.1f}s elapsed)
                 </div>
@@ -242,38 +242,38 @@ with tab_view:
 
         with c_bar:
             st.markdown(f"""
-            <div style="background: #0d1424; border: 2px solid #8b5cf6; border-radius: 8px; padding: 12px;">
-                <div style="font-weight: 700; color: #8b5cf6;">❚❚ BARRIER & TLS MATRIX</div>
+            <div style="background: #111625; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 12px;">
+                <div style="font-weight: 700; color: #94a3b8;">BARRIER & TLS MATRIX</div>
                 <div style="font-size: 0.95rem; margin-top: 4px; color: #fff;">
                     Stage: <b>{telem.current_stage}</b><br>
-                    SUMO TLS: <code style="color: #00f0ff;">{telem.tls_state_12}</code>
+                    SUMO TLS: <code style="color: #60a5fa;">{telem.tls_state_12}</code>
                 </div>
             </div>
             """, unsafe_allow_html=True)
 
         # Refresh trigger button
-        if st.button("🔄 Poll / Refresh Viewport Frame", use_container_width=True):
+        if st.button("Poll / Refresh Viewport Frame", use_container_width=True):
             st.rerun()
 
 # ---------------------------------------------------------------------------
 # TAB 2: Emergency Preemption Dispatcher
 # ---------------------------------------------------------------------------
 with tab_preempt:
-    st.markdown("### 🚨 High-Priority Emergency Vehicle Preemption")
+    st.markdown("### High-Priority Emergency Vehicle Preemption")
     st.caption("Immediately forces crossing traffic through yellow/all-red clearance intervals and opens an exclusive green wave corridor.")
 
     if is_streaming and worker is not None:
         telem = worker.get_telemetry()
         if telem.active_preemption:
             preempt_phase_name = NEMA_8_MOVEMENTS.get(telem.active_preemption, f"Phase {telem.active_preemption}")
-            st.error(f"🚑 EMERGENCY PREEMPTION IN PROGRESS: Priority Green Wave granted for **{preempt_phase_name}**!")
-            if st.button("🛑 Clear Emergency Preemption Wave", type="primary", use_container_width=True):
+            st.error(f"EMERGENCY PREEMPTION IN PROGRESS: Priority Green Wave granted for **{preempt_phase_name}**!")
+            if st.button("Clear Emergency Preemption Wave", type="primary", use_container_width=True):
                 worker.clear_preemption()
                 st.success("Emergency preemption cleared.")
                 time.sleep(0.2)
                 st.rerun()
         else:
-            st.success("✅ Preemption System Standby: All 8 approaches operating under normal adaptive dual-ring control.")
+            st.success("Preemption System Standby: All 8 approaches operating under normal adaptive dual-ring control.")
 
         st.markdown("#### Dispatch Emergency Wave by Movement Approach:")
         row1_cols = st.columns(4)
@@ -282,7 +282,7 @@ with tab_preempt:
         # Phases 1..4 (Row 1)
         for i, phase_id in enumerate([1, 2, 3, 4]):
             p_name = NEMA_8_MOVEMENTS.get(phase_id, f"Phase {phase_id}")
-            if row1_cols[i].button(f"🚑 Dispatch\n{p_name}", key=f"preempt_{phase_id}", use_container_width=True):
+            if row1_cols[i].button(f"Dispatch\n{p_name}", key=f"preempt_{phase_id}", use_container_width=True):
                 worker.request_preemption(phase_id)
                 st.warning(f"Dispatched Emergency Preemption on Phase {phase_id}!")
                 time.sleep(0.2)
@@ -291,7 +291,7 @@ with tab_preempt:
         # Phases 5..8 (Row 2)
         for i, phase_id in enumerate([5, 6, 7, 8]):
             p_name = NEMA_8_MOVEMENTS.get(phase_id, f"Phase {phase_id}")
-            if row2_cols[i].button(f"🚑 Dispatch\n{p_name}", key=f"preempt_{phase_id}", use_container_width=True):
+            if row2_cols[i].button(f"Dispatch\n{p_name}", key=f"preempt_{phase_id}", use_container_width=True):
                 worker.request_preemption(phase_id)
                 st.warning(f"Dispatched Emergency Preemption on Phase {phase_id}!")
                 time.sleep(0.2)
@@ -303,7 +303,7 @@ with tab_preempt:
 # TAB 3: Real-Time Telemetry & Metric Queues
 # ---------------------------------------------------------------------------
 with tab_charts:
-    st.markdown("### 📊 8-Phase Metric Queues & PCU Demand Pressure")
+    st.markdown("### 8-Phase Metric Queues & PCU Demand Pressure")
 
     if is_streaming and worker is not None:
         telem = worker.get_telemetry()
@@ -325,12 +325,12 @@ with tab_charts:
 
         with c_pcu:
             st.markdown("#### PCU Vehicular Demand per Movement")
-            st.bar_chart(df_metrics.set_index("Phase")["PCU Demand"], color="#00f0ff")
+            st.bar_chart(df_metrics.set_index("Phase")["PCU Demand"], color="#2563eb")
 
-        st.markdown("#### 🧠 Live RL Decision Rationale")
+        st.markdown("#### Live RL Decision Rationale")
         st.markdown(f"""
-        <div style="background: #0d1424; border-left: 4px solid #00f0ff; border-radius: 4px; padding: 12px;">
-            <div style="font-weight: 700; color: #00f0ff; font-size: 1.05rem;">
+        <div style="background: #111625; border-left: 4px solid #2563eb; border-radius: 4px; padding: 12px;">
+            <div style="font-weight: 700; color: #60a5fa; font-size: 1.05rem;">
                 Action: {telem.latest_action_name} | Step Reward: {telem.latest_reward:+.3f}
             </div>
             <div style="color: #cbd5e1; margin-top: 6px; font-size: 0.95rem;">

@@ -40,7 +40,7 @@ render_header(
 # Sidebar: Corridor Configuration & Time Stepper
 # ---------------------------------------------------------------------------
 with st.sidebar:
-    st.markdown("### 🛣️ Corridor Geometry & Design")
+    st.markdown("### Corridor Geometry & Design")
 
     prog_speed_kmh = st.slider(
         "Progression Speed (km/h)",
@@ -64,7 +64,7 @@ with st.sidebar:
     d23_m = st.slider("Spacing J2 -> J3 (m)", min_value=300.0, max_value=600.0, value=450.0, step=25.0)
 
     st.markdown("---")
-    st.markdown("### ⏱️ Progression Stepper")
+    st.markdown("### Progression Stepper")
     col_s1, col_s2, col_s3 = st.columns(3)
     step_1s = col_s1.button("+1s", use_container_width=True)
     step_5s = col_s2.button("+5s", use_container_width=True)
@@ -120,35 +120,35 @@ render_kpi_grid([
         "value": f"{telem.common_cycle_s:.0f}s",
         "delta": f"Cycle Pos: {telem.cycle_elapsed_s:.1f}s",
         "delta_positive": True,
-        "icon": "🔄",
+        "icon": None,
     },
     {
         "label": "Progression Speed",
         "value": f"{telem.progression_speed_kmh:.0f} km/h",
         "delta": "12.5 m/s Design Speed",
         "delta_positive": True,
-        "icon": "🚗",
+        "icon": None,
     },
     {
         "label": "Bandwidth Efficiency",
         "value": f"{telem.bandwidth_efficiency_pct:.1f}%",
         "delta": f"{telem.green_bandwidth_s:.1f}s Green Window",
         "delta_positive": True,
-        "icon": "🌊",
+        "icon": None,
     },
     {
         "label": "Stops Avoided",
         "value": f"{telem.stops_avoided_pct:.1f}%",
         "delta": "Zero-Brake Platoon",
         "delta_positive": True,
-        "icon": "🛑",
+        "icon": None,
     },
     {
         "label": "Travel Time Savings",
         "value": f"-{telem.delay_reduction_pct:.1f}%",
         "delta": "Arterial Velocity Surge",
         "delta_positive": True,
-        "icon": "⚡",
+        "icon": None,
     },
 ])
 
@@ -158,22 +158,22 @@ st.markdown("---")
 # Main Tabs: 1. Time-Space Diagram | 2. Preemption & Queues | 3. Benchmarks
 # ---------------------------------------------------------------------------
 tab_tsd, tab_preempt, tab_audit = st.tabs([
-    "📈 Time-Space Diagram (TSD) & Green Wave",
-    "🚨 Corridor Preemption & Queue Clearance",
-    "📊 Municipal Arterial Performance Audit",
+    "Time-Space Diagram & Green Wave",
+    "Corridor Preemption & Queue Clearance",
+    "Arterial Performance Audit",
 ])
 
 # ---------------------------------------------------------------------------
 # TAB 1: Time-Space Diagram
 # ---------------------------------------------------------------------------
 with tab_tsd:
-    st.markdown("### 📈 Time-Space Diagram (TSD) & Progression Bandwidth")
-    st.caption("Visualizes distance vs. time. The shaded cyan bands represent the coordinated Green Wave trajectory through which platoons traverse without stopping.")
+    st.markdown("### Time-Space Diagram (TSD) & Progression Bandwidth")
+    st.caption("Visualizes distance vs. time. The shaded green bands represent the coordinated Green Wave trajectory through which platoons traverse without stopping.")
 
     try:
         # Generate Matplotlib Time-Space Diagram
-        fig, ax = plt.subplots(figsize=(12, 5.5), facecolor="#0b0f19")
-        ax.set_facecolor("#111827")
+        fig, ax = plt.subplots(figsize=(12, 5.5), facecolor="#090d16")
+        ax.set_facecolor("#111625")
 
         # Time span: 2 full cycles (e.g. 180s)
         total_time_span = telem.common_cycle_s * 2.0
@@ -260,27 +260,27 @@ with tab_tsd:
     except Exception as err:
         st.warning(f"Time-Space Diagram visualization standby: {err}")
 
-    st.markdown("#### 🚦 Synchronized Corridor Junction Status Badges")
+    st.markdown("#### Synchronized Corridor Junction Status")
     c1, c2, c3 = st.columns(3)
 
     for idx, (col, j) in enumerate(zip([c1, c2, c3], junctions)):
         status = telem.junctions[j.junction_id]
         with col:
-            coord_badge = "🟢 ARTERIAL GREEN" if status.is_coordinated_green else "🔴 CROSS / CLEARING"
-            badge_border = "rgba(16, 185, 129, 0.4)" if status.is_coordinated_green else "rgba(255, 255, 255, 0.12)"
-            accent_color = "#34d399" if status.is_coordinated_green else "#f87171"
+            coord_badge = "ARTERIAL GREEN" if status.is_coordinated_green else "CROSS / CLEARING"
+            badge_border = "rgba(16, 185, 129, 0.4)" if status.is_coordinated_green else "rgba(255, 255, 255, 0.08)"
+            accent_color = "#10b981" if status.is_coordinated_green else "#ef4444"
 
             st.markdown(f"""
-            <div style="background: rgba(18, 25, 42, 0.72); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); border: 1px solid {badge_border}; border-radius: 16px; padding: 18px; box-shadow: 0 14px 34px -10px rgba(0, 0, 0, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.16);">
+            <div style="background: #111625; border: 1px solid {badge_border}; border-radius: 10px; padding: 18px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);">
                 <div style="display: flex; justify-content: space-between; align-items: center;">
-                    <span style="font-weight: 800; color: #fff; font-size: 1.05rem;">{j.name}</span>
-                    <span style="color: #60a5fa; font-weight: 800; background: rgba(37, 99, 235, 0.15); border: 1px solid rgba(96, 165, 250, 0.3); border-radius: 6px; padding: 2px 8px; font-size: 0.78rem;">{j.junction_id}</span>
+                    <span style="font-weight: 700; color: #fff; font-size: 1.05rem;">{j.name}</span>
+                    <span style="color: #60a5fa; font-weight: 700; background: rgba(37, 99, 235, 0.12); border: 1px solid rgba(96, 165, 250, 0.25); border-radius: 4px; padding: 2px 8px; font-size: 0.75rem;">{j.junction_id}</span>
                 </div>
                 <div style="margin-top: 10px; font-size: 0.85rem; color: #94a3b8; line-height: 1.55;">
                     Progression Offset: <b style="color: #fff;">{status.offset_s:.1f}s</b> (Eff: <b style="color: #60a5fa;">{status.effective_offset_s:.1f}s</b>)<br>
                     Ring 1 Phase: <b style="color: #fff;">P{status.ring1_phase}</b> [{status.ring1_interval}] ({status.ring1_elapsed_s:.1f}s)<br>
                     Ring 2 Phase: <b style="color: #fff;">P{status.ring2_phase}</b> [{status.ring2_interval}] ({status.ring2_elapsed_s:.1f}s)<br>
-                    Waiting Queue: <b style="color: #fbbf24;">{status.queue_m:.1f}m</b>
+                    Waiting Queue: <b style="color: #f59e0b;">{status.queue_m:.1f}m</b>
                 </div>
                 <div style="margin-top: 12px; font-weight: 700; color: {accent_color}; font-size: 0.82rem; letter-spacing: 0.04em;">
                     {coord_badge}
@@ -292,22 +292,22 @@ with tab_tsd:
 # TAB 2: Corridor Preemption & Queue Clearance
 # ---------------------------------------------------------------------------
 with tab_preempt:
-    st.markdown("### 🚨 Corridor-Wide Emergency Preemption & Queue Clearance")
+    st.markdown("### Corridor-Wide Emergency Preemption & Queue Clearance")
     st.caption("Coordinates green wave priority for emergency vehicles and automatically advances downstream offsets to flush stopped queues prior to platoon arrival.")
 
     col_p1, col_p2 = st.columns([5, 5])
 
     with col_p1:
-        st.markdown("#### 🚑 Multi-Junction Preemption Priority Wave")
+        st.markdown("#### Multi-Junction Preemption Priority Wave")
         if telem.corridor_preemption_active:
-            st.error("🚨 CORRIDOR EMERGENCY WAVE ACTIVE: Sequential preemption wave clearing Southbound arterial corridor (J1 ➔ J2 ➔ J3)!")
-            if st.button("🛑 Clear Corridor Preemption", type="primary", use_container_width=True):
+            st.error("CORRIDOR EMERGENCY WAVE ACTIVE: Sequential preemption wave clearing Southbound arterial corridor (J1 ➔ J2 ➔ J3)!")
+            if st.button("Clear Corridor Preemption", type="primary", use_container_width=True):
                 coordinator.clear_corridor_preemption()
                 st.success("Corridor preemption cleared.")
                 st.rerun()
         else:
-            st.success("✅ Corridor Preemption Standby: Coordinated dual-ring green waves operating normally.")
-            if st.button("🚑 Dispatch Southbound Emergency Wave", use_container_width=True):
+            st.success("Corridor Preemption Standby: Coordinated dual-ring green waves operating normally.")
+            if st.button("Dispatch Southbound Emergency Wave", use_container_width=True):
                 coordinator.trigger_corridor_preemption(NEMAPhase.P6_SB_THROUGH)
                 st.warning("Dispatched Southbound Preemption Wave!")
                 st.rerun()
@@ -320,7 +320,7 @@ with tab_preempt:
         """)
 
     with col_p2:
-        st.markdown("#### 🚗 Dynamic Queue Clearance Offset Adjustment ($\theta_j^*$)")
+        st.markdown("#### Dynamic Queue Clearance Offset Adjustment ($\theta_j^*$)")
         st.caption("When residual queues form downstream, the offset decrements: $\\theta_j^* = \\theta_j - \\frac{Q_j \\cdot h_{\\text{sat}}}{3600}$.")
 
         q_j1 = st.slider("Junction 1 Queue (m)", min_value=0.0, max_value=80.0, value=float(st.session_state["corridor_queues"]["J1"]), step=5.0)
@@ -348,7 +348,7 @@ with tab_preempt:
 # TAB 3: Municipal Arterial Performance Audit
 # ---------------------------------------------------------------------------
 with tab_audit:
-    st.markdown("### 📊 Municipal Arterial Corridor Benchmark Audit")
+    st.markdown("### Municipal Arterial Corridor Benchmark Audit")
     st.caption("Microscopic simulation performance comparing uncoordinated legacy signals against OptiFlow's coordinated green-wave engine across a 3-junction 850m arterial.")
 
     b1, b2, b3 = st.columns(3)
@@ -404,9 +404,9 @@ with tab_audit:
 
     st.markdown("---")
     st.markdown("""
-    <div style="background: linear-gradient(135deg, #131c2e 0%, #172338 100%); border: 1px solid rgba(59, 130, 246, 0.35); border-radius: 12px; padding: 22px 26px; margin: 18px 0; box-shadow: 0 4px 20px rgba(0,0,0,0.3);">
+    <div style="background: #111625; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 22px 26px; margin: 18px 0; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-            <div style="font-size: 1.25rem; font-weight: 800; color: #ffffff;">📑 Official Master Engineering Defense Thesis</div>
+            <div style="font-size: 1.25rem; font-weight: 700; color: #ffffff;">Official Master Engineering Defense Thesis</div>
             <span style="background: #2563eb; color: #fff; padding: 4px 12px; border-radius: 6px; font-size: 0.76rem; font-weight: 700; letter-spacing: 0.04em;">14 PAGES · CERTIFIED PDF</span>
         </div>
         <div style="font-size: 0.92rem; color: #94a3b8; line-height: 1.5; margin-bottom: 6px;">
@@ -424,7 +424,7 @@ with tab_audit:
         with open(thesis_pdf_path, "rb") as f:
             pdf_bytes = f.read()
         st.download_button(
-            label="📥 Download Certified Master Engineering Defense Thesis (PDF)",
+            label="Download Certified Master Engineering Defense Thesis (PDF)",
             data=pdf_bytes,
             file_name="OptiFlow_Master_Engineering_Thesis.pdf",
             mime="application/pdf",

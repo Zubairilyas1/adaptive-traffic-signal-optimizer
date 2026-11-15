@@ -1,6 +1,6 @@
 """Small UI helpers: metric cards, engineering disclaimer, signal visualizer.
 
-Synthesizes Image 1's dark-header KPI cards with Image 2's mission-critical palette.
+Follows Swiss-precision industrial design standards with MUTCD compliant palettes.
 """
 
 from __future__ import annotations
@@ -23,9 +23,9 @@ DISCLAIMER_TEXT = (
 def show_disclaimer() -> None:
     """Render a clean, professional engineering advisory notice in the footer."""
     html = f"""
-    <div style="margin-top: 2.5rem; padding: 14px 20px; background: rgba(18, 25, 42, 0.72); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,0.1); border-radius: 14px; font-size: 0.82rem; color: #94a3b8; display: flex; align-items: center; gap: 12px; box-shadow: 0 8px 24px -6px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.12);">
-        <span style="color: #f59e0b; font-size: 1.25rem;">⚠️</span>
-        <span><b>Engineering Advisory Notice:</b> {DISCLAIMER_TEXT}</span>
+    <div style="margin-top: 2.5rem; padding: 14px 18px; background: #111625; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; font-size: 0.82rem; color: #94a3b8; display: flex; align-items: center; gap: 12px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);">
+        <span style="color: #f59e0b; font-weight: 700; font-size: 0.85rem; letter-spacing: 0.04em;">ADVISORY:</span>
+        <span><b>Engineering Notice:</b> {DISCLAIMER_TEXT}</span>
     </div>
     """
     st.markdown(html, unsafe_allow_html=True)
@@ -61,8 +61,8 @@ def dataframe_csv_download(
 
 
 def render_signal_light_widget(plan, intersection) -> None:
-    """Render an authentic, high-fidelity physical traffic signal fixture."""
-    st.markdown("### 🚦 Signal Timing Allocation")
+    """Render an authentic, high-fidelity physical traffic signal fixture with MUTCD colors."""
+    st.markdown("### Signal Timing Allocation")
     phases = list(plan.green.items())
     if not phases:
         return
@@ -77,34 +77,32 @@ def render_signal_light_widget(plan, intersection) -> None:
         share_pct = (green_s / plan.cycle * 100) if plan.cycle > 0 else 0.0
 
         is_active = (idx == 0)
-        red_color = "#ff3366" if not is_active else "#2d151c"
-        yellow_color = "#2d2315"
-        green_color = "#00ff9d" if is_active else "#0a261a"
-        green_glow = "0 0 16px rgba(0, 255, 157, 0.45)" if is_active else "none"
-        red_glow = "0 0 16px rgba(255, 51, 102, 0.45)" if not is_active else "none"
-        border_highlight = "1px solid rgba(0, 255, 157, 0.4)" if is_active else "1px solid rgba(255, 255, 255, 0.08)"
+        red_color = "#ef4444" if not is_active else "#221316"
+        yellow_color = "#241f14"
+        green_color = "#10b981" if is_active else "#0e1f18"
+        border_highlight = "1px solid #10b981" if is_active else "1px solid rgba(255, 255, 255, 0.08)"
 
         html_code = f"""
-        <div style="background-color: #0d1424; border-radius: 10px; padding: 18px 14px; border: {border_highlight}; text-align: center; box-shadow: 0 4px 14px rgba(0,0,0,0.4);">
+        <div style="background-color: #111625; border-radius: 8px; padding: 16px 12px; border: {border_highlight}; text-align: center; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                <span style="font-weight: 700; color: #f8fafc; font-size: 0.95rem;">{phase_name}</span>
-                <span style="font-size: 0.72rem; padding: 2px 6px; border-radius: 4px; background: rgba(255,255,255,0.06); color: #cbd5e1; font-family: monospace;">{share_pct:.1f}%</span>
+                <span style="font-weight: 700; color: #f8fafc; font-size: 0.92rem;">{phase_name}</span>
+                <span style="font-size: 0.72rem; padding: 2px 6px; border-radius: 4px; background: rgba(255, 255, 255, 0.06); color: #cbd5e1; font-family: monospace;">{share_pct:.1f}%</span>
             </div>
-            <div style="font-size: 0.8rem; color: #94a3b8; margin-bottom: 12px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+            <div style="font-size: 0.78rem; color: #94a3b8; margin-bottom: 12px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
                 Approach: <span style="color: #e2e8f0; font-weight: 500;">{approaches}</span>
             </div>
             
-            <!-- Signal Housing -->
-            <div style="background: linear-gradient(180deg, #070a12 0%, #121a2d 100%); width: 56px; margin: 0 auto 14px auto; padding: 8px 6px; border-radius: 28px; border: 1px solid rgba(255,255,255,0.1); box-shadow: inset 0 2px 4px rgba(0,0,0,0.8);">
-                <div style="width: 36px; height: 36px; border-radius: 50%; margin: 4px auto; background-color: {red_color}; box-shadow: {red_glow}; border: 1px solid rgba(0,0,0,0.5);"></div>
-                <div style="width: 36px; height: 36px; border-radius: 50%; margin: 4px auto; background-color: {yellow_color}; border: 1px solid rgba(0,0,0,0.5);"></div>
-                <div style="width: 36px; height: 36px; border-radius: 50%; margin: 4px auto; background-color: {green_color}; box-shadow: {green_glow}; border: 1px solid rgba(0,0,0,0.5);"></div>
+            <!-- Signal Housing (Matte Industrial Cast Aluminum) -->
+            <div style="background: #090d16; width: 52px; margin: 0 auto 12px auto; padding: 8px 6px; border-radius: 26px; border: 1px solid rgba(255, 255, 255, 0.1);">
+                <div style="width: 32px; height: 32px; border-radius: 50%; margin: 4px auto; background-color: {red_color}; border: 1px solid rgba(0, 0, 0, 0.5);"></div>
+                <div style="width: 32px; height: 32px; border-radius: 50%; margin: 4px auto; background-color: {yellow_color}; border: 1px solid rgba(0, 0, 0, 0.5);"></div>
+                <div style="width: 32px; height: 32px; border-radius: 50%; margin: 4px auto; background-color: {green_color}; border: 1px solid rgba(0, 0, 0, 0.5);"></div>
             </div>
             
-            <div style="font-family: 'JetBrains Mono', Consolas, monospace; font-size: 1.5rem; font-weight: 700; color: {'#00ff9d' if is_active else '#f1f5f9'};">
-                {green_s:.1f} <span style="font-size: 0.85rem; font-weight: 400; color: #94a3b8;">s</span>
+            <div style="font-family: 'JetBrains Mono', Consolas, monospace; font-size: 1.45rem; font-weight: 700; color: {'#10b981' if is_active else '#f1f5f9'};">
+                {green_s:.1f} <span style="font-size: 0.8rem; font-weight: 400; color: #94a3b8;">s</span>
             </div>
-            <div style="font-size: 0.75rem; color: #64748b; margin-top: 2px;">
+            <div style="font-size: 0.72rem; color: #64748b; margin-top: 2px;">
                 {'Active Green Phase' if is_active else 'Resting Red Phase'}
             </div>
         </div>

@@ -1,12 +1,13 @@
-"""Apple-Sleek Fluid Liquid-Glass Design System & Theme Engine.
+"""Swiss-Precision Industrial Design System & Theme Engine.
 
-Key Features:
-- Deep oceanic ambient canvas (#070b14)
-- Liquid glassmorphism (rgba(18, 25, 42, 0.72) with 28px backdrop blur)
-- Soft inner specular highlights (inset 0 1px 1px rgba(255, 255, 255, 0.18))
-- Apple Electric Azure (#0071e3 / #3b82f6), Mint Emerald (#10b981), and Solar Amber (#f59e0b)
+Key Architectural Standards:
+- Matte Obsidian Canvas (#090d16) with zero glowing orbs
+- Flat matte slate cards (#111625) with hairline 1px borders (rgba(255, 255, 255, 0.08))
+- Solid Municipal Cobalt (#2563eb) primary actions (no rainbow gradients)
+- MUTCD Standard Signal Palette: Emerald (#10b981), Amber (#f59e0b), Crimson (#ef4444)
 - ZERO NEON PURPLE of any shade
-- Tactile squircle cards and responsive auto-fit grids that eliminate truncation (...)
+- Disciplined Swiss typography with clean system sans-serif and tabular monospace numerals
+- Responsive auto-fit grids that prevent text truncation and element clipping
 """
 
 from __future__ import annotations
@@ -17,54 +18,26 @@ import streamlit as st
 
 
 def apply_theme() -> None:
-    """Inject global CSS rules to create an iconic, fluid, liquid-glass Apple-sleek experience."""
+    """Inject global CSS rules to create an authentic Swiss-precision engineering interface."""
     css = """
     <style>
-    /* Global Canvas */
+    /* Global Matte Obsidian Canvas */
     .stApp {
-        background-color: #070b14;
+        background-color: #090d16;
         color: #f1f5f9;
-        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, "Inter", "Helvetica Neue", Arial, sans-serif;
-    }
-
-    /* Ambient Subtle Glow Orbs */
-    .stApp::before {
-        content: "";
-        position: fixed;
-        top: -120px;
-        left: 20%;
-        width: 650px;
-        height: 650px;
-        border-radius: 50%;
-        background: radial-gradient(circle, rgba(37, 99, 235, 0.12) 0%, rgba(37, 99, 235, 0) 70%);
-        pointer-events: none;
-        z-index: 0;
-    }
-
-    .stApp::after {
-        content: "";
-        position: fixed;
-        top: 35%;
-        right: 10%;
-        width: 550px;
-        height: 550px;
-        border-radius: 50%;
-        background: radial-gradient(circle, rgba(16, 185, 129, 0.08) 0%, rgba(16, 185, 129, 0) 70%);
-        pointer-events: none;
-        z-index: 0;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", "Helvetica Neue", Arial, sans-serif;
     }
 
     /* Top Streamlit Header */
     header[data-testid="stHeader"] {
-        background-color: rgba(7, 11, 20, 0.85);
-        backdrop-filter: blur(20px);
-        -webkit-backdrop-filter: blur(20px);
+        background-color: #090d16;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     }
 
     /* Main Container Padding & Max Width */
     .block-container {
         max-width: 1440px !important;
-        padding-top: 1.8rem !important;
+        padding-top: 1.5rem !important;
         padding-bottom: 3.5rem !important;
         padding-left: 2.2rem !important;
         padding-right: 2.2rem !important;
@@ -74,31 +47,27 @@ def apply_theme() -> None:
 
     /* Headings */
     h1, h2, h3, h4, h5, h6 {
-        color: #ffffff !important;
+        color: #f8fafc !important;
         font-weight: 700 !important;
         letter-spacing: -0.025em;
     }
 
-    /* Streamlit Default Metrics Styling (Apple Squircle Glass) */
+    /* Streamlit Default Metrics Styling (Matte Precision Card) */
     div[data-testid="stMetric"] {
-        background: rgba(18, 25, 42, 0.72);
-        backdrop-filter: blur(24px);
-        -webkit-backdrop-filter: blur(24px);
-        border: 1px solid rgba(255, 255, 255, 0.12);
-        border-radius: 16px;
+        background: #111625;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 10px;
         padding: 16px 20px;
-        box-shadow: 0 14px 34px -10px rgba(0, 0, 0, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.16);
-        transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+        transition: border-color 0.18s ease, transform 0.18s ease;
     }
     div[data-testid="stMetric"]:hover {
-        transform: translateY(-2px);
-        background: rgba(24, 34, 56, 0.85);
-        border-color: rgba(59, 130, 246, 0.35);
-        box-shadow: 0 18px 40px -10px rgba(37, 99, 235, 0.2), inset 0 1px 2px rgba(255, 255, 255, 0.25);
+        border-color: rgba(37, 99, 235, 0.4);
+        transform: translateY(-1px);
     }
     div[data-testid="stMetricLabel"] {
         color: #94a3b8 !important;
-        font-size: 0.78rem !important;
+        font-size: 0.72rem !important;
         font-weight: 700 !important;
         text-transform: uppercase;
         letter-spacing: 0.06em;
@@ -106,197 +75,185 @@ def apply_theme() -> None:
     div[data-testid="stMetricValue"] {
         color: #ffffff !important;
         font-family: "JetBrains Mono", Consolas, monospace !important;
-        font-size: 1.7rem !important;
-        font-weight: 800 !important;
+        font-size: 1.65rem !important;
+        font-weight: 700 !important;
         letter-spacing: -0.02em;
     }
     div[data-testid="stMetricDelta"] {
-        font-size: 0.78rem !important;
+        font-size: 0.75rem !important;
         font-weight: 600 !important;
     }
 
     /* Section Dividers */
     hr {
-        border-color: rgba(255, 255, 255, 0.1) !important;
-        margin: 1.75rem 0 !important;
+        border-color: rgba(255, 255, 255, 0.08) !important;
+        margin: 1.5rem 0 !important;
     }
 
-    /* Tabs (Apple Segmented Glass Style) */
+    /* Tabs (Matte Precision Segmented Bar) */
     .stTabs [data-baseweb="tab-list"] {
-        gap: 8px;
-        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        gap: 6px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
         padding-bottom: 6px;
         background: transparent;
     }
     .stTabs [data-baseweb="tab"] {
-        background: rgba(255, 255, 255, 0.04);
-        backdrop-filter: blur(16px);
-        -webkit-backdrop-filter: blur(16px);
+        background: #111625;
         border: 1px solid rgba(255, 255, 255, 0.08);
-        border-radius: 12px;
-        padding: 10px 22px;
+        border-radius: 8px;
+        padding: 8px 18px;
         color: #94a3b8;
-        font-size: 0.9rem;
+        font-size: 0.88rem;
         font-weight: 600;
-        transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+        transition: all 0.16s ease;
     }
     .stTabs [data-baseweb="tab"]:hover {
-        color: #ffffff;
-        background: rgba(255, 255, 255, 0.08);
-        border-color: rgba(255, 255, 255, 0.18);
+        color: #f8fafc;
+        background: #161e32;
+        border-color: rgba(255, 255, 255, 0.16);
     }
     .stTabs [aria-selected="true"] {
-        background: rgba(0, 113, 227, 0.2) !important;
-        color: #60a5fa !important;
-        border: 1px solid rgba(0, 113, 227, 0.45) !important;
-        box-shadow: 0 4px 16px rgba(0, 113, 227, 0.25), inset 0 1px 1px rgba(255, 255, 255, 0.2) !important;
+        background: #182238 !important;
+        color: #f8fafc !important;
+        border: 1px solid #2563eb !important;
+        box-shadow: none !important;
     }
 
     /* Dataframe Tables */
     div[data-testid="stDataFrame"] {
-        border: 1px solid rgba(255, 255, 255, 0.1);
-        border-radius: 14px;
-        background-color: rgba(15, 23, 42, 0.85);
-        backdrop-filter: blur(20px);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 10px;
+        background-color: #111625;
         overflow: hidden;
     }
 
-    /* Primary Action Buttons (Apple Azure Glow) */
+    /* Primary Action Buttons (Solid Municipal Cobalt) */
     div.stButton > button[kind="primary"] {
-        background: linear-gradient(135deg, #0071e3 0%, #005bb5 100%);
+        background: #2563eb;
         color: #ffffff;
-        font-weight: 700;
-        letter-spacing: 0.02em;
-        border: 1px solid rgba(255, 255, 255, 0.2);
-        border-radius: 12px;
-        padding: 0.65rem 1.6rem;
-        box-shadow: 0 8px 24px -4px rgba(0, 113, 227, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.3);
-        transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
-        min-width: 140px;
+        font-weight: 600;
+        font-size: 0.9rem;
+        letter-spacing: 0.01em;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        border-radius: 8px;
+        padding: 0.6rem 1.4rem;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+        transition: background-color 0.16s ease, transform 0.16s ease;
+        min-width: 130px;
     }
     div.stButton > button[kind="primary"]:hover {
-        background: linear-gradient(135deg, #0077ed 0%, #0066cc 100%);
-        box-shadow: 0 12px 28px -4px rgba(0, 113, 227, 0.55), inset 0 1px 2px rgba(255, 255, 255, 0.4);
-        transform: translateY(-2px);
-    }
-    div.stButton > button[kind="primary"]:active {
-        transform: translateY(0);
-        box-shadow: 0 4px 12px rgba(0, 113, 227, 0.4);
-    }
-
-    /* Secondary Action Buttons (Frosted Acrylic) */
-    div.stButton > button[kind="secondary"] {
-        background: rgba(255, 255, 255, 0.06);
-        backdrop-filter: blur(16px);
-        -webkit-backdrop-filter: blur(16px);
-        color: #f1f5f9;
-        border: 1px solid rgba(255, 255, 255, 0.12);
-        border-radius: 12px;
-        padding: 0.65rem 1.4rem;
-        font-weight: 600;
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
-        transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-    }
-    div.stButton > button[kind="secondary"]:hover {
-        background: rgba(255, 255, 255, 0.12);
+        background: #1d4ed8;
         border-color: rgba(255, 255, 255, 0.25);
         transform: translateY(-1px);
+    }
+    div.stButton > button[kind="primary"]:active {
+        background: #1e40af;
+        transform: translateY(0);
+    }
+
+    /* Secondary Action Buttons (Matte Slate) */
+    div.stButton > button[kind="secondary"] {
+        background: #182032;
+        color: #f1f5f9;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 8px;
+        padding: 0.6rem 1.3rem;
+        font-weight: 600;
+        font-size: 0.88rem;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+        transition: background-color 0.16s ease, border-color 0.16s ease;
+    }
+    div.stButton > button[kind="secondary"]:hover {
+        background: #202b42;
+        border-color: rgba(255, 255, 255, 0.2);
     }
 
     /* Alerts and Callouts */
     div[data-testid="stAlert"] {
-        background: rgba(18, 25, 42, 0.75);
-        backdrop-filter: blur(20px);
-        -webkit-backdrop-filter: blur(20px);
-        border: 1px solid rgba(255, 255, 255, 0.1);
-        border-radius: 14px;
-        box-shadow: 0 8px 24px -6px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+        background: #111625;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 10px;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
     }
 
-    /* Breadcrumbs Bar (Floating Island) */
+    /* Breadcrumbs Bar (Clean Geometric Pill) */
     .tmc-breadcrumbs {
         display: inline-flex;
         align-items: center;
         gap: 8px;
-        background: rgba(255, 255, 255, 0.05);
-        backdrop-filter: blur(16px);
-        border: 1px solid rgba(255, 255, 255, 0.1);
-        border-radius: 9999px;
-        padding: 4px 14px;
-        font-size: 0.76rem;
+        background: #111625;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 6px;
+        padding: 4px 12px;
+        font-size: 0.72rem;
         color: #94a3b8;
         font-weight: 600;
         text-transform: uppercase;
-        letter-spacing: 0.08em;
+        letter-spacing: 0.06em;
         margin-bottom: 12px;
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15);
     }
     .tmc-breadcrumbs span.active {
         color: #60a5fa;
         font-weight: 700;
     }
 
-    /* Executive Command Header (Apple Frosted Squircle) */
+    /* Executive Command Header (Matte Slate Surface) */
     .command-header-box {
-        background: rgba(18, 25, 42, 0.72);
-        backdrop-filter: blur(28px);
-        -webkit-backdrop-filter: blur(28px);
-        border: 1px solid rgba(255, 255, 255, 0.12);
-        border-radius: 22px;
-        padding: 26px 30px;
-        margin-bottom: 24px;
-        box-shadow: 0 18px 48px -12px rgba(0, 0, 0, 0.6), inset 0 1px 1px rgba(255, 255, 255, 0.18);
+        background: #111625;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 12px;
+        padding: 22px 26px;
+        margin-bottom: 22px;
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
     }
     .command-header-title {
-        font-size: 1.75rem;
-        font-weight: 800;
+        font-size: 1.65rem;
+        font-weight: 700;
         color: #ffffff;
         margin: 0 0 6px 0;
-        letter-spacing: -0.03em;
+        letter-spacing: -0.025em;
     }
     .command-header-sub {
-        font-size: 0.95rem;
+        font-size: 0.92rem;
         color: #94a3b8;
         margin: 0;
-        line-height: 1.55;
+        line-height: 1.5;
     }
 
-    /* Telemetry Pill Chips (Rounded-Full Liquid Badges) */
+    /* Telemetry Pill Chips (Clean Micro Badges) */
     .tmc-chip {
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        background: rgba(255, 255, 255, 0.06);
-        backdrop-filter: blur(14px);
+        background: #182032;
         color: #cbd5e1;
-        border: 1px solid rgba(255, 255, 255, 0.12);
-        border-radius: 9999px;
-        padding: 4px 12px;
-        font-size: 0.75rem;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 6px;
+        padding: 3px 10px;
+        font-size: 0.74rem;
         font-family: "JetBrains Mono", Consolas, monospace;
         font-weight: 600;
         letter-spacing: 0.02em;
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
     }
     .chip-green {
-        color: #34d399;
-        border-color: rgba(52, 211, 153, 0.35);
-        background: rgba(16, 185, 129, 0.12);
+        color: #10b981;
+        border-color: rgba(16, 185, 129, 0.3);
+        background: rgba(16, 185, 129, 0.08);
     }
     .chip-cyan, .chip-blue, .chip-teal {
         color: #60a5fa;
-        border-color: rgba(96, 165, 250, 0.35);
-        background: rgba(37, 99, 235, 0.12);
+        border-color: rgba(96, 165, 250, 0.3);
+        background: rgba(37, 99, 235, 0.08);
     }
     .chip-amber {
-        color: #fbbf24;
-        border-color: rgba(251, 191, 36, 0.35);
-        background: rgba(245, 158, 11, 0.12);
+        color: #f59e0b;
+        border-color: rgba(245, 158, 11, 0.3);
+        background: rgba(245, 158, 11, 0.08);
     }
     .chip-pink, .chip-red {
-        color: #f87171;
-        border-color: rgba(248, 113, 113, 0.35);
-        background: rgba(239, 68, 68, 0.12);
+        color: #ef4444;
+        border-color: rgba(239, 68, 68, 0.3);
+        background: rgba(239, 68, 68, 0.08);
     }
     </style>
     """
@@ -304,7 +261,7 @@ def apply_theme() -> None:
 
 
 def render_breadcrumb(path: str = "HOME > TRAFFIC OPERATIONS CENTER") -> None:
-    """Render an Apple-style floating breadcrumb island."""
+    """Render a clean, minimal breadcrumb bar without emoji clutter."""
     parts = [p.strip() for p in path.split(">")]
     spans = []
     for idx, part in enumerate(parts):
@@ -314,8 +271,7 @@ def render_breadcrumb(path: str = "HOME > TRAFFIC OPERATIONS CENTER") -> None:
 
     html = f"""
     <div class="tmc-breadcrumbs">
-        <span>📍</span>
-        {" &gt; ".join(spans)}
+        {" / ".join(spans)}
     </div>
     """
     st.markdown(html, unsafe_allow_html=True)
@@ -329,7 +285,7 @@ def render_header(
     badge_color: str = "blue",
     **kwargs: Any,
 ) -> None:
-    """Render an authoritative, clean command-center header banner with Apple-style glass."""
+    """Render an authoritative, clean command-center header banner with matte slate finish."""
     resolved_chips: List[Tuple[str, str]] = list(chips) if chips else []
     if badge_label:
         resolved_chips.append((badge_label, f"chip-{badge_color}"))
@@ -337,7 +293,7 @@ def render_header(
     chips_html = ""
     if resolved_chips:
         chips_spans = [f'<span class="tmc-chip {style_class}">{text}</span>' for text, style_class in resolved_chips]
-        chips_html = f'<div style="margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px;">{" ".join(chips_spans)}</div>'
+        chips_html = f'<div style="margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px;">{" ".join(chips_spans)}</div>'
 
     html = f"""
     <div class="command-header-box">
@@ -354,28 +310,27 @@ def render_metric_card(
     value: str,
     delta: Optional[str] = None,
     delta_positive: bool = True,
-    icon: str = "📊",
+    icon: Optional[str] = None,
     help_text: Optional[str] = None,
 ) -> str:
-    """Return HTML string for an Apple frosted squircle metric card that never truncates."""
-    delta_color = "#34d399" if delta_positive else "#f87171"
+    """Return HTML string for a Swiss-precision matte metric card that never truncates."""
+    delta_color = "#10b981" if delta_positive else "#ef4444"
     delta_html = f'<div style="font-size: 0.72rem; font-weight: 600; color: {delta_color}; margin-top: 4px;">{delta}</div>' if delta else ""
     title_attr = f'title="{help_text}"' if help_text else ""
+    icon_html = f'<div style="flex-shrink: 0; margin-left: 12px; font-size: 1.25rem; opacity: 0.75;">{icon}</div>' if icon else ""
 
     return f"""
-    <div style="background: rgba(18, 25, 42, 0.72); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 16px; padding: 16px 20px; box-shadow: 0 14px 34px -10px rgba(0, 0, 0, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.16); min-width: 140px; display: flex; justify-content: space-between; align-items: center;" {title_attr}>
+    <div style="background: #111625; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 16px 20px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35); min-width: 140px; display: flex; justify-content: space-between; align-items: center;" {title_attr}>
         <div style="min-width: 0; flex: 1;">
-            <div style="font-size: 0.75rem; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+            <div style="font-size: 0.72rem; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
                 {label}
             </div>
-            <div style="font-family: 'JetBrains Mono', Consolas, monospace; font-size: 1.6rem; font-weight: 800; color: #ffffff; letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+            <div style="font-family: 'JetBrains Mono', Consolas, monospace; font-size: 1.65rem; font-weight: 700; color: #ffffff; letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
                 {value}
             </div>
             {delta_html}
         </div>
-        <div style="flex-shrink: 0; margin-left: 12px; font-size: 1.45rem; opacity: 0.9;">
-            {icon}
-        </div>
+        {icon_html}
     </div>
     """
 
@@ -388,7 +343,7 @@ def render_kpi_grid(cards: List[Dict[str, Any]]) -> None:
             value=str(c.get("value", "0")),
             delta=c.get("delta"),
             delta_positive=c.get("delta_positive", True),
-            icon=c.get("icon", "📊"),
+            icon=c.get("icon"),
             help_text=c.get("help"),
         )
         for c in cards

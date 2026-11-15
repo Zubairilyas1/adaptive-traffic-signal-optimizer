@@ -49,20 +49,20 @@ with st.sidebar:
         st.error("No detector weights found.")
     st.divider()
     st.caption("OptiFlow ITS Engine v2.4")
-    st.caption(f"Hardware Mode: CPU Inference")
+    st.caption("Hardware Mode: CPU Inference")
 
 # Executive Operations Header
 best_exists = config.BEST_WEIGHTS.exists()
 status_chips = [
     ("DETECTOR: 7-CLASS FINE-TUNED" if best_exists else "DETECTOR: COCO BASELINE", "chip-green"),
-    ("ACTUATOR: CLOSED-LOOP NEMA TS2", "chip-blue"),
+    ("ACTUATOR: CLOSED-LOOP NEMA TS 2", "chip-blue"),
     ("CALIBRATION: IPM 4-POINT HOMOGRAPHY", "chip-amber"),
     ("COORDINATION: 3-JUNCTION GREEN WAVE", "chip-green"),
 ]
 
 render_header(
-    title="OptiFlow ITS · Adaptive Signal Timing Orchestrator",
-    subtitle="Edge-Native Computer Vision Traffic Perception, NEMA TS2 Closed-Loop Actuation, & Green-Wave Arterial Coordination",
+    title="OptiFlow ITS · Microscopic Traffic Signal Optimization Engine",
+    subtitle="Closed-loop video perception, NEMA TS 2 dual-ring barrier actuation, and Robertson platoon dispersion synchronization.",
     chips=status_chips,
 )
 
@@ -71,33 +71,33 @@ render_kpi_grid([
     {
         "label": "Tracked Classes",
         "value": f"{len(config.TARGET_CLASS_NAMES)} Types",
-        "delta": "Car, Bike, Bus, Rickshaw, Truck",
+        "delta": "IRC:106 Heterogeneous Mix",
         "delta_positive": True,
-        "icon": "🚗",
-        "help": "Full IRC:106 heterogeneous vehicle classes",
+        "icon": None,
+        "help": "Full IRC:106 heterogeneous vehicle classes (Car, Bike, Bus, Rickshaw, Truck)",
     },
     {
-        "label": "Detection mAP@0.5",
+        "label": "Validation mAP@0.5",
         "value": "0.944" if best_exists else "0.727",
         "delta": "+0.217 vs COCO Baseline",
         "delta_positive": True,
-        "icon": "🎯",
-        "help": "Fine-tuned YOLOv8n validation accuracy",
+        "icon": None,
+        "help": "Fine-tuned YOLOv8n validation accuracy on local traffic dataset",
     },
     {
         "label": "Actuation Precision",
         "value": "1.0 s",
-        "delta": "Second-by-Second Closed-Loop",
+        "delta": "Deterministic Dual-Ring Cycle",
         "delta_positive": True,
-        "icon": "⏱️",
-        "help": "NEMA TS2 dual-ring clearance interlock frequency",
+        "icon": None,
+        "help": "NEMA TS 2 dual-ring clearance interlock frequency",
     },
     {
         "label": "Control Regimes",
         "value": "3 Regimes",
         "delta": "Webster + Gating + Preemption",
         "delta_positive": True,
-        "icon": "🛡️",
+        "icon": None,
         "help": "Regime 1: Webster, Regime 2: Capacity Stretch, Regime 3: Spillback Gating",
     },
 ])
@@ -106,13 +106,13 @@ st.divider()
 
 # Interactive Road Topology Explorer
 st.subheader("Intersection Road Topologies")
-st.caption("Select a real-world road layout to inspect geometric lane routing and phase configurations:")
+st.caption("Select a geometric configuration preset to inspect lane allocations and phase schemes:")
 
 topologies = {
-    "↔️ Two-Way Parallel Corridor": ("twoway_corridor.json", "Parallel arterial with concurrent green phases. Unequal volumes never stop opposing lanes."),
-    "🔀 3-Way T-Junction": ("t_junction.json", "High-priority main highway with demand-actuated side-street green intervals."),
-    "🛣️ Single Road Corridor": ("single_road.json", "Continuous one-way corridor monitoring flow density with zero cross-street stops."),
-    "➕ 4-Way Crossroad": ("fourway_crossroad.json", "Balanced 4-approach junction with cross-traffic conflict matrices and left-turn protection."),
+    "Two-Way Parallel Corridor": ("twoway_corridor.json", "Parallel arterial with concurrent green phases. Unequal volumes never stop opposing lanes."),
+    "3-Way T-Junction": ("t_junction.json", "High-priority main highway with demand-actuated side-street green intervals."),
+    "Single Road Corridor": ("single_road.json", "Continuous one-way corridor monitoring flow density with zero cross-street stops."),
+    "4-Way Crossroad": ("fourway_crossroad.json", "Balanced 4-approach junction with cross-traffic conflict matrices and left-turn protection."),
 }
 
 topo_choice = st.selectbox("Active Geometry Preset", list(topologies.keys()), index=0)
@@ -139,10 +139,10 @@ st.divider()
 
 # Tabbed Demonstration & Benchmark Deck
 tab_fluid, tab_demo, tab_arch, tab_benchmarks = st.tabs([
-    "✨ Fluid Arterial Digital Twin (Live Interactive)",
-    "📹 Video Demonstration & Live HUD",
-    "⚙️ System Architecture",
-    "📊 Controller Benchmarks (SUMO Simulation)",
+    "Arterial Simulation",
+    "Computer Vision Inspection",
+    "System Architecture",
+    "Controller Benchmarks",
 ])
 
 with tab_fluid:
@@ -151,7 +151,7 @@ with tab_fluid:
         proto_html = proto_static.read_text(encoding="utf-8")
         components.html(proto_html, height=880, scrolling=True)
     else:
-        st.info("Interactive fluid prototype ready.")
+        st.info("Interactive arterial simulation module ready.")
 
 with tab_demo:
     annotated = list_annotated_videos()
@@ -161,7 +161,7 @@ with tab_demo:
         chosen = next((p for p in annotated if p.name == which), None)
         if chosen and chosen.exists():
             st.video(str(chosen))
-            st.caption(f"Inspection video: `{chosen.name}` with live 3-aspect signal lights and AI decision ticker.")
+            st.caption(f"Inspection video: `{chosen.name}` with live 3-aspect signal lights and decision telemetry.")
             video_loaded = True
 
     if not video_loaded:
@@ -172,7 +172,7 @@ with tab_demo:
             video_loaded = True
 
     if not video_loaded:
-        st.info("💡 **Ready to run live inspection.** Navigate to **1 · Intersection Analysis** to run real-time YOLOv8 detection or upload footage.")
+        st.info("No recorded inspection video found. Navigate to **1 · Intersection Analysis** to run detection on live or recorded footage.")
 
 with tab_arch:
     st.markdown(
@@ -194,7 +194,7 @@ with tab_arch:
         st.markdown(
             r"""
             **Analysis & Perception Layer:**
-            - **Fine-tuned YOLOv8n:** 7 classes aligned to Asian mixed traffic.
+            - **Fine-tuned YOLOv8n:** 7 classes aligned to IRC:106 mixed traffic.
             - **Velocity Decomposition:** Identifies true halted queues (< 5 km/h) vs flowing traffic.
             - **IPM Homography:** Computes physical distance backwards from stopline in **meters ($m$)**.
             """
@@ -217,7 +217,7 @@ with tab_benchmarks:
         {"Controller Type": "PPO Reinforcement Learning", "Normal Traffic Delay": "279.0 s/veh", "Stress Traffic Delay": "97.6 s/veh", "Efficiency Gain": "+57.6% (Peak: +79.4%)"},
     ]
     st.dataframe(bench_data, width="stretch", hide_index=True)
-    st.caption("Benchmarks simulated under identical seed and volume conditions in SUMO micro-simulation environment.")
+    st.caption("Simulated under identical random seeds and volume demands in SUMO micro-simulation environment.")
 
 st.divider()
 
