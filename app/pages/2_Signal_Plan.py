@@ -43,9 +43,9 @@ render_header(
 counts = st.session_state.get("counts")
 if counts is None:
     st.markdown(sanitize_html("""
-    <div style="background: #111625; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 26px; text-align: center; margin: 16px 0 24px 0; box-shadow: 0 4px 16px rgba(0,0,0,0.3);">
-        <div style="font-size: 1.25rem; font-weight: 700; color: #ffffff; margin-bottom: 8px;">Explore Adaptive Signal Timing Optimization</div>
-        <div style="font-size: 0.9rem; color: #94a3b8; max-width: 620px; margin: 0 auto 20px auto; line-height: 1.5;">
+    <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 26px; text-align: center; margin: 16px 0 24px 0; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
+        <div style="font-size: 1.25rem; font-weight: 700; color: #0f172a; margin-bottom: 8px;">Explore Adaptive Signal Timing Optimization</div>
+        <div style="font-size: 0.9rem; color: #475569; max-width: 620px; margin: 0 auto 20px auto; line-height: 1.5;">
             Compare pre-timed municipal baseline signal plans against our dual-regime adaptive controller.
             Inspect Webster three-term delay models, PCU saturation curves, and real-time green allocations.
         </div>

@@ -1,13 +1,13 @@
-"""Swiss-Precision Industrial Design System & Theme Engine.
+"""Cupertino Clean / Scandinavian Minimalist Design System & Theme Engine.
 
 Key Architectural Standards:
-- Matte Obsidian Canvas (#090d16) with zero glowing orbs
-- Flat matte slate cards (#111625) with hairline 1px borders (rgba(255, 255, 255, 0.08))
-- Solid Municipal Cobalt (#2563eb) primary actions (no rainbow gradients)
-- MUTCD Standard Signal Palette: Emerald (#10b981), Amber (#f59e0b), Crimson (#ef4444)
+- Crisp Porcelain Canvas (#F8FAFC) with refined light depth
+- Pure White Surfaces (#FFFFFF) with hairline 1px borders (#E2E8F0) and subtle ambient elevation
+- Solid Municipal Cobalt (#2563EB) primary actions
+- MUTCD Standard Jewel-Tone Signal Palette: Emerald (#059669), Amber (#D97706), Crimson (#DC2626)
 - ZERO NEON PURPLE of any shade
-- Disciplined Swiss typography with clean system sans-serif and tabular monospace numerals
-- Responsive auto-fit grids that prevent text truncation and element clipping
+- Apple-grade typography (SF Pro / System Sans-Serif) with crisp tabular numerals
+- Responsive auto-fit grids that eliminate text truncation and element clipping
 """
 
 from __future__ import annotations
@@ -18,20 +18,35 @@ import streamlit as st
 
 
 def apply_theme() -> None:
-    """Inject global CSS rules to create an authentic Swiss-precision engineering interface."""
+    """Inject global CSS rules to create an authentic Cupertino Clean engineering interface."""
     css = """
     <style>
-    /* Global Matte Obsidian Canvas */
+    /* Global Cupertino Clean Porcelain Canvas */
     .stApp {
-        background-color: #090d16;
-        color: #f1f5f9;
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", "Helvetica Neue", Arial, sans-serif;
+        background-color: #f8fafc;
+        color: #0f172a;
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, "Inter", "Helvetica Neue", Arial, sans-serif;
     }
 
     /* Top Streamlit Header */
     header[data-testid="stHeader"] {
-        background-color: #090d16;
-        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        background-color: #f8fafc;
+        border-bottom: 1px solid #e2e8f0;
+    }
+
+    /* Sidebar Styling */
+    section[data-testid="stSidebar"] {
+        background-color: #f1f5f9;
+        border-right: 1px solid #e2e8f0;
+    }
+    section[data-testid="stSidebar"] h1,
+    section[data-testid="stSidebar"] h2,
+    section[data-testid="stSidebar"] h3 {
+        color: #0f172a !important;
+    }
+    section[data-testid="stSidebar"] p,
+    section[data-testid="stSidebar"] span {
+        color: #475569;
     }
 
     /* Main Container Padding & Max Width */
@@ -47,34 +62,38 @@ def apply_theme() -> None:
 
     /* Headings */
     h1, h2, h3, h4, h5, h6 {
-        color: #f8fafc !important;
+        color: #0f172a !important;
         font-weight: 700 !important;
         letter-spacing: -0.025em;
     }
+    p, span, label {
+        color: #334155;
+    }
 
-    /* Streamlit Default Metrics Styling (Matte Precision Card) */
+    /* Streamlit Default Metrics Styling (Pure White Card) */
     div[data-testid="stMetric"] {
-        background: #111625;
-        border: 1px solid rgba(255, 255, 255, 0.08);
-        border-radius: 10px;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
         padding: 16px 20px;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
-        transition: border-color 0.18s ease, transform 0.18s ease;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05), 0 6px 16px -2px rgba(0, 0, 0, 0.02);
+        transition: border-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
     }
     div[data-testid="stMetric"]:hover {
-        border-color: rgba(37, 99, 235, 0.4);
+        border-color: #93c5fd;
+        box-shadow: 0 4px 12px rgba(37, 99, 235, 0.08);
         transform: translateY(-1px);
     }
     div[data-testid="stMetricLabel"] {
-        color: #94a3b8 !important;
+        color: #64748b !important;
         font-size: 0.72rem !important;
         font-weight: 700 !important;
         text-transform: uppercase;
         letter-spacing: 0.06em;
     }
     div[data-testid="stMetricValue"] {
-        color: #ffffff !important;
-        font-family: "JetBrains Mono", Consolas, monospace !important;
+        color: #0f172a !important;
+        font-family: "JetBrains Mono", "SF Mono", Consolas, monospace !important;
         font-size: 1.65rem !important;
         font-weight: 700 !important;
         letter-spacing: -0.02em;
@@ -86,45 +105,47 @@ def apply_theme() -> None:
 
     /* Section Dividers */
     hr {
-        border-color: rgba(255, 255, 255, 0.08) !important;
+        border-color: #e2e8f0 !important;
         margin: 1.5rem 0 !important;
     }
 
-    /* Tabs (Matte Precision Segmented Bar) */
+    /* Tabs (Cupertino Segmented Navigation) */
     .stTabs [data-baseweb="tab-list"] {
         gap: 6px;
-        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        border-bottom: 1px solid #e2e8f0;
         padding-bottom: 6px;
         background: transparent;
     }
     .stTabs [data-baseweb="tab"] {
-        background: #111625;
-        border: 1px solid rgba(255, 255, 255, 0.08);
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
         border-radius: 8px;
         padding: 8px 18px;
-        color: #94a3b8;
+        color: #64748b;
         font-size: 0.88rem;
         font-weight: 600;
         transition: all 0.16s ease;
     }
     .stTabs [data-baseweb="tab"]:hover {
-        color: #f8fafc;
-        background: #161e32;
-        border-color: rgba(255, 255, 255, 0.16);
+        color: #0f172a;
+        background: #f8fafc;
+        border-color: #cbd5e1;
     }
     .stTabs [aria-selected="true"] {
-        background: #182238 !important;
-        color: #f8fafc !important;
-        border: 1px solid #2563eb !important;
-        box-shadow: none !important;
+        background: #eff6ff !important;
+        color: #1d4ed8 !important;
+        border: 1px solid #bfdbfe !important;
+        font-weight: 700 !important;
+        box-shadow: 0 1px 2px rgba(37, 99, 235, 0.08) !important;
     }
 
     /* Dataframe Tables */
     div[data-testid="stDataFrame"] {
-        border: 1px solid rgba(255, 255, 255, 0.08);
-        border-radius: 10px;
-        background-color: #111625;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        background-color: #ffffff;
         overflow: hidden;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
     }
 
     /* Primary Action Buttons (Solid Municipal Cobalt) */
@@ -134,16 +155,16 @@ def apply_theme() -> None:
         font-weight: 600;
         font-size: 0.9rem;
         letter-spacing: 0.01em;
-        border: 1px solid rgba(255, 255, 255, 0.12);
+        border: 1px solid #1d4ed8;
         border-radius: 8px;
         padding: 0.6rem 1.4rem;
-        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
-        transition: background-color 0.16s ease, transform 0.16s ease;
+        box-shadow: 0 1px 3px rgba(37, 99, 235, 0.25);
+        transition: background-color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
         min-width: 130px;
     }
     div.stButton > button[kind="primary"]:hover {
         background: #1d4ed8;
-        border-color: rgba(255, 255, 255, 0.25);
+        box-shadow: 0 4px 10px rgba(37, 99, 235, 0.35);
         transform: translateY(-1px);
     }
     div.stButton > button[kind="primary"]:active {
@@ -151,71 +172,87 @@ def apply_theme() -> None:
         transform: translateY(0);
     }
 
-    /* Secondary Action Buttons (Matte Slate) */
+    /* Secondary Action Buttons (Cupertino Clean White) */
     div.stButton > button[kind="secondary"] {
-        background: #182032;
-        color: #f1f5f9;
-        border: 1px solid rgba(255, 255, 255, 0.1);
+        background: #ffffff;
+        color: #1e293b;
+        border: 1px solid #cbd5e1;
         border-radius: 8px;
         padding: 0.6rem 1.3rem;
         font-weight: 600;
         font-size: 0.88rem;
-        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
-        transition: background-color 0.16s ease, border-color 0.16s ease;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+        transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
     }
     div.stButton > button[kind="secondary"]:hover {
-        background: #202b42;
-        border-color: rgba(255, 255, 255, 0.2);
+        background: #f8fafc;
+        border-color: #94a3b8;
+        color: #0f172a;
+        transform: translateY(-1px);
     }
 
     /* Alerts and Callouts */
     div[data-testid="stAlert"] {
-        background: #111625;
-        border: 1px solid rgba(255, 255, 255, 0.08);
-        border-radius: 10px;
-        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
     }
 
-    /* Breadcrumbs Bar (Clean Geometric Pill) */
+    /* Expanders (Accordions) */
+    div[data-testid="stExpander"] {
+        background: #ffffff !important;
+        border: 1px solid #e2e8f0 !important;
+        border-radius: 12px !important;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03) !important;
+        margin-bottom: 10px;
+    }
+    div[data-testid="stExpander"] summary {
+        color: #0f172a !important;
+        font-weight: 600 !important;
+    }
+
+    /* Breadcrumbs Bar */
     .tmc-breadcrumbs {
         display: inline-flex;
         align-items: center;
         gap: 8px;
-        background: #111625;
-        border: 1px solid rgba(255, 255, 255, 0.08);
-        border-radius: 6px;
-        padding: 4px 12px;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        padding: 5px 14px;
         font-size: 0.72rem;
-        color: #94a3b8;
+        color: #64748b;
         font-weight: 600;
         text-transform: uppercase;
         letter-spacing: 0.06em;
         margin-bottom: 12px;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
     }
     .tmc-breadcrumbs span.active {
-        color: #60a5fa;
+        color: #2563eb;
         font-weight: 700;
     }
 
-    /* Executive Command Header (Matte Slate Surface) */
+    /* Executive Command Header (Elevated Pure White Surface) */
     .command-header-box {
-        background: #111625;
-        border: 1px solid rgba(255, 255, 255, 0.08);
-        border-radius: 12px;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 14px;
         padding: 22px 26px;
         margin-bottom: 22px;
-        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04), 0 8px 24px -4px rgba(0, 0, 0, 0.03);
     }
     .command-header-title {
         font-size: 1.65rem;
         font-weight: 700;
-        color: #ffffff;
+        color: #0f172a;
         margin: 0 0 6px 0;
         letter-spacing: -0.025em;
     }
     .command-header-sub {
         font-size: 0.92rem;
-        color: #94a3b8;
+        color: #475569;
         margin: 0;
         line-height: 1.5;
     }
@@ -225,9 +262,9 @@ def apply_theme() -> None:
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        background: #182032;
-        color: #cbd5e1;
-        border: 1px solid rgba(255, 255, 255, 0.08);
+        background: #f1f5f9;
+        color: #334155;
+        border: 1px solid #e2e8f0;
         border-radius: 6px;
         padding: 3px 10px;
         font-size: 0.74rem;
@@ -236,24 +273,24 @@ def apply_theme() -> None:
         letter-spacing: 0.02em;
     }
     .chip-green {
-        color: #10b981;
-        border-color: rgba(16, 185, 129, 0.3);
-        background: rgba(16, 185, 129, 0.08);
+        color: #047857;
+        border-color: #a7f3d0;
+        background: #ecfdf5;
     }
     .chip-cyan, .chip-blue, .chip-teal {
-        color: #60a5fa;
-        border-color: rgba(96, 165, 250, 0.3);
-        background: rgba(37, 99, 235, 0.08);
+        color: #1d4ed8;
+        border-color: #bfdbfe;
+        background: #eff6ff;
     }
     .chip-amber {
-        color: #f59e0b;
-        border-color: rgba(245, 158, 11, 0.3);
-        background: rgba(245, 158, 11, 0.08);
+        color: #b45309;
+        border-color: #fde68a;
+        background: #fffbeb;
     }
     .chip-pink, .chip-red {
-        color: #ef4444;
-        border-color: rgba(239, 68, 68, 0.3);
-        background: rgba(239, 68, 68, 0.08);
+        color: #b91c1c;
+        border-color: #fecaca;
+        background: #fef2f2;
     }
     </style>
     """
@@ -294,7 +331,7 @@ def render_header(
     badge_color: str = "blue",
     **kwargs: Any,
 ) -> None:
-    """Render an authoritative, clean command-center header banner with matte slate finish."""
+    """Render an authoritative, clean command-center header banner with Cupertino Clean finish."""
     resolved_chips: List[Tuple[str, str]] = list(chips) if chips else []
     if badge_label:
         resolved_chips.append((badge_label, f"chip-{badge_color}"))
@@ -323,22 +360,22 @@ def render_metric_card(
     help_text: Optional[str] = None,
     domain: Optional[str] = None,
 ) -> str:
-    """Return HTML string for a Swiss-precision matte metric card with domain grouping."""
-    delta_color = "#10b981" if delta_positive else "#ef4444"
+    """Return HTML string for a Cupertino-clean pure white metric card with domain grouping."""
+    delta_color = "#059669" if delta_positive else "#dc2626"
     delta_html = f'<div style="font-size: 0.72rem; font-weight: 600; color: {delta_color}; margin-top: 4px;">{delta}</div>' if delta else ""
     title_attr = f'title="{help_text}"' if help_text else ""
     has_icon = icon is not None and str(icon).strip() not in ("", "None")
     icon_html = f'<div style="flex-shrink: 0; margin-left: 12px; font-size: 1.25rem; opacity: 0.75;">{icon}</div>' if has_icon else ""
-    domain_html = f'<div style="font-size: 0.65rem; font-weight: 700; color: #60a5fa; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 3px;">{domain}</div>' if domain else ""
+    domain_html = f'<div style="font-size: 0.65rem; font-weight: 700; color: #2563eb; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 3px;">{domain}</div>' if domain else ""
 
     raw_html = f"""
-    <div style="background: #111625; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 14px 18px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35); min-width: 140px; display: flex; justify-content: space-between; align-items: center;" {title_attr}>
+    <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px 18px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04), 0 6px 16px -2px rgba(0, 0, 0, 0.02); min-width: 140px; display: flex; justify-content: space-between; align-items: center;" {title_attr}>
         <div style="min-width: 0; flex: 1;">
             {domain_html}
-            <div style="font-size: 0.72rem; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+            <div style="font-size: 0.72rem; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
                 {label}
             </div>
-            <div style="font-family: 'JetBrains Mono', Consolas, monospace; font-size: 1.55rem; font-weight: 700; color: #ffffff; letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+            <div style="font-family: 'JetBrains Mono', 'SF Mono', Consolas, monospace; font-size: 1.55rem; font-weight: 700; color: #0f172a; letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
                 {value}
             </div>
             {delta_html}

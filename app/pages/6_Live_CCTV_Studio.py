@@ -221,9 +221,9 @@ with tab_view:
         with c_r1:
             p1_name = NEMA_8_MOVEMENTS.get(telem.ring1_phase, f"Phase {telem.ring1_phase}")
             st.markdown(sanitize_html(f"""
-            <div style="background: #111625; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 12px;">
-                <div style="font-weight: 700; color: #60a5fa;">RING 1: {p1_name}</div>
-                <div style="font-size: 1.1rem; margin-top: 4px; color: #fff;">
+            <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
+                <div style="font-weight: 700; color: #1d4ed8;">RING 1: {p1_name}</div>
+                <div style="font-size: 1.1rem; margin-top: 4px; color: #0f172a;">
                     Status: <b>{telem.ring1_interval}</b> ({telem.ring1_elapsed_s:.1f}s elapsed)
                 </div>
             </div>
@@ -232,9 +232,9 @@ with tab_view:
         with c_r2:
             p2_name = NEMA_8_MOVEMENTS.get(telem.ring2_phase, f"Phase {telem.ring2_phase}")
             st.markdown(sanitize_html(f"""
-            <div style="background: #111625; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 12px;">
-                <div style="font-weight: 700; color: #10b981;">RING 2: {p2_name}</div>
-                <div style="font-size: 1.1rem; margin-top: 4px; color: #fff;">
+            <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
+                <div style="font-weight: 700; color: #047857;">RING 2: {p2_name}</div>
+                <div style="font-size: 1.1rem; margin-top: 4px; color: #0f172a;">
                     Status: <b>{telem.ring2_interval}</b> ({telem.ring2_elapsed_s:.1f}s elapsed)
                 </div>
             </div>
@@ -242,11 +242,11 @@ with tab_view:
 
         with c_bar:
             st.markdown(sanitize_html(f"""
-            <div style="background: #111625; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 12px;">
-                <div style="font-weight: 700; color: #94a3b8;">BARRIER & TLS MATRIX</div>
-                <div style="font-size: 0.95rem; margin-top: 4px; color: #fff;">
+            <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
+                <div style="font-weight: 700; color: #64748b;">BARRIER & TLS MATRIX</div>
+                <div style="font-size: 0.95rem; margin-top: 4px; color: #0f172a;">
                     Stage: <b>{telem.current_stage}</b><br>
-                    SUMO TLS: <code style="color: #60a5fa;">{telem.tls_state_12}</code>
+                    SUMO TLS: <code style="color: #1d4ed8; background: #f1f5f9; padding: 1px 4px; border-radius: 4px;">{telem.tls_state_12}</code>
                 </div>
             </div>
             """), unsafe_allow_html=True)
@@ -329,11 +329,11 @@ with tab_charts:
 
         st.markdown("#### Live RL Decision Rationale")
         st.markdown(sanitize_html(f"""
-        <div style="background: #111625; border-left: 4px solid #2563eb; border-radius: 4px; padding: 12px;">
-            <div style="font-weight: 700; color: #60a5fa; font-size: 1.05rem;">
+        <div style="background: #eff6ff; border-left: 4px solid #2563eb; border-radius: 6px; padding: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.03);">
+            <div style="font-weight: 700; color: #1d4ed8; font-size: 1.05rem;">
                 Action: {telem.latest_action_name} | Step Reward: {telem.latest_reward:+.3f}
             </div>
-            <div style="color: #cbd5e1; margin-top: 6px; font-size: 0.95rem;">
+            <div style="color: #334155; margin-top: 6px; font-size: 0.95rem;">
                 Rationale: <i>{telem.latest_rationale}</i>
             </div>
         </div>

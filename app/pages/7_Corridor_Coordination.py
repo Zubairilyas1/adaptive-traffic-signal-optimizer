@@ -172,8 +172,8 @@ with tab_tsd:
 
     try:
         # Generate Matplotlib Time-Space Diagram
-        fig, ax = plt.subplots(figsize=(12, 5.5), facecolor="#090d16")
-        ax.set_facecolor("#111625")
+        fig, ax = plt.subplots(figsize=(12, 5.5), facecolor="#ffffff")
+        ax.set_facecolor("#f8fafc")
 
         # Time span: 2 full cycles (e.g. 180s)
         total_time_span = telem.common_cycle_s * 2.0
@@ -243,17 +243,17 @@ with tab_tsd:
 
         # Current Simulation Time Vertical Line
         curr_t_mod = telem.corridor_time_s % total_time_span
-        ax.axvline(curr_t_mod, color="#ffffff", linestyle="-", linewidth=2.5, alpha=0.9, label=f"Current Time: {telem.corridor_time_s:.1f}s")
+        ax.axvline(curr_t_mod, color="#0f172a", linestyle="-", linewidth=2.5, alpha=0.9, label=f"Current Time: {telem.corridor_time_s:.1f}s")
 
         # Styling
         ax.set_xlim(0, total_time_span)
         ax.set_ylim(-100, y_top + 100)
         ax.set_yticks([j_coords["J3"], j_coords["J2"], j_coords["J1"]])
-        ax.set_yticklabels([j_names["J3"], j_names["J2"], j_names["J1"]], color="#ffffff", fontsize=11, fontweight="bold")
-        ax.set_xlabel("Corridor Time (seconds) — 2 Synchronized Cycles", color="#94a3b8", fontsize=11, fontweight="bold")
-        ax.set_ylabel("Arterial Distance (meters)", color="#94a3b8", fontsize=11, fontweight="bold")
-        ax.tick_params(colors="#94a3b8", labelsize=10)
-        ax.grid(True, color="#334155", linestyle=":", alpha=0.6)
+        ax.set_yticklabels([j_names["J3"], j_names["J2"], j_names["J1"]], color="#0f172a", fontsize=11, fontweight="bold")
+        ax.set_xlabel("Corridor Time (seconds) — 2 Synchronized Cycles", color="#475569", fontsize=11, fontweight="bold")
+        ax.set_ylabel("Arterial Distance (meters)", color="#475569", fontsize=11, fontweight="bold")
+        ax.tick_params(colors="#64748b", labelsize=10)
+        ax.grid(True, color="#e2e8f0", linestyle=":", alpha=0.8)
 
         st.pyplot(fig)
         plt.close(fig)
@@ -267,20 +267,20 @@ with tab_tsd:
         status = telem.junctions[j.junction_id]
         with col:
             coord_badge = "ARTERIAL GREEN" if status.is_coordinated_green else "CROSS / CLEARING"
-            badge_border = "rgba(16, 185, 129, 0.4)" if status.is_coordinated_green else "rgba(255, 255, 255, 0.08)"
-            accent_color = "#10b981" if status.is_coordinated_green else "#ef4444"
+            badge_border = "#059669" if status.is_coordinated_green else "#e2e8f0"
+            accent_color = "#047857" if status.is_coordinated_green else "#b91c1c"
 
             st.markdown(sanitize_html(f"""
-            <div style="background: #111625; border: 1px solid {badge_border}; border-radius: 10px; padding: 18px; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);">
+            <div style="background: #ffffff; border: 1.5px solid {badge_border}; border-radius: 12px; padding: 18px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);">
                 <div style="display: flex; justify-content: space-between; align-items: center;">
-                    <span style="font-weight: 700; color: #fff; font-size: 1.05rem;">{j.name}</span>
-                    <span style="color: #60a5fa; font-weight: 700; background: rgba(37, 99, 235, 0.12); border: 1px solid rgba(96, 165, 250, 0.25); border-radius: 4px; padding: 2px 8px; font-size: 0.75rem;">{j.junction_id}</span>
+                    <span style="font-weight: 700; color: #0f172a; font-size: 1.05rem;">{j.name}</span>
+                    <span style="color: #1d4ed8; font-weight: 700; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 6px; padding: 2px 8px; font-size: 0.75rem;">{j.junction_id}</span>
                 </div>
-                <div style="margin-top: 10px; font-size: 0.85rem; color: #94a3b8; line-height: 1.55;">
-                    Progression Offset: <b style="color: #fff;">{status.offset_s:.1f}s</b> (Eff: <b style="color: #60a5fa;">{status.effective_offset_s:.1f}s</b>)<br>
-                    Ring 1 Phase: <b style="color: #fff;">P{status.ring1_phase}</b> [{status.ring1_interval}] ({status.ring1_elapsed_s:.1f}s)<br>
-                    Ring 2 Phase: <b style="color: #fff;">P{status.ring2_phase}</b> [{status.ring2_interval}] ({status.ring2_elapsed_s:.1f}s)<br>
-                    Waiting Queue: <b style="color: #f59e0b;">{status.queue_m:.1f}m</b>
+                <div style="margin-top: 10px; font-size: 0.85rem; color: #475569; line-height: 1.55;">
+                    Progression Offset: <b style="color: #0f172a;">{status.offset_s:.1f}s</b> (Eff: <b style="color: #1d4ed8;">{status.effective_offset_s:.1f}s</b>)<br>
+                    Ring 1 Phase: <b style="color: #0f172a;">P{status.ring1_phase}</b> [{status.ring1_interval}] ({status.ring1_elapsed_s:.1f}s)<br>
+                    Ring 2 Phase: <b style="color: #0f172a;">P{status.ring2_phase}</b> [{status.ring2_interval}] ({status.ring2_elapsed_s:.1f}s)<br>
+                    Waiting Queue: <b style="color: #b45309;">{status.queue_m:.1f}m</b>
                 </div>
                 <div style="margin-top: 12px; font-weight: 700; color: {accent_color}; font-size: 0.82rem; letter-spacing: 0.04em;">
                     {coord_badge}
@@ -404,12 +404,12 @@ with tab_audit:
 
     st.markdown("---")
     st.markdown(sanitize_html("""
-    <div style="background: #111625; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 22px 26px; margin: 18px 0; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);">
+    <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 22px 26px; margin: 18px 0; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-            <div style="font-size: 1.25rem; font-weight: 700; color: #ffffff;">Official Master Engineering Defense Thesis</div>
-            <span style="background: #2563eb; color: #fff; padding: 4px 12px; border-radius: 6px; font-size: 0.76rem; font-weight: 700; letter-spacing: 0.04em;">14 PAGES · CERTIFIED PDF</span>
+            <div style="font-size: 1.25rem; font-weight: 700; color: #0f172a;">Official Master Engineering Defense Thesis</div>
+            <span style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; padding: 4px 12px; border-radius: 6px; font-size: 0.76rem; font-weight: 700; letter-spacing: 0.04em;">14 PAGES · CERTIFIED PDF</span>
         </div>
-        <div style="font-size: 0.92rem; color: #94a3b8; line-height: 1.5; margin-bottom: 6px;">
+        <div style="font-size: 0.92rem; color: #475569; line-height: 1.5; margin-bottom: 6px;">
             Formal publication-grade academic defense whitepaper compiling all mathematical derivations (Webster, HCM PCU, Homography IPM, NEMA TS2 Dual-Ring, Robertson's Platoon Dispersion 1969), system architectures, paired simulation benchmarks, and the 12-question Examiner Counter-Attack Defense Matrix.
         </div>
     </div>

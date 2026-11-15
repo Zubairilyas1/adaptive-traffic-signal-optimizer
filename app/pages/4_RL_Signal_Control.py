@@ -235,16 +235,16 @@ with tab_twin:
         # Perception Stream Stats
         st.markdown(
             sanitize_html(f"""
-            <div style="background: #111625; border: 1px solid rgba(255,255,255,0.08); border-radius: 8px; padding: 14px; margin-top: 10px;">
+            <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px; margin-top: 10px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                    <span style="font-size: 0.85rem; font-weight: 700; color: #f8fafc;">Camera Stream Status</span>
-                    <span style="background: rgba(16, 185, 129, 0.15); color: #10b981; font-size: 0.72rem; padding: 2px 8px; border-radius: 4px; font-weight: 700;">SYNCHRONIZED</span>
+                    <span style="font-size: 0.85rem; font-weight: 700; color: #0f172a;">Camera Stream Status</span>
+                    <span style="background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; font-size: 0.72rem; padding: 2px 8px; border-radius: 4px; font-weight: 700;">SYNCHRONIZED</span>
                 </div>
-                <div style="font-size: 0.8rem; color: #94a3b8; line-height: 1.6;">
-                    • Injected Vehicles to SUMO: <b style="color: #60a5fa;">{telem.injected_count if telem else 0}</b><br/>
-                    • Active Physical Vehicles in Sim: <b style="color: #ffffff;">{telem.active_vehicles if telem else 0}</b><br/>
-                    • Perception Sampling Rate: <b style="color: #ffffff;">1.0 Hz (Δt = 1.0s)</b><br/>
-                    • Stream Clock Alignment: <b style="color: #10b981;">0.00s drift</b>
+                <div style="font-size: 0.8rem; color: #475569; line-height: 1.6;">
+                    • Injected Vehicles to SUMO: <b style="color: #1d4ed8;">{telem.injected_count if telem else 0}</b><br/>
+                    • Active Physical Vehicles in Sim: <b style="color: #0f172a;">{telem.active_vehicles if telem else 0}</b><br/>
+                    • Perception Sampling Rate: <b style="color: #0f172a;">1.0 Hz (Δt = 1.0s)</b><br/>
+                    • Stream Clock Alignment: <b style="color: #047857;">0.00s drift</b>
                 </div>
             </div>
             """),
@@ -450,21 +450,23 @@ with tab_playground:
     # 1. Fixed-Time Evaluation
     fixed_act = 1 if s_elapsed >= 30.0 else 0
     fixed_badge = "SWITCH PHASE" if fixed_act == 1 else "HOLD GREEN"
-    fixed_color = "#f59e0b" if fixed_act == 1 else "#10b981"
+    fixed_bg = "#fffbeb" if fixed_act == 1 else "#ecfdf5"
+    fixed_fg = "#b45309" if fixed_act == 1 else "#047857"
+    fixed_bd = "#fde68a" if fixed_act == 1 else "#a7f3d0"
     fixed_rat = f"Elapsed {s_elapsed:.1f}s >= 30.0s cycle split limit" if fixed_act == 1 else f"Holding green ({s_elapsed:.1f}s < 30.0s rigid cycle)"
 
     with d_col1:
         st.markdown(
             sanitize_html(f"""
-            <div style="background: #111625; border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 16px; min-height: 220px;">
-                <div style="font-size: 0.72rem; font-weight: 700; color: #94a3b8; text-transform: uppercase;">1. Fixed-Time Baseline</div>
-                <div style="font-size: 1.25rem; font-weight: 700; color: #ffffff; margin-top: 4px;">Pre-Timed Plan</div>
+            <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; min-height: 220px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
+                <div style="font-size: 0.72rem; font-weight: 700; color: #64748b; text-transform: uppercase;">1. Fixed-Time Baseline</div>
+                <div style="font-size: 1.25rem; font-weight: 700; color: #0f172a; margin-top: 4px;">Pre-Timed Plan</div>
                 <div style="margin: 12px 0;">
-                    <span style="background: {fixed_color}22; color: {fixed_color}; border: 1px solid {fixed_color}66; padding: 4px 10px; border-radius: 6px; font-weight: 700; font-size: 0.85rem;">
+                    <span style="background: {fixed_bg}; color: {fixed_fg}; border: 1px solid {fixed_bd}; padding: 4px 10px; border-radius: 6px; font-weight: 700; font-size: 0.85rem;">
                         {fixed_badge}
                     </span>
                 </div>
-                <div style="font-size: 0.8rem; color: #cbd5e1; line-height: 1.5; margin-top: 10px;">
+                <div style="font-size: 0.8rem; color: #475569; line-height: 1.5; margin-top: 10px;">
                     <b>Rationale:</b> {fixed_rat}
                 </div>
                 <div style="font-size: 0.72rem; color: #64748b; margin-top: 8px;">
@@ -492,20 +494,22 @@ with tab_playground:
         act_rat = f"Active corridor dominant ({curr_q} veh vs cross {other_q} veh)"
 
     act_badge = "SWITCH PHASE" if act_act == 1 else "HOLD GREEN"
-    act_color = "#f59e0b" if act_act == 1 else "#10b981"
+    act_bg = "#fffbeb" if act_act == 1 else "#ecfdf5"
+    act_fg = "#b45309" if act_act == 1 else "#047857"
+    act_bd = "#fde68a" if act_act == 1 else "#a7f3d0"
 
     with d_col2:
         st.markdown(
             sanitize_html(f"""
-            <div style="background: #111625; border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 16px; min-height: 220px;">
-                <div style="font-size: 0.72rem; font-weight: 700; color: #94a3b8; text-transform: uppercase;">2. Rule-Based Actuator</div>
-                <div style="font-size: 1.25rem; font-weight: 700; color: #ffffff; margin-top: 4px;">Dynamic Gap/Max</div>
+            <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; min-height: 220px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
+                <div style="font-size: 0.72rem; font-weight: 700; color: #64748b; text-transform: uppercase;">2. Rule-Based Actuator</div>
+                <div style="font-size: 1.25rem; font-weight: 700; color: #0f172a; margin-top: 4px;">Dynamic Gap/Max</div>
                 <div style="margin: 12px 0;">
-                    <span style="background: {act_color}22; color: {act_color}; border: 1px solid {act_color}66; padding: 4px 10px; border-radius: 6px; font-weight: 700; font-size: 0.85rem;">
+                    <span style="background: {act_bg}; color: {act_fg}; border: 1px solid {act_bd}; padding: 4px 10px; border-radius: 6px; font-weight: 700; font-size: 0.85rem;">
                         {act_badge}
                     </span>
                 </div>
-                <div style="font-size: 0.8rem; color: #cbd5e1; line-height: 1.5; margin-top: 10px;">
+                <div style="font-size: 0.8rem; color: #475569; line-height: 1.5; margin-top: 10px;">
                     <b>Rationale:</b> {act_rat}
                 </div>
                 <div style="font-size: 0.72rem; color: #64748b; margin-top: 8px;">
@@ -532,23 +536,25 @@ with tab_playground:
         ppo_rat = f"PPO Neural Network predicts hold green (confidence {ppo_conf*100:.1f}%) to maximize throughput"
 
     ppo_badge = "SWITCH PHASE" if final_ppo_act == 1 else "HOLD GREEN"
-    ppo_color = "#f59e0b" if final_ppo_act == 1 else "#10b981"
+    ppo_bg = "#fffbeb" if final_ppo_act == 1 else "#ecfdf5"
+    ppo_fg = "#b45309" if final_ppo_act == 1 else "#047857"
+    ppo_bd = "#fde68a" if final_ppo_act == 1 else "#a7f3d0"
 
     with d_col3:
         st.markdown(
             sanitize_html(f"""
-            <div style="background: #111625; border: 1px solid rgba(37, 99, 235, 0.4); border-radius: 10px; padding: 16px; min-height: 220px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);">
-                <div style="font-size: 0.72rem; font-weight: 700; color: #60a5fa; text-transform: uppercase;">3. Neural PPO Agent</div>
-                <div style="font-size: 1.25rem; font-weight: 700; color: #ffffff; margin-top: 4px;">Deep Actor-Critic</div>
+            <div style="background: #ffffff; border: 1.5px solid #3b82f6; border-radius: 12px; padding: 16px; min-height: 220px; box-shadow: 0 2px 6px rgba(37,99,235,0.08);">
+                <div style="font-size: 0.72rem; font-weight: 700; color: #1d4ed8; text-transform: uppercase;">3. Neural PPO Agent</div>
+                <div style="font-size: 1.25rem; font-weight: 700; color: #0f172a; margin-top: 4px;">Deep Actor-Critic</div>
                 <div style="margin: 12px 0;">
-                    <span style="background: {ppo_color}22; color: {ppo_color}; border: 1px solid {ppo_color}66; padding: 4px 10px; border-radius: 6px; font-weight: 700; font-size: 0.85rem;">
+                    <span style="background: {ppo_bg}; color: {ppo_fg}; border: 1px solid {ppo_bd}; padding: 4px 10px; border-radius: 6px; font-weight: 700; font-size: 0.85rem;">
                         {ppo_badge}
                     </span>
                 </div>
-                <div style="font-size: 0.8rem; color: #cbd5e1; line-height: 1.5; margin-top: 10px;">
+                <div style="font-size: 0.8rem; color: #475569; line-height: 1.5; margin-top: 10px;">
                     <b>Rationale:</b> {ppo_rat}
                 </div>
-                <div style="font-size: 0.74rem; color: #60a5fa; margin-top: 8px;">
+                <div style="font-size: 0.74rem; color: #1d4ed8; margin-top: 8px;">
                     Policy Confidence: <b>{ppo_conf*100:.1f}%</b> [Hold: {ppo_probs[0]*100:.1f}% | Switch: {ppo_probs[1]*100:.1f}%]
                 </div>
             </div>

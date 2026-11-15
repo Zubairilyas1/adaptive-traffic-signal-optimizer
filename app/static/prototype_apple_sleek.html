@@ -3,38 +3,40 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Adaptive Intersection Physics & Signal Control Simulator</title>
+  <title>OptiFlow Adaptive Intersection Physics & Signal Control Simulator</title>
   <style>
     /* ==========================================================================
-       1. DESIGN TOKENS & STRICT PALETTE SYSTEM
+       1. CUPERTINO CLEAN DESIGN SYSTEM TOKENS
        ========================================================================== */
     :root {
-      --crimson: #B0323A;
-      --crimson-glow: rgba(176, 50, 58, 0.55);
-      --sandstone: #F0D8C3;
-      --sandstone-soft: rgba(240, 216, 195, 0.85);
-      --sandstone-dim: rgba(240, 216, 195, 0.14);
-      --amber: #C87C0C;
-      --amber-glow: rgba(200, 124, 12, 0.55);
-      --charcoal: #2B3537;
-      --charcoal-deep: #1E2527;
-      --charcoal-glass: rgba(43, 53, 55, 0.78);
-      --misty: #8AA8AB;
-      --misty-soft: rgba(138, 168, 171, 0.24);
-      --misty-border: rgba(138, 168, 171, 0.32);
+      --bg-porcelain: #F8FAFC;
+      --bg-surface: #FFFFFF;
+      --bg-subtle: #F1F5F9;
+      --border-hairline: #E2E8F0;
+      --border-subtle: #CBD5E1;
+      
+      --text-primary: #0F172A;
+      --text-secondary: #475569;
+      --text-tertiary: #64748B;
+      
+      --cobalt-primary: #2563EB;
+      --cobalt-light: #EFF6FF;
+      --cobalt-border: #BFDBFE;
+      
+      --signal-red: #DC2626;
+      --signal-red-glow: rgba(220, 38, 38, 0.45);
+      --signal-amber: #D97706;
+      --signal-amber-glow: rgba(217, 119, 6, 0.45);
+      --signal-green: #059669;
+      --signal-green-glow: rgba(5, 150, 105, 0.45);
 
-      /* Harmonious Signal Go state calibrated to the Misty Blue / Charcoal palette */
-      --signal-go: #5FA89A;
-      --signal-go-glow: rgba(95, 168, 154, 0.55);
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, "Inter", system-ui, sans-serif;
+      --font-mono: "JetBrains Mono", "SF Mono", Consolas, monospace;
 
-      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, sans-serif;
-      --font-mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-
-      --radius-xl: 24px;
-      --radius-lg: 18px;
-      --radius-md: 12px;
-      --radius-sm: 8px;
-      --shadow-apple: 0 20px 50px rgba(15, 20, 22, 0.45), 0 1px 0 rgba(240, 216, 195, 0.12) inset;
+      --radius-lg: 14px;
+      --radius-md: 10px;
+      --radius-sm: 6px;
+      --shadow-apple: 0 1px 3px rgba(0, 0, 0, 0.05), 0 8px 24px -4px rgba(0, 0, 0, 0.03);
       --transition-spring: cubic-bezier(0.22, 1, 0.36, 1);
     }
 
@@ -48,8 +50,8 @@
     html, body {
       width: 100%;
       height: 100%;
-      background-color: var(--charcoal-deep);
-      color: var(--sandstone);
+      background-color: var(--bg-porcelain);
+      color: var(--text-primary);
       font-family: var(--font-sans);
       -webkit-font-smoothing: antialiased;
       -moz-osx-font-smoothing: grayscale;
@@ -57,27 +59,26 @@
     }
 
     /* ==========================================================================
-       2. LAYOUT ARCHITECTURE (DESKTOP SPLIT-VIEW & MOBILE STACKED)
+       2. SPLIT LAYOUT ARCHITECTURE
        ========================================================================== */
     .app-shell {
       display: grid;
-      grid-template-columns: 1fr 400px;
+      grid-template-columns: 1fr 390px;
       height: 100vh;
       width: 100%;
-      background: radial-gradient(circle at 20% 15%, rgba(138, 168, 171, 0.14), transparent 55%),
-                  radial-gradient(circle at 85% 85%, rgba(176, 50, 58, 0.12), transparent 50%),
-                  var(--charcoal-deep);
+      background: var(--bg-porcelain);
       overflow: hidden;
     }
 
-    /* Left Viewport: Interactive Physics Canvas & Floating HUD */
+    /* Left Viewport: Physics Simulation Canvas */
     .simulation-stage {
       position: relative;
       display: flex;
       flex-direction: column;
       height: 100%;
       overflow: hidden;
-      border-right: 1px solid var(--misty-border);
+      border-right: 1px solid var(--border-hairline);
+      background: #F1F5F9;
     }
 
     #simCanvas {
@@ -87,84 +88,10 @@
       touch-action: none;
     }
 
-    /* Floating Top Glass Bar inside Canvas */
+    /* Floating Top HUD Pill */
     .stage-hud-top {
       position: absolute;
-      top: 14px;
-      left: 14px;
-      right: 14px;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      pointer-events: none;
-      z-index: 10;
-    }
-
-    .glass-pill {
-      pointer-events: auto;
-      background: rgba(30, 37, 39, 0.85);
-      backdrop-filter: blur(22px) saturate(160%);
-      -webkit-backdrop-filter: blur(22px) saturate(160%);
-      border: 1px solid var(--misty-border);
-      border-radius: 999px;
-      padding: 6px 14px;
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.32);
-    }
-
-    .brand-dot {
-      width: 9px;
-      height: 9px;
-      border-radius: 50%;
-      background: var(--amber);
-      box-shadow: 0 0 12px var(--amber);
-      animation: pulseDot 2.2s infinite ease-in-out;
-    }
-
-    @keyframes pulseDot {
-      0%, 100% { transform: scale(1); opacity: 1; }
-      50% { transform: scale(1.35); opacity: 0.75; }
-    }
-
-    .hud-title {
-      font-size: 12px;
-      font-weight: 600;
-      letter-spacing: -0.01em;
-      color: var(--sandstone);
-    }
-
-    .hud-subtitle {
-      font-size: 10.5px;
-      color: var(--misty);
-      font-family: var(--font-mono);
-    }
-
-    /* Palette Swatch Legend Badge */
-    .palette-strip {
-      display: flex;
-      align-items: center;
-      gap: 5px;
-    }
-    .swatch-dot {
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-      border: 1px solid rgba(255, 255, 255, 0.25);
-      cursor: pointer;
-      transition: transform 0.2s var(--transition-spring);
-    }
-    .swatch-dot:hover {
-      transform: scale(1.35);
-    }
-
-    /* Floating Bottom Telemetry Overlay Controls */
-    .stage-hud-bottom {
-      position: absolute;
-      bottom: 12px;
+      top: 12px;
       left: 12px;
       right: 12px;
       display: flex;
@@ -176,70 +103,125 @@
       z-index: 10;
     }
 
+    .glass-pill {
+      pointer-events: auto;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid var(--border-hairline);
+      border-radius: 999px;
+      padding: 5px 13px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
+    }
+
+    .brand-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--signal-green);
+      box-shadow: 0 0 10px var(--signal-green);
+      animation: pulseDot 2.2s infinite ease-in-out;
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.35); opacity: 0.75; }
+    }
+
+    .hud-title {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .hud-subtitle {
+      font-size: 10px;
+      color: var(--text-tertiary);
+      font-family: var(--font-mono);
+    }
+
+    /* Floating Bottom Telemetry Controls */
+    .stage-hud-bottom {
+      position: absolute;
+      bottom: 10px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      pointer-events: none;
+      z-index: 10;
+    }
+
     .overlay-toggles {
       pointer-events: auto;
       display: flex;
       flex-wrap: wrap;
-      gap: 6px;
-      background: rgba(30, 37, 39, 0.85);
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
+      gap: 5px;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
       padding: 4px 6px;
-      border-radius: 12px;
-      border: 1px solid var(--misty-border);
+      border-radius: 10px;
+      border: 1px solid var(--border-hairline);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
     }
 
     .chip-btn {
       background: transparent;
       border: 1px solid transparent;
-      color: var(--misty);
+      color: var(--text-secondary);
       font-family: var(--font-sans);
-      font-size: 11px;
-      font-weight: 500;
-      padding: 4px 9px;
-      border-radius: 8px;
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 6px;
       cursor: pointer;
-      transition: all 0.22s var(--transition-spring);
+      transition: all 0.18s var(--transition-spring);
       display: inline-flex;
       align-items: center;
-      gap: 5px;
+      gap: 4px;
     }
 
     .chip-btn:hover {
-      color: var(--sandstone);
-      background: rgba(138, 168, 171, 0.12);
+      color: var(--text-primary);
+      background: var(--bg-subtle);
     }
 
     .chip-btn.active {
-      background: var(--sandstone);
-      color: var(--charcoal-deep);
-      font-weight: 600;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+      background: var(--cobalt-primary);
+      color: #FFFFFF;
+      box-shadow: 0 1px 3px rgba(37, 99, 235, 0.3);
     }
 
     /* Emergency Alert Banner */
     .emergency-banner {
       position: absolute;
-      top: 60px;
+      top: 50px;
       left: 50%;
-      transform: translateX(-50%) translateY(-16px);
+      transform: translateX(-50%) translateY(-14px);
       opacity: 0;
       pointer-events: none;
-      background: rgba(176, 50, 58, 0.94);
-      backdrop-filter: blur(16px);
-      border: 1px solid var(--sandstone);
-      color: var(--sandstone);
-      padding: 6px 16px;
+      background: rgba(220, 38, 38, 0.95);
+      backdrop-filter: blur(12px);
+      border: 1px solid #FECACA;
+      color: #FFFFFF;
+      padding: 5px 14px;
       border-radius: 999px;
-      font-size: 11.5px;
-      font-weight: 600;
+      font-size: 11px;
+      font-weight: 700;
       letter-spacing: 0.03em;
       text-transform: uppercase;
       display: flex;
       align-items: center;
-      gap: 8px;
-      box-shadow: 0 12px 30px var(--crimson-glow);
-      transition: all 0.35s var(--transition-spring);
+      gap: 6px;
+      box-shadow: 0 8px 24px rgba(220, 38, 38, 0.35);
+      transition: all 0.3s var(--transition-spring);
       z-index: 15;
     }
 
@@ -249,17 +231,16 @@
     }
 
     /* ==========================================================================
-       3. RIGHT CONTROL & TELEMETRY INSPECTOR PANEL (APPLE GLASSMORPHISM)
+       3. RIGHT INSPECTOR PANEL (CUPERTINO WHITE)
        ========================================================================== */
     .inspector-panel {
-      background: rgba(30, 37, 39, 0.94);
-      backdrop-filter: blur(30px);
-      -webkit-backdrop-filter: blur(30px);
-      padding: 16px;
+      background: #FFFFFF;
+      border-left: 1px solid var(--border-hairline);
+      padding: 12px 14px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
-      overflow-y: auto;
+      gap: 9px;
+      overflow-y: hidden; /* Fits viewport without awkward scrollbar */
       height: 100%;
     }
 
@@ -267,21 +248,21 @@
       display: flex;
       align-items: flex-start;
       justify-content: space-between;
-      gap: 8px;
+      gap: 6px;
     }
 
     .panel-header h1 {
-      font-size: 16px;
+      font-size: 14.5px;
       font-weight: 700;
-      letter-spacing: -0.025em;
-      color: var(--sandstone);
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
       line-height: 1.2;
     }
 
     .panel-header p {
-      font-size: 11px;
-      color: var(--misty);
-      margin-top: 2px;
+      font-size: 10.5px;
+      color: var(--text-tertiary);
+      margin-top: 1px;
       line-height: 1.35;
     }
 
@@ -290,10 +271,10 @@
       position: relative;
       display: grid;
       grid-template-columns: repeat(3, 1fr);
-      background: var(--charcoal-deep);
-      padding: 3px;
-      border-radius: 10px;
-      border: 1px solid var(--misty-border);
+      background: var(--bg-subtle);
+      padding: 2.5px;
+      border-radius: 8px;
+      border: 1px solid var(--border-hairline);
     }
 
     .seg-btn {
@@ -301,68 +282,70 @@
       z-index: 2;
       background: transparent;
       border: none;
-      color: var(--misty);
+      color: var(--text-secondary);
       font-family: var(--font-sans);
-      font-size: 11.5px;
+      font-size: 11px;
       font-weight: 600;
-      padding: 6px 4px;
-      border-radius: 8px;
+      padding: 5px 3px;
+      border-radius: 6px;
       cursor: pointer;
-      transition: color 0.25s ease;
+      transition: color 0.2s ease;
     }
 
     .seg-btn.active {
-      color: var(--charcoal-deep);
+      color: var(--text-primary);
+      font-weight: 700;
     }
 
     .seg-indicator {
       position: absolute;
-      top: 3px;
-      bottom: 3px;
-      left: 3px;
-      width: calc((100% - 6px) / 3);
-      background: var(--sandstone);
-      border-radius: 8px;
-      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
-      transition: transform 0.32s var(--transition-spring);
+      top: 2.5px;
+      bottom: 2.5px;
+      left: 2.5px;
+      width: calc((100% - 5px) / 3);
+      background: #FFFFFF;
+      border-radius: 6px;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+      transition: transform 0.28s var(--transition-spring);
       z-index: 1;
     }
 
     /* Card Containers */
     .glass-card {
-      background: linear-gradient(165deg, rgba(43, 53, 55, 0.85), rgba(30, 37, 39, 0.92));
-      border: 1px solid var(--misty-border);
+      background: #F8FAFC;
+      border: 1px solid var(--border-hairline);
       border-radius: var(--radius-md);
-      padding: 12px;
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2);
+      padding: 9px 10px;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
     }
 
     .card-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 10px;
+      margin-bottom: 7px;
     }
 
     .card-title {
-      font-size: 11px;
+      font-size: 10px;
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.06em;
-      color: var(--misty);
+      color: var(--text-tertiary);
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
     }
 
     .badge-live {
       font-family: var(--font-mono);
-      font-size: 9.5px;
-      padding: 2px 7px;
+      font-size: 9px;
+      font-weight: 700;
+      padding: 1.5px 6px;
       border-radius: 999px;
-      background: rgba(138, 168, 171, 0.16);
-      color: var(--sandstone);
-      border: 1px solid rgba(138, 168, 171, 0.3);
+      background: var(--cobalt-light);
+      color: var(--cobalt-primary);
+      border: 1px solid var(--cobalt-border);
     }
 
     /* Signal Housing & Live Phase Ring */
@@ -370,85 +353,85 @@
       display: grid;
       grid-template-columns: 1fr auto 1fr;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
     }
 
     .approach-box {
-      background: rgba(24, 30, 32, 0.65);
-      border: 1px solid rgba(138, 168, 171, 0.2);
+      background: #FFFFFF;
+      border: 1px solid var(--border-hairline);
       border-radius: var(--radius-sm);
-      padding: 8px 6px;
+      padding: 6px 5px;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 6px;
-      transition: border-color 0.3s ease;
+      gap: 4px;
+      transition: border-color 0.25s ease, box-shadow 0.25s ease;
     }
 
     .approach-box.active-green {
-      border-color: var(--signal-go);
-      box-shadow: 0 0 16px rgba(95, 168, 154, 0.14);
+      border-color: var(--signal-green);
+      box-shadow: 0 0 12px rgba(5, 150, 105, 0.15);
     }
 
     .approach-box.active-amber {
-      border-color: var(--amber);
-      box-shadow: 0 0 16px rgba(200, 124, 12, 0.18);
+      border-color: var(--signal-amber);
+      box-shadow: 0 0 12px rgba(217, 119, 6, 0.18);
     }
 
     .approach-label {
-      font-size: 10px;
-      font-weight: 600;
-      color: var(--sandstone);
+      font-size: 9px;
+      font-weight: 700;
+      color: var(--text-primary);
       letter-spacing: 0.02em;
     }
 
     .traffic-housing {
       display: flex;
-      gap: 5px;
-      background: #171D1E;
-      padding: 4px 7px;
+      gap: 4px;
+      background: #0F172A;
+      padding: 3px 6px;
       border-radius: 999px;
-      border: 1px solid rgba(138, 168, 171, 0.25);
+      border: 1px solid #334155;
     }
 
     .bulb {
-      width: 11px;
-      height: 11px;
+      width: 10px;
+      height: 10px;
       border-radius: 50%;
-      background: rgba(255, 255, 255, 0.08);
-      transition: all 0.2s ease;
+      background: rgba(255, 255, 255, 0.12);
+      transition: all 0.18s ease;
     }
 
     .bulb.red.on {
-      background: var(--crimson);
-      box-shadow: 0 0 10px var(--crimson), 0 0 3px #ff7b84;
+      background: var(--signal-red);
+      box-shadow: 0 0 8px var(--signal-red), 0 0 2px #ff8a8a;
     }
 
     .bulb.amber.on {
-      background: var(--amber);
-      box-shadow: 0 0 10px var(--amber), 0 0 3px #ffd085;
+      background: var(--signal-amber);
+      box-shadow: 0 0 8px var(--signal-amber), 0 0 2px #ffd79e;
     }
 
     .bulb.green.on {
-      background: var(--signal-go);
-      box-shadow: 0 0 10px var(--signal-go), 0 0 3px #a8f5e5;
+      background: var(--signal-green);
+      box-shadow: 0 0 8px var(--signal-green), 0 0 2px #a8f5e5;
     }
 
     .queue-readout {
       font-family: var(--font-mono);
-      font-size: 10px;
-      color: var(--misty);
+      font-size: 9.5px;
+      color: var(--text-tertiary);
     }
 
     .queue-readout strong {
-      color: var(--sandstone);
+      color: var(--text-primary);
     }
 
     /* Circular SVG Phase Timer */
     .phase-ring-wrap {
       position: relative;
-      width: 64px;
-      height: 64px;
+      width: 58px;
+      height: 58px;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -456,22 +439,22 @@
 
     .phase-ring-wrap svg {
       transform: rotate(-90deg);
-      width: 64px;
-      height: 64px;
+      width: 58px;
+      height: 58px;
     }
 
     .ring-bg {
       fill: none;
-      stroke: rgba(138, 168, 171, 0.18);
-      stroke-width: 5;
+      stroke: var(--border-hairline);
+      stroke-width: 4.5;
     }
 
     .ring-progress {
       fill: none;
-      stroke: var(--amber);
-      stroke-width: 5;
+      stroke: var(--signal-green);
+      stroke-width: 4.5;
       stroke-linecap: round;
-      transition: stroke-dashoffset 0.1s linear, stroke 0.3s ease;
+      transition: stroke-dashoffset 0.1s linear, stroke 0.25s ease;
     }
 
     .ring-center {
@@ -481,28 +464,28 @@
 
     .ring-time {
       font-family: var(--font-mono);
-      font-size: 13.5px;
+      font-size: 12.5px;
       font-weight: 700;
-      color: var(--sandstone);
+      color: var(--text-primary);
       line-height: 1;
     }
 
     .ring-unit {
-      font-size: 8px;
+      font-size: 7.5px;
       text-transform: uppercase;
-      color: var(--misty);
+      color: var(--text-tertiary);
       margin-top: 1px;
       letter-spacing: 0.05em;
     }
 
-    /* Manual Phase Trigger Row */
+    /* Manual Phase Trigger Controls */
     .manual-controls {
       display: none;
       grid-template-columns: 1fr 1fr;
-      gap: 6px;
-      margin-top: 10px;
-      padding-top: 10px;
-      border-top: 1px solid rgba(138, 168, 171, 0.18);
+      gap: 5px;
+      margin-top: 7px;
+      padding-top: 7px;
+      border-top: 1px solid var(--border-hairline);
     }
 
     .manual-controls.visible {
@@ -513,16 +496,16 @@
     .btn-action {
       border: none;
       border-radius: var(--radius-sm);
-      padding: 8px 12px;
+      padding: 7px 10px;
       font-family: var(--font-sans);
-      font-size: 11.5px;
+      font-size: 11px;
       font-weight: 600;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 6px;
-      transition: transform 0.18s var(--transition-spring), box-shadow 0.2s ease, filter 0.2s ease;
+      gap: 5px;
+      transition: transform 0.16s var(--transition-spring), box-shadow 0.18s ease;
     }
 
     .btn-action:active {
@@ -531,69 +514,71 @@
 
     .btn-emergency {
       width: 100%;
-      background: linear-gradient(135deg, var(--crimson), #8E232A);
-      color: var(--sandstone);
-      border: 1px solid rgba(240, 216, 195, 0.28);
-      box-shadow: 0 6px 16px rgba(176, 50, 58, 0.35);
+      background: linear-gradient(135deg, #DC2626, #B91C1C);
+      color: #FFFFFF;
+      border: 1px solid #B91C1C;
+      box-shadow: 0 4px 12px rgba(220, 38, 38, 0.25);
     }
 
     .btn-emergency:hover {
-      filter: brightness(1.08);
-      box-shadow: 0 8px 20px rgba(176, 50, 58, 0.5);
+      filter: brightness(1.06);
+      box-shadow: 0 6px 16px rgba(220, 38, 38, 0.35);
     }
 
     .btn-secondary {
-      background: rgba(138, 168, 171, 0.16);
-      color: var(--sandstone);
-      border: 1px solid var(--misty-border);
+      background: #FFFFFF;
+      color: var(--text-primary);
+      border: 1px solid var(--border-hairline);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
     }
 
     .btn-secondary:hover {
-      background: rgba(138, 168, 171, 0.26);
+      background: var(--bg-subtle);
     }
 
-    /* Custom Apple-Style Range Sliders */
+    /* Range Sliders */
     .slider-group {
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 7px;
     }
 
     .slider-item {
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 2.5px;
     }
 
     .slider-meta {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 11.5px;
+      font-size: 10.5px;
     }
 
     .slider-label {
-      color: var(--sandstone);
-      font-weight: 500;
+      color: var(--text-secondary);
+      font-weight: 600;
     }
 
     .slider-val {
       font-family: var(--font-mono);
-      font-size: 11px;
-      font-weight: 600;
-      color: var(--amber);
-      background: rgba(200, 124, 12, 0.14);
-      padding: 1px 6px;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--cobalt-primary);
+      background: var(--cobalt-light);
+      padding: 1px 5px;
       border-radius: 4px;
+      border: 1px solid var(--cobalt-border);
     }
 
     input[type="range"] {
       -webkit-appearance: none;
       appearance: none;
       width: 100%;
-      height: 5px;
+      height: 4.5px;
       border-radius: 999px;
-      background: rgba(138, 168, 171, 0.22);
+      background: var(--border-hairline);
       outline: none;
       cursor: pointer;
     }
@@ -601,12 +586,12 @@
     input[type="range"]::-webkit-slider-thumb {
       -webkit-appearance: none;
       appearance: none;
-      width: 15px;
-      height: 15px;
+      width: 14px;
+      height: 14px;
       border-radius: 50%;
-      background: var(--sandstone);
-      border: 2px solid var(--charcoal-deep);
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+      background: #FFFFFF;
+      border: 1.5px solid var(--cobalt-primary);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
       cursor: pointer;
       transition: transform 0.15s ease;
     }
@@ -615,128 +600,117 @@
       transform: scale(1.15);
     }
 
-    input[type="range"]::-moz-range-thumb {
-      width: 15px;
-      height: 15px;
-      border-radius: 50%;
-      background: var(--sandstone);
-      border: 2px solid var(--charcoal-deep);
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
-      cursor: pointer;
-    }
-
     /* Telemetry KPI Grid */
     .kpi-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
-      gap: 8px;
+      gap: 6px;
     }
 
     .kpi-box {
-      background: rgba(24, 30, 32, 0.65);
-      border: 1px solid rgba(138, 168, 171, 0.18);
+      background: #FFFFFF;
+      border: 1px solid var(--border-hairline);
       border-radius: var(--radius-sm);
-      padding: 8px 10px;
+      padding: 6px 8px;
     }
 
     .kpi-label {
-      font-size: 9.5px;
-      color: var(--misty);
+      font-size: 8.5px;
+      color: var(--text-tertiary);
       text-transform: uppercase;
-      letter-spacing: 0.04em;
+      letter-spacing: 0.05em;
+      font-weight: 700;
     }
 
     .kpi-value {
       font-family: var(--font-mono);
-      font-size: 14.5px;
+      font-size: 13.5px;
       font-weight: 700;
-      color: var(--sandstone);
-      margin-top: 2px;
+      color: var(--text-primary);
+      margin-top: 1px;
     }
 
     .kpi-sub {
-      font-size: 9.5px;
-      color: var(--amber);
+      font-size: 9px;
+      color: var(--signal-amber);
       margin-top: 1px;
       font-family: var(--font-mono);
+      font-weight: 600;
     }
 
     /* Mathematical Formula Strip */
     .formula-box {
-      margin-top: 8px;
-      padding: 8px 10px;
+      margin-top: 6px;
+      padding: 6px 8px;
       border-radius: var(--radius-sm);
-      background: rgba(240, 216, 195, 0.06);
-      border: 1px dashed rgba(240, 216, 195, 0.25);
+      background: #FFFFFF;
+      border: 1px dashed var(--border-subtle);
       font-family: var(--font-mono);
-      font-size: 10px;
-      color: var(--sandstone-soft);
-      line-height: 1.45;
+      font-size: 9.5px;
+      color: var(--text-secondary);
+      line-height: 1.4;
     }
 
     .formula-box span.highlight {
-      color: var(--amber);
-      font-weight: 600;
+      color: var(--cobalt-primary);
+      font-weight: 700;
     }
 
     /* Sparkline Canvas Container */
     .chart-wrap {
-      margin-top: 8px;
-      background: rgba(20, 25, 27, 0.75);
-      border: 1px solid rgba(138, 168, 171, 0.2);
+      margin-top: 6px;
+      background: #FFFFFF;
+      border: 1px solid var(--border-hairline);
       border-radius: var(--radius-sm);
-      padding: 8px;
+      padding: 6px 8px;
     }
 
     .chart-header {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 10px;
-      color: var(--misty);
-      margin-bottom: 4px;
+      font-size: 9.5px;
+      color: var(--text-tertiary);
+      margin-bottom: 3px;
+      font-weight: 600;
     }
 
     .legend-inline {
       display: flex;
       align-items: center;
-      gap: 8px;
-      font-size: 9.5px;
+      gap: 7px;
+      font-size: 9px;
     }
 
     .legend-dot {
       display: inline-block;
-      width: 7px;
-      height: 7px;
+      width: 6px;
+      height: 6px;
       border-radius: 50%;
-      margin-right: 3px;
+      margin-right: 2px;
     }
 
     #sparklineCanvas {
       width: 100%;
-      height: 60px;
+      height: 48px;
       display: block;
     }
 
-    /* ==========================================================================
-       4. RESPONSIVE BREAKPOINTS (TABLET & MOBILE STACKED)
-       ========================================================================== */
+    /* Responsive */
     @media (max-width: 960px) {
       .app-shell {
         grid-template-columns: 1fr;
         height: auto;
         overflow-y: auto;
       }
-
       .simulation-stage {
-        height: 480px;
+        height: 440px;
         border-right: none;
-        border-bottom: 1px solid var(--misty-border);
+        border-bottom: 1px solid var(--border-hairline);
       }
-
       .inspector-panel {
         height: auto;
-        padding: 14px;
+        padding: 12px;
       }
     }
   </style>
@@ -744,7 +718,7 @@
 <body>
   <div class="app-shell">
     <!-- ======================================================================
-         LEFT VIEWPORT: INTERACTIVE INTERSECTION PHYSICS CANVAS
+         LEFT VIEWPORT: 4-WAY INTERSECTION CANVAS
          ====================================================================== -->
     <section class="simulation-stage" aria-label="Intersection Physics Canvas">
       <!-- Top Glass HUD -->
@@ -757,32 +731,32 @@
           </div>
         </div>
 
-        <div class="glass-pill" title="Muted Precision Palette">
-          <span style="font-size:10px; color:var(--misty); font-weight:600;">PALETTE</span>
-          <div class="palette-strip">
-            <span class="swatch-dot" style="background:#B0323A;" title="Stoplight Red"></span>
-            <span class="swatch-dot" style="background:#F0D8C3;" title="Sandstone"></span>
-            <span class="swatch-dot" style="background:#C87C0C;" title="Amber"></span>
-            <span class="swatch-dot" style="background:#2B3537;" title="Charcoal"></span>
-            <span class="swatch-dot" style="background:#8AA8AB;" title="Misty Blue"></span>
+        <div class="glass-pill">
+          <span style="font-size:9.5px; color:var(--text-tertiary); font-weight:700;">PALETTE</span>
+          <div style="display:flex; gap:4px; margin-left:4px;">
+            <span style="width:8px; height:8px; border-radius:50%; background:#DC2626;" title="Stoplight Red"></span>
+            <span style="width:8px; height:8px; border-radius:50%; background:#D97706;" title="Signal Amber"></span>
+            <span style="width:8px; height:8px; border-radius:50%; background:#059669;" title="Signal Green"></span>
+            <span style="width:8px; height:8px; border-radius:50%; background:#2563EB;" title="Cobalt"></span>
+            <span style="width:8px; height:8px; border-radius:50%; background:#0F172A;" title="Slate Ink"></span>
           </div>
         </div>
       </div>
 
-      <!-- Emergency Preemption Alert Banner -->
+      <!-- Emergency Alert Banner -->
       <div class="emergency-banner" id="emergencyBanner">
         <span>🚨</span>
         <span id="emergencyText">EMERGENCY PREEMPTION ACTIVE — CLEARING CORRIDOR</span>
       </div>
 
-      <!-- Main Simulation Canvas -->
+      <!-- Simulation Canvas -->
       <canvas id="simCanvas"></canvas>
 
-      <!-- Bottom Telemetry Overlay Controls -->
+      <!-- Bottom Overlays -->
       <div class="stage-hud-bottom">
         <div class="overlay-toggles" role="group" aria-label="Physics Visual Overlays">
           <button class="chip-btn active" id="toggleStoppingDist" type="button">
-            <span>Stopping Distance d = v²/2a</span>
+            <span>Stopping d = v²/2a</span>
           </button>
           <button class="chip-btn active" id="toggleDilemmaZone" type="button">
             <span>Dilemma Zone Xc</span>
@@ -791,18 +765,18 @@
             <span>Inductive Loops</span>
           </button>
           <button class="chip-btn" id="toggleTelemetryTags" type="button">
-            <span>Velocity Vectors</span>
+            <span>Velocity</span>
           </button>
         </div>
 
-        <div class="glass-pill" style="padding: 4px 10px;">
-          <span style="font-size:10.5px; font-family:var(--font-mono); color:var(--sandstone);" id="simClockHud">SIM 1.0× | 60 FPS</span>
+        <div class="glass-pill" style="padding: 3px 9px;">
+          <span style="font-size:10px; font-family:var(--font-mono); color:var(--text-secondary);" id="simClockHud">SIM 1.0× | 60 FPS</span>
         </div>
       </div>
     </section>
 
     <!-- ======================================================================
-         RIGHT SIDEBAR: APPLE GLASSMORPHIC CONTROL & TELEMETRY INSPECTOR
+         RIGHT INSPECTOR PANEL
          ====================================================================== -->
     <aside class="inspector-panel">
       <div class="panel-header">
@@ -812,7 +786,7 @@
         </div>
       </div>
 
-      <!-- Mode Switcher (Apple Segmented Control) -->
+      <!-- Mode Switcher -->
       <div>
         <div class="segmented-control" role="tablist" aria-label="Signal Control Mode">
           <div class="seg-indicator" id="segIndicator"></div>
@@ -841,7 +815,7 @@
             <div class="queue-readout">Queue: <strong id="nsQueueCount">0</strong> veh</div>
           </div>
 
-          <!-- Circular Phase Countdown Ring -->
+          <!-- Phase Countdown Ring -->
           <div class="phase-ring-wrap" title="Remaining Phase Time">
             <svg viewBox="0 0 80 80">
               <circle class="ring-bg" cx="40" cy="40" r="33"></circle>
@@ -866,31 +840,31 @@
           </div>
         </div>
 
-        <!-- Manual Override Controls -->
+        <!-- Manual Override -->
         <div class="manual-controls" id="manualControls">
           <button class="btn-action btn-secondary" id="btnForceNS" type="button">Force NS Green</button>
           <button class="btn-action btn-secondary" id="btnForceEW" type="button">Force EW Green</button>
         </div>
 
-        <!-- Emergency Preemption Trigger -->
-        <div style="margin-top: 10px;">
+        <!-- Emergency Preemption -->
+        <div style="margin-top: 8px;">
           <button class="btn-action btn-emergency" id="btnEmergency" type="button">
             <span>🚨 Dispatch Emergency Priority Vehicle</span>
           </button>
         </div>
       </div>
 
-      <!-- Traffic Demand & Kinematics Parameters Card -->
+      <!-- Traffic Demand Sliders Card -->
       <div class="glass-card">
         <div class="card-header">
           <span class="card-title">Arrival Rates &amp; Physics</span>
-          <button class="chip-btn" id="btnResetDefaults" type="button" style="padding:2px 6px; font-size:10px;">Reset</button>
+          <button class="chip-btn" id="btnResetDefaults" type="button" style="padding:1.5px 6px; font-size:9.5px;">Reset</button>
         </div>
 
         <div class="slider-group">
           <div class="slider-item">
             <div class="slider-meta">
-              <span class="slider-label">North-South Arrival Rate (λ<sub>NS</sub>)</span>
+              <span class="slider-label">North-South Rate (λ<sub>NS</sub>)</span>
               <span class="slider-val" id="valNsRate">720 veh/hr</span>
             </div>
             <input type="range" id="sliderNsRate" min="120" max="1600" step="40" value="720" />
@@ -898,7 +872,7 @@
 
           <div class="slider-item">
             <div class="slider-meta">
-              <span class="slider-label">East-West Arrival Rate (λ<sub>EW</sub>)</span>
+              <span class="slider-label">East-West Rate (λ<sub>EW</sub>)</span>
               <span class="slider-val" id="valEwRate">360 veh/hr</span>
             </div>
             <input type="range" id="sliderEwRate" min="120" max="1600" step="40" value="360" />
@@ -906,7 +880,7 @@
 
           <div class="slider-item">
             <div class="slider-meta">
-              <span class="slider-label">Desired Speed Limit (v<sub>0</sub>)</span>
+              <span class="slider-label">Speed Limit (v<sub>0</sub>)</span>
               <span class="slider-val" id="valSpeedLimit">50 km/h</span>
             </div>
             <input type="range" id="sliderSpeedLimit" min="30" max="80" step="5" value="50" />
@@ -914,7 +888,7 @@
 
           <div class="slider-item">
             <div class="slider-meta">
-              <span class="slider-label">Road Friction / Braking (μ · g)</span>
+              <span class="slider-label">Braking Friction (μ · g)</span>
               <span class="slider-val" id="valFriction">0.75 μ (Dry)</span>
             </div>
             <input type="range" id="sliderFriction" min="0.35" max="0.90" step="0.05" value="0.75" />
@@ -922,7 +896,7 @@
         </div>
       </div>
 
-      <!-- Webster Optimization & Kinematics Telemetry Card -->
+      <!-- Telemetry KPIs Card -->
       <div class="glass-card">
         <div class="card-header">
           <span class="card-title">Mathematical &amp; Physics Telemetry</span>
@@ -939,13 +913,13 @@
           <div class="kpi-box">
             <div class="kpi-label">Avg Control Delay</div>
             <div class="kpi-value" id="kpiAvgDelay">11.4 s</div>
-            <div class="kpi-sub" id="kpiDelayDelta">-38% vs Fixed Cycle</div>
+            <div class="kpi-sub" id="kpiDelayDelta">-38% vs Fixed</div>
           </div>
 
           <div class="kpi-box">
-            <div class="kpi-label">Dilemma Boundary (X<sub>c</sub>)</div>
+            <div class="kpi-label">Dilemma Zone (X<sub>c</sub>)</div>
             <div class="kpi-value" id="kpiDilemmaDist">32.8 m</div>
-            <div class="kpi-sub" id="kpiStoppingDist">Stop d = 18.9 m</div>
+            <div class="kpi-sub" id="kpiStoppingDist">Braking d = 18.9 m</div>
           </div>
 
           <div class="kpi-box">
@@ -955,20 +929,18 @@
           </div>
         </div>
 
-        <!-- Live Equation Telemetry -->
         <div class="formula-box" id="liveFormulaBox">
           <div>Webster: <span class="highlight">C₀ = (1.5L + 5) / (1 - Y)</span></div>
           <div>Dilemma: <span class="highlight">Xc = v·tᵣ + v²/(2·μ·g)</span></div>
-          <div id="dynamicMathLine">Y = y_NS + y_EW = 0.42 | g_NS = 22.4s, g_EW = 12.1s</div>
+          <div id="dynamicMathLine">Y = 0.40 | g_NS = 22.0s, g_EW = 12.0s</div>
         </div>
 
-        <!-- Rolling Average Wait Time Sparkline -->
         <div class="chart-wrap">
           <div class="chart-header">
             <span>Avg Queue Wait Time (s)</span>
             <div class="legend-inline">
-              <span><i class="legend-dot" style="background:var(--amber);"></i>Active</span>
-              <span><i class="legend-dot" style="background:var(--misty);"></i>Fixed Ref</span>
+              <span><i class="legend-dot" style="background:#D97706;"></i>Adaptive</span>
+              <span><i class="legend-dot" style="background:#94A3B8;"></i>Fixed</span>
             </div>
           </div>
           <canvas id="sparklineCanvas"></canvas>
@@ -977,30 +949,27 @@
     </aside>
   </div>
 
-  <!-- ========================================================================
-       5. COMPLETE PHYSICS ENGINE, WEBSTER OPTIMIZER & CANVAS RENDERER
-       ======================================================================== -->
   <script>
     (() => {
       'use strict';
 
       /* ----------------------------------------------------------------------
-         A. STRICT COLOR PALETTE CONSTANTS
+         CUPERTINO LIGHT DESIGN TOKENS
          ---------------------------------------------------------------------- */
       const PALETTE = {
-        crimson: '#B0323A',
-        sandstone: '#F0D8C3',
-        amber: '#C87C0C',
-        charcoal: '#2B3537',
-        charcoalDeep: '#1E2527',
-        misty: '#8AA8AB',
-        signalGo: '#5FA89A'
+        asphalt: '#242C33',
+        curb: '#CBD5E1',
+        sidewalk: '#E2E8F0',
+        centerline: '#D97706',
+        stopline: '#FFFFFF',
+        signalRed: '#DC2626',
+        signalAmber: '#D97706',
+        signalGreen: '#059669',
+        cobalt: '#2563EB',
+        slateInk: '#0F172A',
+        slateMuted: '#64748B'
       };
 
-      /* ----------------------------------------------------------------------
-         B. PHYSICAL CONSTANTS & REAL-WORLD SCALE
-         1 meter = 7.5 pixels at 1.0x zoom (standard 3.7m lane = ~28px)
-         ---------------------------------------------------------------------- */
       const METERS_TO_PX = 7.5;
       const LANE_WIDTH_M = 3.8;
       const INTERSECTION_HALF_M = LANE_WIDTH_M * 2.2;
@@ -1009,9 +978,6 @@
       const SATURATION_FLOW_VEH_HR = 1900;
       const LOST_TIME_PER_PHASE = 4.0;
 
-      /* ----------------------------------------------------------------------
-         C. SIMULATION STATE & PARAMETERS
-         ---------------------------------------------------------------------- */
       const state = {
         mode: 'adaptive',
         nsArrivalRate: 720,
@@ -1129,18 +1095,12 @@
           this.width = isEmergency ? 2.2 : 1.9;
 
           if (isEmergency) {
-            this.color = PALETTE.crimson;
-            this.accentColor = PALETTE.sandstone;
+            this.color = '#DC2626';
+            this.accentColor = '#FFFFFF';
           } else {
-            const paints = [
-              PALETTE.sandstone,
-              PALETTE.misty,
-              '#D4C2B2',
-              '#739396',
-              PALETTE.amber
-            ];
+            const paints = ['#FFFFFF', '#3B82F6', '#64748B', '#0F172A', '#D97706'];
             this.color = paints[Math.floor(Math.random() * paints.length)];
-            this.accentColor = PALETTE.charcoalDeep;
+            this.accentColor = '#0F172A';
           }
 
           this.s = -115;
@@ -1530,7 +1490,7 @@
         const w = state.width;
         const h = state.height;
 
-        ctx.fillStyle = PALETTE.charcoalDeep;
+        ctx.fillStyle = '#F8FAFC';
         ctx.fillRect(0, 0, w, h);
 
         ctx.save();
@@ -1547,13 +1507,16 @@
         const stopLinePx = INTERSECTION_HALF_M * METERS_TO_PX;
         const extent = 1200;
 
+        // Sidewalks & Quadrants
         drawQuadrantBlocks(roadFullPx, extent);
 
-        ctx.fillStyle = PALETTE.charcoal;
+        // Asphalt Roadways (Crisp dark slate asphalt)
+        ctx.fillStyle = PALETTE.asphalt;
         ctx.fillRect(-roadFullPx, -extent, roadFullPx * 2, extent * 2);
         ctx.fillRect(-extent, -roadFullPx, extent * 2, roadFullPx * 2);
 
-        ctx.fillStyle = 'rgba(138, 168, 171, 0.04)';
+        // Center junction intersection
+        ctx.fillStyle = '#1E252B';
         ctx.fillRect(-roadFullPx, -roadFullPx, roadFullPx * 2, roadFullPx * 2);
 
         drawRoadMarkings(roadFullPx, stopLinePx, extent);
@@ -1577,7 +1540,7 @@
         const offset = roadFullPx + curbMargin;
         const size = extent;
 
-        ctx.fillStyle = 'rgba(240, 216, 195, 0.07)';
+        ctx.fillStyle = '#E2E8F0';
         const quads = [
           [-offset - size, -offset - size],
           [offset, -offset - size],
@@ -1587,14 +1550,15 @@
 
         for (const [qx, qy] of quads) {
           ctx.beginPath();
-          ctx.roundRect(qx, qy, size, size, 18);
+          ctx.roundRect(qx, qy, size, size, 16);
           ctx.fill();
-          ctx.strokeStyle = 'rgba(138, 168, 171, 0.16)';
+          ctx.strokeStyle = '#CBD5E1';
           ctx.lineWidth = 1.5;
           ctx.stroke();
         }
 
-        ctx.strokeStyle = 'rgba(138, 168, 171, 0.05)';
+        // Clean light architectural grid lines
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.2)';
         ctx.lineWidth = 1;
         const step = 45;
         for (let g = -600; g <= 600; g += step) {
@@ -1612,7 +1576,7 @@
       }
 
       function drawRoadMarkings(roadFullPx, stopLinePx, extent) {
-        ctx.strokeStyle = 'rgba(138, 168, 171, 0.45)';
+        ctx.strokeStyle = '#94A3B8';
         ctx.lineWidth = 2;
 
         [ -roadFullPx, roadFullPx ].forEach(x => {
@@ -1633,7 +1597,8 @@
           ctx.stroke();
         });
 
-        ctx.strokeStyle = PALETTE.amber;
+        // Double Amber Centerline
+        ctx.strokeStyle = PALETTE.centerline;
         ctx.lineWidth = 1.6;
         [-1.8, 1.8].forEach(offset => {
           ctx.beginPath();
@@ -1651,7 +1616,8 @@
           ctx.stroke();
         });
 
-        ctx.fillStyle = 'rgba(240, 216, 195, 0.28)';
+        // Crosswalks (Crisp white zebra stripes)
+        ctx.fillStyle = '#FFFFFF';
         const stripeW = 3.5;
         const stripeLen = 14;
         for (let pos = -roadFullPx + 6; pos <= roadFullPx - 6; pos += 9) {
@@ -1661,7 +1627,8 @@
           ctx.fillRect(stopLinePx - 3 - stripeLen, pos - stripeW / 2, stripeLen, stripeW);
         }
 
-        ctx.strokeStyle = PALETTE.sandstone;
+        // Solid Stop Lines
+        ctx.strokeStyle = '#FFFFFF';
         ctx.lineWidth = 3.5;
         ctx.beginPath();
         ctx.moveTo(2, stopLinePx);
@@ -1685,8 +1652,8 @@
 
         const drawLoop = (x, y, w, h, active) => {
           ctx.save();
-          ctx.strokeStyle = active ? PALETTE.amber : 'rgba(138, 168, 171, 0.35)';
-          ctx.fillStyle = active ? 'rgba(200, 124, 12, 0.14)' : 'rgba(138, 168, 171, 0.04)';
+          ctx.strokeStyle = active ? '#D97706' : 'rgba(148, 163, 184, 0.6)';
+          ctx.fillStyle = active ? 'rgba(217, 119, 6, 0.25)' : 'rgba(255, 255, 255, 0.08)';
           ctx.lineWidth = active ? 2 : 1.2;
           ctx.setLineDash([6, 4]);
           ctx.beginPath();
@@ -1698,7 +1665,6 @@
 
         drawLoop(-roadHalfPx - loopW / 2, -INTERSECTION_HALF_M * METERS_TO_PX - loopStartPx - loopLengthPx, loopW, loopLengthPx, nsMetrics.sensorTriggered);
         drawLoop(roadHalfPx - loopW / 2, INTERSECTION_HALF_M * METERS_TO_PX + loopStartPx, loopW, loopLengthPx, nsMetrics.sensorTriggered);
-
         drawLoop(-INTERSECTION_HALF_M * METERS_TO_PX - loopStartPx - loopLengthPx, roadHalfPx - loopW / 2, loopLengthPx, loopW, ewMetrics.sensorTriggered);
         drawLoop(INTERSECTION_HALF_M * METERS_TO_PX + loopStartPx, -roadHalfPx - loopW / 2, loopLengthPx, loopW, ewMetrics.sensorTriggered);
       }
@@ -1710,8 +1676,8 @@
         const xcPx = xcMeters * METERS_TO_PX;
 
         ctx.save();
-        ctx.strokeStyle = 'rgba(200, 124, 12, 0.55)';
-        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = '#D97706';
+        ctx.lineWidth = 1.6;
         ctx.setLineDash([4, 4]);
 
         const yN = -stopLinePx - xcPx;
@@ -1738,8 +1704,8 @@
         ctx.lineTo(xE, -4);
         ctx.stroke();
 
-        ctx.fillStyle = PALETTE.amber;
-        ctx.font = '600 10px -apple-system, BlinkMacSystemFont, sans-serif';
+        ctx.fillStyle = '#D97706';
+        ctx.font = '700 10px -apple-system, BlinkMacSystemFont, sans-serif';
         ctx.fillText(`Xc ${xcMeters.toFixed(1)}m`, xE + 5, -roadHalfPx * 1.8 + 3);
         ctx.restore();
       }
@@ -1771,13 +1737,13 @@
             ctx.rotate(pose.angle);
 
             const grad = ctx.createLinearGradient(lenPx * 0.5, 0, lenPx * 0.5 + stopDistPx, 0);
-            grad.addColorStop(0, veh.braking ? 'rgba(176, 50, 58, 0.55)' : 'rgba(138, 168, 171, 0.35)');
-            grad.addColorStop(1, 'rgba(138, 168, 171, 0.0)');
+            grad.addColorStop(0, veh.braking ? 'rgba(220, 38, 38, 0.65)' : 'rgba(59, 130, 246, 0.45)');
+            grad.addColorStop(1, 'rgba(59, 130, 246, 0.0)');
 
             ctx.fillStyle = grad;
             ctx.fillRect(lenPx * 0.5, -widPx * 0.28, stopDistPx, widPx * 0.56);
 
-            ctx.strokeStyle = veh.braking ? PALETTE.crimson : PALETTE.misty;
+            ctx.strokeStyle = veh.braking ? '#DC2626' : '#2563EB';
             ctx.lineWidth = 1.5;
             ctx.beginPath();
             ctx.moveTo(lenPx * 0.5 + stopDistPx, -widPx * 0.32);
@@ -1790,46 +1756,52 @@
           ctx.translate(pose.x, pose.y);
           ctx.rotate(pose.angle);
 
-          ctx.fillStyle = 'rgba(10, 14, 15, 0.45)';
+          // Ground shadow
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
           ctx.beginPath();
           ctx.roundRect(-lenPx * 0.5 + 2, -widPx * 0.5 + 2.5, lenPx, widPx, 5);
           ctx.fill();
 
+          // Main Body
           ctx.fillStyle = veh.color;
           ctx.beginPath();
           ctx.roundRect(-lenPx * 0.5, -widPx * 0.5, lenPx, widPx, 5);
           ctx.fill();
 
-          ctx.strokeStyle = 'rgba(20, 26, 28, 0.6)';
+          ctx.strokeStyle = '#0F172A';
           ctx.lineWidth = 1;
           ctx.stroke();
 
-          ctx.fillStyle = PALETTE.charcoalDeep;
+          // Cabin glass
+          ctx.fillStyle = '#0F172A';
           ctx.beginPath();
           ctx.roundRect(-lenPx * 0.22, -widPx * 0.38, lenPx * 0.48, widPx * 0.76, 3);
           ctx.fill();
 
-          ctx.fillStyle = 'rgba(240, 216, 195, 0.85)';
+          // Headlights
+          ctx.fillStyle = '#FEF08A';
           ctx.fillRect(lenPx * 0.46, -widPx * 0.38, 2.2, 3.2);
           ctx.fillRect(lenPx * 0.46, widPx * 0.38 - 3.2, 2.2, 3.2);
 
+          // Brake Lights
           if (veh.braking) {
-            ctx.fillStyle = PALETTE.crimson;
-            ctx.shadowColor = PALETTE.crimson;
+            ctx.fillStyle = '#DC2626';
+            ctx.shadowColor = '#DC2626';
             ctx.shadowBlur = 10;
             ctx.fillRect(-lenPx * 0.5 - 1, -widPx * 0.4, 2.6, 3.8);
             ctx.fillRect(-lenPx * 0.5 - 1, widPx * 0.4 - 3.8, 2.6, 3.8);
             ctx.shadowBlur = 0;
           }
 
+          // Emergency Flasher
           if (veh.isEmergency) {
             const flash = Math.sin(veh.flashTimer) > 0;
-            ctx.fillStyle = flash ? PALETTE.crimson : PALETTE.sandstone;
-            ctx.shadowColor = flash ? PALETTE.crimson : PALETTE.sandstone;
+            ctx.fillStyle = flash ? '#DC2626' : '#FFFFFF';
+            ctx.shadowColor = flash ? '#DC2626' : '#FFFFFF';
             ctx.shadowBlur = 14;
             ctx.fillRect(-2, -widPx * 0.36, 4, widPx * 0.36);
 
-            ctx.fillStyle = !flash ? PALETTE.crimson : PALETTE.sandstone;
+            ctx.fillStyle = !flash ? '#DC2626' : '#FFFFFF';
             ctx.fillRect(-2, 0, 4, widPx * 0.36);
             ctx.shadowBlur = 0;
           }
@@ -1838,12 +1810,12 @@
 
           if (state.showTelemetryTags) {
             ctx.save();
-            ctx.fillStyle = 'rgba(30, 37, 39, 0.82)';
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
             ctx.beginPath();
             ctx.roundRect(pose.x + 10, pose.y - 18, 52, 16, 4);
             ctx.fill();
-            ctx.fillStyle = PALETTE.sandstone;
-            ctx.font = '600 9.5px ui-monospace, SFMono-Regular, monospace';
+            ctx.fillStyle = '#FFFFFF';
+            ctx.font = '700 9.5px ui-monospace, SFMono-Regular, monospace';
             ctx.fillText(`${(veh.v * 3.6).toFixed(0)}km/h`, pose.x + 14, pose.y - 7);
             ctx.restore();
           }
@@ -1859,8 +1831,8 @@
           ctx.translate(x, y);
           ctx.rotate(rotation);
 
-          ctx.fillStyle = '#151A1B';
-          ctx.strokeStyle = 'rgba(138, 168, 171, 0.45)';
+          ctx.fillStyle = '#0F172A';
+          ctx.strokeStyle = '#334155';
           ctx.lineWidth = 1.5;
           ctx.beginPath();
           ctx.roundRect(-21, -8, 42, 16, 8);
@@ -1868,9 +1840,9 @@
           ctx.stroke();
 
           const bulbs = [
-            { bx: -12, active: activeState === 'RED', color: PALETTE.crimson },
-            { bx: 0, active: activeState === 'AMBER', color: PALETTE.amber },
-            { bx: 12, active: activeState === 'GREEN', color: PALETTE.signalGo }
+            { bx: -12, active: activeState === 'RED', color: '#DC2626' },
+            { bx: 0, active: activeState === 'AMBER', color: '#D97706' },
+            { bx: 12, active: activeState === 'GREEN', color: '#059669' }
           ];
 
           for (const b of bulbs) {
@@ -1881,7 +1853,7 @@
               ctx.shadowColor = b.color;
               ctx.shadowBlur = 12;
             } else {
-              ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
+              ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
               ctx.shadowBlur = 0;
             }
             ctx.fill();
@@ -1907,9 +1879,9 @@
         if (dataA.length < 2) return;
 
         const maxVal = Math.max(25, ...dataA, ...dataF);
-        const pad = 6;
+        const pad = 5;
 
-        sparkCtx.strokeStyle = 'rgba(138, 168, 171, 0.14)';
+        sparkCtx.strokeStyle = '#E2E8F0';
         sparkCtx.lineWidth = 1;
         sparkCtx.beginPath();
         sparkCtx.moveTo(0, h * 0.5);
@@ -1933,15 +1905,15 @@
             sparkCtx.lineTo(0, h);
             sparkCtx.closePath();
             const grad = sparkCtx.createLinearGradient(0, 0, 0, h);
-            grad.addColorStop(0, 'rgba(200, 124, 12, 0.28)');
-            grad.addColorStop(1, 'rgba(200, 124, 12, 0.0)');
+            grad.addColorStop(0, 'rgba(217, 119, 6, 0.22)');
+            grad.addColorStop(1, 'rgba(217, 119, 6, 0.0)');
             sparkCtx.fillStyle = grad;
             sparkCtx.fill();
           }
         };
 
-        drawLine(dataF, 'rgba(138, 168, 171, 0.55)', false);
-        drawLine(dataA, PALETTE.amber, true);
+        drawLine(dataF, '#94A3B8', false);
+        drawLine(dataA, '#D97706', true);
       }
 
       function updateDOMTelemetry() {
@@ -1962,18 +1934,18 @@
         const phaseLabels = {
           NS_GREEN: 'PHASE 1 • NS GREEN',
           NS_AMBER: 'PHASE 1 • NS CLEARANCE',
-          ALL_RED_1: 'ALL-RED SAFETY BUFFER',
+          ALL_RED_1: 'ALL-RED BUFFER',
           EW_GREEN: 'PHASE 2 • EW GREEN',
           EW_AMBER: 'PHASE 2 • EW CLEARANCE',
-          ALL_RED_2: 'ALL-RED SAFETY BUFFER'
+          ALL_RED_2: 'ALL-RED BUFFER'
         };
         ui.phaseStateBadge.textContent = phaseLabels[state.phase] || state.phase;
 
         const circumference = 207.35;
         const ratio = Math.max(0, Math.min(1, state.phaseTimer / Math.max(0.1, state.phaseDuration)));
         ui.phaseRingCircle.style.strokeDashoffset = (circumference * (1 - ratio)).toFixed(2);
-        ui.phaseRingCircle.style.stroke = state.phase.includes('GREEN') ? PALETTE.signalGo :
-                                            state.phase.includes('AMBER') ? PALETTE.amber : PALETTE.crimson;
+        ui.phaseRingCircle.style.stroke = state.phase.includes('GREEN') ? '#059669' :
+                                            state.phase.includes('AMBER') ? '#D97706' : '#DC2626';
         ui.phaseTimerText.textContent = state.mode === 'manual' && state.phase.includes('GREEN')
           ? 'HOLD'
           : Math.max(0, state.phaseTimer).toFixed(1);
@@ -1990,8 +1962,8 @@
         ui.kpiAvgDelay.textContent = `${state.avgDelaySeconds.toFixed(1)} s`;
         const savings = Math.round(((state.fixedBaselineDelay - state.avgDelaySeconds) / Math.max(1, state.fixedBaselineDelay)) * 100);
         ui.kpiDelayDelta.textContent = savings >= 0
-          ? `-${savings}% vs Fixed Cycle`
-          : `+${Math.abs(savings)}% vs Fixed Cycle`;
+          ? `-${savings}% vs Fixed`
+          : `+${Math.abs(savings)}% vs Fixed`;
 
         const vMs = state.speedLimitKmh / 3.6;
         const maxDecel = state.frictionCoeff * GRAVITY;

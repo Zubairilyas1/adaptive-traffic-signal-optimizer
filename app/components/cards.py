@@ -25,8 +25,8 @@ DISCLAIMER_TEXT = (
 def show_disclaimer() -> None:
     """Render a clean, professional engineering advisory notice in the footer."""
     html = sanitize_html(f"""
-    <div style="margin-top: 2.5rem; padding: 14px 18px; background: #111625; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; font-size: 0.82rem; color: #94a3b8; display: flex; align-items: center; gap: 12px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);">
-        <span style="color: #f59e0b; font-weight: 700; font-size: 0.85rem; letter-spacing: 0.04em;">ADVISORY:</span>
+    <div style="margin-top: 2rem; padding: 14px 18px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; font-size: 0.82rem; color: #475569; display: flex; align-items: center; gap: 12px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);">
+        <span style="color: #d97706; font-weight: 700; font-size: 0.85rem; letter-spacing: 0.04em;">ADVISORY:</span>
         <span><b>Engineering Notice:</b> {DISCLAIMER_TEXT}</span>
     </div>
     """)
@@ -79,30 +79,30 @@ def render_signal_light_widget(plan, intersection) -> None:
         share_pct = (green_s / plan.cycle * 100) if plan.cycle > 0 else 0.0
 
         is_active = (idx == 0)
-        red_color = "#ef4444" if not is_active else "#221316"
-        yellow_color = "#241f14"
-        green_color = "#10b981" if is_active else "#0e1f18"
-        border_highlight = "1px solid #10b981" if is_active else "1px solid rgba(255, 255, 255, 0.08)"
+        red_color = "#ef4444" if not is_active else "#331215"
+        yellow_color = "#352a12"
+        green_color = "#10b981" if is_active else "#0f2e22"
+        border_highlight = "1.5px solid #059669" if is_active else "1px solid #e2e8f0"
 
         html_code = sanitize_html(f"""
-        <div style="background-color: #111625; border-radius: 8px; padding: 16px 12px; border: {border_highlight}; text-align: center; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);">
+        <div style="background-color: #ffffff; border-radius: 10px; padding: 16px 12px; border: {border_highlight}; text-align: center; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                <span style="font-weight: 700; color: #f8fafc; font-size: 0.92rem;">{phase_name}</span>
-                <span style="font-size: 0.72rem; padding: 2px 6px; border-radius: 4px; background: rgba(255, 255, 255, 0.06); color: #cbd5e1; font-family: monospace;">{share_pct:.1f}%</span>
+                <span style="font-weight: 700; color: #0f172a; font-size: 0.92rem;">{phase_name}</span>
+                <span style="font-size: 0.72rem; padding: 2px 6px; border-radius: 4px; background: #f1f5f9; color: #334155; border: 1px solid #e2e8f0; font-family: monospace;">{share_pct:.1f}%</span>
             </div>
-            <div style="font-size: 0.78rem; color: #94a3b8; margin-bottom: 12px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
-                Approach: <span style="color: #e2e8f0; font-weight: 500;">{approaches}</span>
+            <div style="font-size: 0.78rem; color: #64748b; margin-bottom: 12px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                Approach: <span style="color: #0f172a; font-weight: 600;">{approaches}</span>
             </div>
             
             <!-- Signal Housing (Matte Industrial Cast Aluminum) -->
-            <div style="background: #090d16; width: 52px; margin: 0 auto 12px auto; padding: 8px 6px; border-radius: 26px; border: 1px solid rgba(255, 255, 255, 0.1);">
-                <div style="width: 32px; height: 32px; border-radius: 50%; margin: 4px auto; background-color: {red_color}; border: 1px solid rgba(0, 0, 0, 0.5);"></div>
-                <div style="width: 32px; height: 32px; border-radius: 50%; margin: 4px auto; background-color: {yellow_color}; border: 1px solid rgba(0, 0, 0, 0.5);"></div>
-                <div style="width: 32px; height: 32px; border-radius: 50%; margin: 4px auto; background-color: {green_color}; border: 1px solid rgba(0, 0, 0, 0.5);"></div>
+            <div style="background: #1e293b; width: 52px; margin: 0 auto 12px auto; padding: 8px 6px; border-radius: 26px; border: 1px solid #334155; box-shadow: 0 2px 6px rgba(0,0,0,0.15);">
+                <div style="width: 32px; height: 32px; border-radius: 50%; margin: 4px auto; background-color: {red_color}; border: 1px solid rgba(0, 0, 0, 0.4);"></div>
+                <div style="width: 32px; height: 32px; border-radius: 50%; margin: 4px auto; background-color: {yellow_color}; border: 1px solid rgba(0, 0, 0, 0.4);"></div>
+                <div style="width: 32px; height: 32px; border-radius: 50%; margin: 4px auto; background-color: {green_color}; border: 1px solid rgba(0, 0, 0, 0.4);"></div>
             </div>
             
-            <div style="font-family: 'JetBrains Mono', Consolas, monospace; font-size: 1.45rem; font-weight: 700; color: {'#10b981' if is_active else '#f1f5f9'};">
-                {green_s:.1f} <span style="font-size: 0.8rem; font-weight: 400; color: #94a3b8;">s</span>
+            <div style="font-family: 'JetBrains Mono', Consolas, monospace; font-size: 1.45rem; font-weight: 700; color: {'#047857' if is_active else '#0f172a'};">
+                {green_s:.1f} <span style="font-size: 0.8rem; font-weight: 400; color: #64748b;">s</span>
             </div>
             <div style="font-size: 0.72rem; color: #64748b; margin-top: 2px;">
                 {'Active Green Phase' if is_active else 'Resting Red Phase'}
