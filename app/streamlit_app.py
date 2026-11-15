@@ -17,6 +17,7 @@ except ImportError:
 
 from pathlib import Path
 import streamlit as st
+import streamlit.components.v1 as components
 
 from app.components.cards import show_disclaimer
 from app.components.state import init_state
@@ -137,11 +138,20 @@ if cfg_path.exists():
 st.divider()
 
 # Tabbed Demonstration & Benchmark Deck
-tab_demo, tab_arch, tab_benchmarks = st.tabs([
+tab_fluid, tab_demo, tab_arch, tab_benchmarks = st.tabs([
+    "✨ Fluid Arterial Digital Twin (Live Interactive)",
     "📹 Video Demonstration & Live HUD",
     "⚙️ System Architecture",
     "📊 Controller Benchmarks (SUMO Simulation)",
 ])
+
+with tab_fluid:
+    proto_static = config.ROOT / "app" / "static" / "prototype_apple_sleek.html"
+    if proto_static.exists():
+        proto_html = proto_static.read_text(encoding="utf-8")
+        components.html(proto_html, height=880, scrolling=True)
+    else:
+        st.info("Interactive fluid prototype ready.")
 
 with tab_demo:
     annotated = list_annotated_videos()
