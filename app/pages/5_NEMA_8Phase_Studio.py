@@ -13,7 +13,16 @@ import pandas as pd
 import streamlit as st
 
 from app.components.state import init_state
-from app.components.theme import apply_theme, render_breadcrumb, render_header, render_kpi_grid, sanitize_html
+from app.components.theme import (
+    apply_theme,
+    get_theme_tokens,
+    is_dark_mode,
+    render_breadcrumb,
+    render_header,
+    render_kpi_grid,
+    render_theme_toggle,
+    sanitize_html,
+)
 from src.decision.nema_dual_ring import (
     NEMADecision,
     NEMADualRingController,
@@ -32,6 +41,9 @@ from src.sumo.nema_network import NEMA_8_MOVEMENTS, build_nema_tls_state_string
 
 init_state()
 apply_theme()
+
+with st.sidebar:
+    render_theme_toggle()
 
 render_breadcrumb("OPERATIONS > NEMA TS2 DUAL-RING STUDIO")
 render_header(
@@ -125,16 +137,17 @@ with tab_viz:
         cfg1 = curr_dec.configs[p1]
         c1 = _interval_color(int1)
 
+        t_nema = get_theme_tokens()
         st.markdown(sanitize_html(f"""
-        <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 18px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);">
+        <div style="background: {t_nema['card_bg']}; border: {t_nema['card_border']}; border-radius: 12px; padding: 18px; margin-bottom: 12px; box-shadow: {t_nema['card_shadow']};">
             <div style="display: flex; justify-content: space-between; align-items: center;">
-                <span style="font-size: 1.15rem; font-weight: 700; color: #0f172a;">Phase {p1.value}: {p1.name}</span>
+                <span style="font-size: 1.15rem; font-weight: 700; color: {t_nema['title_color']};">Phase {p1.value}: {p1.name}</span>
                 <span style="background: {c1}; color: #000; font-weight: 700; padding: 4px 10px; border-radius: 6px; font-size: 0.8rem; letter-spacing: 0.04em;">{int1.value}</span>
             </div>
-            <p style="color: #475569; font-size: 0.88rem; margin-top: 8px;">
-                Elapsed: <b style="color: #0f172a;">{curr_dec.ring1_elapsed_s:.1f}s</b> / Min: {cfg1.min_green_s}s / Max: {cfg1.max_green_s}s
+            <p style="color: {t_nema['text_muted']}; font-size: 0.88rem; margin-top: 8px;">
+                Elapsed: <b style="color: {t_nema['title_color']};">{curr_dec.ring1_elapsed_s:.1f}s</b> / Min: {cfg1.min_green_s}s / Max: {cfg1.max_green_s}s
             </p>
-            <div style="background: #e2e8f0; height: 6px; border-radius: 3px; overflow: hidden; margin-top: 8px;">
+            <div style="background: {t_nema['subtle_bg']}; height: 6px; border-radius: 3px; overflow: hidden; margin-top: 8px;">
                 <div style="background: {c1}; width: {min(100.0, (curr_dec.ring1_elapsed_s / cfg1.max_green_s) * 100):.1f}%; height: 100%; border-radius: 3px;"></div>
             </div>
         </div>
@@ -161,15 +174,15 @@ with tab_viz:
         c2 = _interval_color(int2)
 
         st.markdown(sanitize_html(f"""
-        <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 18px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);">
+        <div style="background: {t_nema['card_bg']}; border: {t_nema['card_border']}; border-radius: 12px; padding: 18px; margin-bottom: 12px; box-shadow: {t_nema['card_shadow']};">
             <div style="display: flex; justify-content: space-between; align-items: center;">
-                <span style="font-size: 1.15rem; font-weight: 700; color: #0f172a;">Phase {p2.value}: {p2.name}</span>
+                <span style="font-size: 1.15rem; font-weight: 700; color: {t_nema['title_color']};">Phase {p2.value}: {p2.name}</span>
                 <span style="background: {c2}; color: #000; font-weight: 700; padding: 4px 10px; border-radius: 6px; font-size: 0.8rem; letter-spacing: 0.04em;">{int2.value}</span>
             </div>
-            <p style="color: #475569; font-size: 0.88rem; margin-top: 8px;">
-                Elapsed: <b style="color: #0f172a;">{curr_dec.ring2_elapsed_s:.1f}s</b> / Min: {cfg2.min_green_s}s / Max: {cfg2.max_green_s}s
+            <p style="color: {t_nema['text_muted']}; font-size: 0.88rem; margin-top: 8px;">
+                Elapsed: <b style="color: {t_nema['title_color']};">{curr_dec.ring2_elapsed_s:.1f}s</b> / Min: {cfg2.min_green_s}s / Max: {cfg2.max_green_s}s
             </p>
-            <div style="background: #e2e8f0; height: 6px; border-radius: 3px; overflow: hidden; margin-top: 8px;">
+            <div style="background: {t_nema['subtle_bg']}; height: 6px; border-radius: 3px; overflow: hidden; margin-top: 8px;">
                 <div style="background: {c2}; width: {min(100.0, (curr_dec.ring2_elapsed_s / cfg2.max_green_s) * 100):.1f}%; height: 100%; border-radius: 3px;"></div>
             </div>
         </div>
@@ -319,12 +332,13 @@ with tab_matrix:
         "Link 9: W2C Right (P8)", "Link 10: W2C Thru (P8)", "Link 11: W2C Left (P3)",
     ]
 
+    t_link = get_theme_tokens()
     for idx, (ch, name) in enumerate(zip(tls_str, link_names)):
         col = cols_grid[idx % 6]
         bg_col = "#22c55e" if ch == "G" else ("#eab308" if ch == "y" else "#ef4444")
         col.markdown(sanitize_html(f"""
-        <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px; text-align: center; margin-bottom: 8px; box-shadow: 0 1px 2px rgba(0,0,0,0.03);">
-            <div style="font-size: 0.75rem; color: #64748b; height: 32px; overflow: hidden;">{name}</div>
+        <div style="background: {t_link['card_bg']}; border: {t_link['card_border']}; border-radius: 8px; padding: 10px; text-align: center; margin-bottom: 8px; box-shadow: {t_link['card_shadow']};">
+            <div style="font-size: 0.75rem; color: {t_link['text_muted']}; height: 32px; overflow: hidden;">{name}</div>
             <div style="background: {bg_col}; color: #000; font-weight: 700; font-size: 1.25rem; border-radius: 4px; margin-top: 4px;">{ch}</div>
         </div>
         """), unsafe_allow_html=True)

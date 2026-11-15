@@ -40,6 +40,24 @@
       --transition-spring: cubic-bezier(0.22, 1, 0.36, 1);
     }
 
+    :root[data-theme="dark"], body.dark-mode {
+      --bg-porcelain: #090D16;
+      --bg-surface: #111625;
+      --bg-subtle: #182032;
+      --border-hairline: rgba(255, 255, 255, 0.08);
+      --border-subtle: rgba(255, 255, 255, 0.16);
+      
+      --text-primary: #F8FAFC;
+      --text-secondary: #CBD5E1;
+      --text-tertiary: #94A3B8;
+      
+      --cobalt-primary: #2563EB;
+      --cobalt-light: rgba(37, 99, 235, 0.15);
+      --cobalt-border: rgba(96, 165, 250, 0.25);
+      
+      --shadow-apple: 0 4px 16px rgba(0, 0, 0, 0.4);
+    }
+
     * {
       box-sizing: border-box;
       margin: 0;
@@ -78,7 +96,7 @@
       height: 100%;
       overflow: hidden;
       border-right: 1px solid var(--border-hairline);
-      background: #F1F5F9;
+      background: var(--bg-porcelain);
     }
 
     #simCanvas {
@@ -105,7 +123,7 @@
 
     .glass-pill {
       pointer-events: auto;
-      background: rgba(255, 255, 255, 0.94);
+      background: var(--bg-surface);
       backdrop-filter: blur(18px);
       -webkit-backdrop-filter: blur(18px);
       border: 1px solid var(--border-hairline);
@@ -114,7 +132,7 @@
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
+      box-shadow: var(--shadow-apple);
     }
 
     .brand-dot {
@@ -163,13 +181,13 @@
       display: flex;
       flex-wrap: wrap;
       gap: 5px;
-      background: rgba(255, 255, 255, 0.94);
+      background: var(--bg-surface);
       backdrop-filter: blur(16px);
       -webkit-backdrop-filter: blur(16px);
       padding: 4px 6px;
       border-radius: 10px;
       border: 1px solid var(--border-hairline);
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+      box-shadow: var(--shadow-apple);
     }
 
     .chip-btn {
@@ -234,7 +252,7 @@
        3. RIGHT INSPECTOR PANEL (CUPERTINO WHITE)
        ========================================================================== */
     .inspector-panel {
-      background: #FFFFFF;
+      background: var(--bg-surface);
       border-left: 1px solid var(--border-hairline);
       padding: 12px 14px;
       display: flex;
@@ -303,7 +321,7 @@
       bottom: 2.5px;
       left: 2.5px;
       width: calc((100% - 5px) / 3);
-      background: #FFFFFF;
+      background: var(--bg-surface);
       border-radius: 6px;
       box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
       transition: transform 0.28s var(--transition-spring);
@@ -312,7 +330,7 @@
 
     /* Card Containers */
     .glass-card {
-      background: #F8FAFC;
+      background: var(--bg-subtle);
       border: 1px solid var(--border-hairline);
       border-radius: var(--radius-md);
       padding: 9px 10px;
@@ -357,7 +375,7 @@
     }
 
     .approach-box {
-      background: #FFFFFF;
+      background: var(--bg-surface);
       border: 1px solid var(--border-hairline);
       border-radius: var(--radius-sm);
       padding: 6px 5px;
@@ -608,7 +626,7 @@
     }
 
     .kpi-box {
-      background: #FFFFFF;
+      background: var(--bg-surface);
       border: 1px solid var(--border-hairline);
       border-radius: var(--radius-sm);
       padding: 6px 8px;
@@ -643,7 +661,7 @@
       margin-top: 6px;
       padding: 6px 8px;
       border-radius: var(--radius-sm);
-      background: #FFFFFF;
+      background: var(--bg-surface);
       border: 1px dashed var(--border-subtle);
       font-family: var(--font-mono);
       font-size: 9.5px;
@@ -659,7 +677,7 @@
     /* Sparkline Canvas Container */
     .chart-wrap {
       margin-top: 6px;
-      background: #FFFFFF;
+      background: var(--bg-surface);
       border: 1px solid var(--border-hairline);
       border-radius: var(--radius-sm);
       padding: 6px 8px;
@@ -741,6 +759,10 @@
             <span style="width:8px; height:8px; border-radius:50%; background:#0F172A;" title="Slate Ink"></span>
           </div>
         </div>
+
+        <button id="themeToggleBtn" class="glass-pill" style="cursor: pointer; padding: 5px 12px; font-size: 11px; font-weight: 600; color: var(--text-secondary); border: 1px solid var(--border-hairline);" type="button" title="Toggle Light / Dark Theme">
+          <span id="themeToggleIcon">☀️</span> <span id="themeToggleLabel">Light Mode</span>
+        </button>
       </div>
 
       <!-- Emergency Alert Banner -->
@@ -1535,12 +1557,17 @@
         ctx.restore();
       }
 
+      function isDarkTheme() {
+        return document.documentElement.getAttribute('data-theme') === 'dark';
+      }
+
       function drawQuadrantBlocks(roadFullPx, extent) {
         const curbMargin = 10;
         const offset = roadFullPx + curbMargin;
         const size = extent;
+        const dark = isDarkTheme();
 
-        ctx.fillStyle = '#E2E8F0';
+        ctx.fillStyle = dark ? '#131B28' : '#E2E8F0';
         const quads = [
           [-offset - size, -offset - size],
           [offset, -offset - size],
@@ -1552,13 +1579,13 @@
           ctx.beginPath();
           ctx.roundRect(qx, qy, size, size, 16);
           ctx.fill();
-          ctx.strokeStyle = '#CBD5E1';
+          ctx.strokeStyle = dark ? '#1E293B' : '#CBD5E1';
           ctx.lineWidth = 1.5;
           ctx.stroke();
         }
 
         // Clean light architectural grid lines
-        ctx.strokeStyle = 'rgba(148, 163, 184, 0.2)';
+        ctx.strokeStyle = dark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(148, 163, 184, 0.2)';
         ctx.lineWidth = 1;
         const step = 45;
         for (let g = -600; g <= 600; g += step) {
@@ -1576,7 +1603,8 @@
       }
 
       function drawRoadMarkings(roadFullPx, stopLinePx, extent) {
-        ctx.strokeStyle = '#94A3B8';
+        const dark = isDarkTheme();
+        ctx.strokeStyle = dark ? '#475569' : '#94A3B8';
         ctx.lineWidth = 2;
 
         [ -roadFullPx, roadFullPx ].forEach(x => {
@@ -2070,6 +2098,19 @@
         bindChip(ui.toggleDilemmaZone, 'showDilemmaZone');
         bindChip(ui.toggleSensors, 'showSensors');
         bindChip(ui.toggleTelemetryTags, 'showTelemetryTags');
+
+        const themeBtn = document.getElementById('themeToggleBtn');
+        if (themeBtn) {
+          themeBtn.addEventListener('click', () => {
+            const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+            const nextTheme = isDark ? 'light' : 'dark';
+            document.documentElement.setAttribute('data-theme', nextTheme);
+            const iconEl = document.getElementById('themeToggleIcon');
+            const labelEl = document.getElementById('themeToggleLabel');
+            if (iconEl) iconEl.textContent = nextTheme === 'dark' ? '🌙' : '☀️';
+            if (labelEl) labelEl.textContent = nextTheme === 'dark' ? 'Dark Mode' : 'Light Mode';
+          });
+        }
 
         simCanvas.addEventListener('mousedown', (e) => {
           state.isDragging = true;

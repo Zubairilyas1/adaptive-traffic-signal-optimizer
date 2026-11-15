@@ -24,7 +24,15 @@ import streamlit.components.v1 as components
 
 from app.components.cards import show_disclaimer
 from app.components.state import init_state
-from app.components.theme import apply_theme, render_header, render_kpi_grid, sanitize_html
+from app.components.theme import (
+    apply_theme,
+    get_theme_tokens,
+    is_dark_mode,
+    render_header,
+    render_kpi_grid,
+    render_theme_toggle,
+    sanitize_html,
+)
 from app.utils import demo_video_path, list_annotated_videos
 from src import config
 from src.decision.intersection import load_intersection
@@ -42,6 +50,7 @@ apply_theme()
 with st.sidebar:
     st.markdown("### OptiFlow ITS")
     st.caption("Autonomous Traffic Management System")
+    render_theme_toggle()
     st.divider()
 
     st.subheader("System Configuration")
@@ -131,6 +140,10 @@ st.caption("Interactive 4-Way Junction: Real-time Webster optimal split, Intelli
 proto_static = config.ROOT / "app" / "static" / "prototype_apple_sleek.html"
 if proto_static.exists():
     proto_html = proto_static.read_text(encoding="utf-8")
+    if is_dark_mode():
+        proto_html = proto_html.replace('<html lang="en">', '<html lang="en" data-theme="dark">')
+        proto_html = proto_html.replace('id="themeToggleIcon">☀️', 'id="themeToggleIcon">🌙')
+        proto_html = proto_html.replace('id="themeToggleLabel">Light Mode', 'id="themeToggleLabel">Dark Mode')
     components.html(proto_html, height=660, scrolling=False)
 else:
     st.info("Interactive adaptive intersection simulation module ready.")
@@ -143,12 +156,14 @@ st.divider()
 st.subheader("Municipal Operations Consoles · Order of Operations")
 st.caption("Access the complete engineering lifecycle from field perception to adaptive signal timing and corridor coordination:")
 
+t = get_theme_tokens()
+
 # ------------------------------------------------------------------------------
 # PHASE 1: Field Perception & Detection
 # ------------------------------------------------------------------------------
-st.markdown(sanitize_html("""
-<div style="background: #eff6ff; border-left: 3px solid #2563eb; padding: 6px 14px; margin: 14px 0 10px 0; border-radius: 0 8px 8px 0; box-shadow: 0 1px 2px rgba(0,0,0,0.03);">
-    <span style="font-size: 0.76rem; font-weight: 700; color: #1d4ed8; text-transform: uppercase; letter-spacing: 0.08em;">
+st.markdown(sanitize_html(f"""
+<div style="background: {t['phase1_banner_bg']}; border-left: 3px solid {t['phase1_banner_bar']}; padding: 6px 14px; margin: 14px 0 10px 0; border-radius: 0 8px 8px 0; box-shadow: 0 1px 2px rgba(0,0,0,0.03);">
+    <span style="font-size: 0.76rem; font-weight: 700; color: {t['phase1_banner_text']}; text-transform: uppercase; letter-spacing: 0.08em;">
         Phase 1 · Field Perception, Tracking &amp; Edge Surveillance
     </span>
 </div>
@@ -157,18 +172,18 @@ st.markdown(sanitize_html("""
 p1_c1, p1_c2, p1_c3 = st.columns(3)
 
 with p1_c1:
-    st.markdown(sanitize_html("""
-    <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; margin-bottom: 8px; min-height: 146px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
+    st.markdown(sanitize_html(f"""
+    <div style="background: {t['card_bg']}; border: {t['card_border']}; border-radius: 12px; padding: 16px; margin-bottom: 8px; min-height: 146px; box-shadow: {t['card_shadow']};">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-            <span style="font-weight: 700; color: #0f172a; font-size: 0.95rem;">Studio 1 · Video Analysis</span>
-            <span style="font-size: 0.68rem; padding: 2px 7px; border-radius: 6px; background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; font-family: monospace; font-weight: 600;">EDGE CV</span>
+            <span style="font-weight: 700; color: {t['title_color']}; font-size: 0.95rem;">Studio 1 · Video Analysis</span>
+            <span style="font-size: 0.68rem; padding: 2px 7px; border-radius: 6px; background: {t['phase1_tag_bg']}; color: {t['phase1_tag_text']}; border: 1px solid {t['phase1_tag_border']}; font-family: monospace; font-weight: 600;">EDGE CV</span>
         </div>
-        <div style="font-size: 0.82rem; color: #475569; line-height: 1.45; margin-bottom: 10px;">
-            YOLOv8 7-class inference, kinematic stopped-queue tracking (<5 km/h), IPM metric homography, and red-light enforcement.
+        <div style="font-size: 0.82rem; color: {t['text_muted']}; line-height: 1.45; margin-bottom: 10px;">
+            YOLOv8 7-class inference, kinematic stopped-queue tracking (&lt;5 km/h), IPM metric homography, and red-light enforcement.
         </div>
-        <div style="display: flex; gap: 6px; font-size: 0.72rem; color: #334155; font-family: monospace;">
-            <span style="background: #f1f5f9; padding: 3px 8px; border-radius: 6px; border: 1px solid #e2e8f0; font-weight: 500;">0.944 mAP</span>
-            <span style="background: #f1f5f9; padding: 3px 8px; border-radius: 6px; border: 1px solid #e2e8f0; font-weight: 500;">ByteTrack</span>
+        <div style="display: flex; gap: 6px; font-size: 0.72rem; color: {t['text_color']}; font-family: monospace;">
+            <span style="background: {t['badge_bg']}; padding: 3px 8px; border-radius: 6px; border: {t['badge_border']}; font-weight: 500;">0.944 mAP</span>
+            <span style="background: {t['badge_bg']}; padding: 3px 8px; border-radius: 6px; border: {t['badge_border']}; font-weight: 500;">ByteTrack</span>
         </div>
     </div>
     """), unsafe_allow_html=True)
@@ -176,18 +191,18 @@ with p1_c1:
         st.switch_page("pages/1_Intersection_Analysis.py")
 
 with p1_c2:
-    st.markdown(sanitize_html("""
-    <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; margin-bottom: 8px; min-height: 146px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
+    st.markdown(sanitize_html(f"""
+    <div style="background: {t['card_bg']}; border: {t['card_border']}; border-radius: 12px; padding: 16px; margin-bottom: 8px; min-height: 146px; box-shadow: {t['card_shadow']};">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-            <span style="font-weight: 700; color: #0f172a; font-size: 0.95rem;">Studio 3 · Models &amp; Metrics</span>
-            <span style="font-size: 0.68rem; padding: 2px 7px; border-radius: 6px; background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; font-family: monospace; font-weight: 600;">EVALUATION</span>
+            <span style="font-weight: 700; color: {t['title_color']}; font-size: 0.95rem;">Studio 3 · Models &amp; Metrics</span>
+            <span style="font-size: 0.68rem; padding: 2px 7px; border-radius: 6px; background: {t['phase1_tag_bg']}; color: {t['phase1_tag_text']}; border: 1px solid {t['phase1_tag_border']}; font-family: monospace; font-weight: 600;">EVALUATION</span>
         </div>
-        <div style="font-size: 0.82rem; color: #475569; line-height: 1.45; margin-bottom: 10px;">
+        <div style="font-size: 0.82rem; color: {t['text_muted']}; line-height: 1.45; margin-bottom: 10px;">
             Rigorous precision-recall curves, confusion matrices, and empirical validation comparing fine-tuned weights vs COCO baseline.
         </div>
-        <div style="display: flex; gap: 6px; font-size: 0.72rem; color: #334155; font-family: monospace;">
-            <span style="background: #f1f5f9; padding: 3px 8px; border-radius: 6px; border: 1px solid #e2e8f0; font-weight: 500;">805 Test Images</span>
-            <span style="background: #f1f5f9; padding: 3px 8px; border-radius: 6px; border: 1px solid #e2e8f0; font-weight: 500;">PR Curves</span>
+        <div style="display: flex; gap: 6px; font-size: 0.72rem; color: {t['text_color']}; font-family: monospace;">
+            <span style="background: {t['badge_bg']}; padding: 3px 8px; border-radius: 6px; border: {t['badge_border']}; font-weight: 500;">805 Test Images</span>
+            <span style="background: {t['badge_bg']}; padding: 3px 8px; border-radius: 6px; border: {t['badge_border']}; font-weight: 500;">PR Curves</span>
         </div>
     </div>
     """), unsafe_allow_html=True)
@@ -195,18 +210,18 @@ with p1_c2:
         st.switch_page("pages/3_Model_and_Metrics.py")
 
 with p1_c3:
-    st.markdown(sanitize_html("""
-    <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; margin-bottom: 8px; min-height: 146px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
+    st.markdown(sanitize_html(f"""
+    <div style="background: {t['card_bg']}; border: {t['card_border']}; border-radius: 12px; padding: 16px; margin-bottom: 8px; min-height: 146px; box-shadow: {t['card_shadow']};">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-            <span style="font-weight: 700; color: #0f172a; font-size: 0.95rem;">Studio 6 · Live CCTV &amp; RTSP</span>
-            <span style="font-size: 0.68rem; padding: 2px 7px; border-radius: 6px; background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; font-family: monospace; font-weight: 600;">SURVEILLANCE</span>
+            <span style="font-weight: 700; color: {t['title_color']}; font-size: 0.95rem;">Studio 6 · Live CCTV &amp; RTSP</span>
+            <span style="font-size: 0.68rem; padding: 2px 7px; border-radius: 6px; background: {t['phase1_tag_bg']}; color: {t['phase1_tag_text']}; border: 1px solid {t['phase1_tag_border']}; font-family: monospace; font-weight: 600;">SURVEILLANCE</span>
         </div>
-        <div style="font-size: 0.82rem; color: #475569; line-height: 1.45; margin-bottom: 10px;">
+        <div style="font-size: 0.82rem; color: {t['text_muted']}; line-height: 1.45; margin-bottom: 10px;">
             Multi-camera RTSP network ingestion, adaptive sampling stride control, live HUD telemetry, and manual emergency preemption.
         </div>
-        <div style="display: flex; gap: 6px; font-size: 0.72rem; color: #334155; font-family: monospace;">
-            <span style="background: #f1f5f9; padding: 3px 8px; border-radius: 6px; border: 1px solid #e2e8f0; font-weight: 500;">RTSP / H.264</span>
-            <span style="background: #f1f5f9; padding: 3px 8px; border-radius: 6px; border: 1px solid #e2e8f0; font-weight: 500;">&lt;28ms Latency</span>
+        <div style="display: flex; gap: 6px; font-size: 0.72rem; color: {t['text_color']}; font-family: monospace;">
+            <span style="background: {t['badge_bg']}; padding: 3px 8px; border-radius: 6px; border: {t['badge_border']}; font-weight: 500;">RTSP / H.264</span>
+            <span style="background: {t['badge_bg']}; padding: 3px 8px; border-radius: 6px; border: {t['badge_border']}; font-weight: 500;">&lt;28ms Latency</span>
         </div>
     </div>
     """), unsafe_allow_html=True)
@@ -216,9 +231,9 @@ with p1_c3:
 # ------------------------------------------------------------------------------
 # PHASE 2: Adaptive Signal Optimization & Actuation
 # ------------------------------------------------------------------------------
-st.markdown(sanitize_html("""
-<div style="background: #ecfdf5; border-left: 3px solid #059669; padding: 6px 14px; margin: 18px 0 10px 0; border-radius: 0 8px 8px 0; box-shadow: 0 1px 2px rgba(0,0,0,0.03);">
-    <span style="font-size: 0.76rem; font-weight: 700; color: #047857; text-transform: uppercase; letter-spacing: 0.08em;">
+st.markdown(sanitize_html(f"""
+<div style="background: {t['phase2_banner_bg']}; border-left: 3px solid {t['phase2_banner_bar']}; padding: 6px 14px; margin: 18px 0 10px 0; border-radius: 0 8px 8px 0; box-shadow: 0 1px 2px rgba(0,0,0,0.03);">
+    <span style="font-size: 0.76rem; font-weight: 700; color: {t['phase2_banner_text']}; text-transform: uppercase; letter-spacing: 0.08em;">
         Phase 2 · Adaptive Signal Timing Optimization, Reinforcement Learning &amp; NEMA Safety
     </span>
 </div>
@@ -227,18 +242,18 @@ st.markdown(sanitize_html("""
 p2_c1, p2_c2, p2_c3 = st.columns(3)
 
 with p2_c1:
-    st.markdown(sanitize_html("""
-    <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; margin-bottom: 8px; min-height: 146px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
+    st.markdown(sanitize_html(f"""
+    <div style="background: {t['card_bg']}; border: {t['card_border']}; border-radius: 12px; padding: 16px; margin-bottom: 8px; min-height: 146px; box-shadow: {t['card_shadow']};">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-            <span style="font-weight: 700; color: #0f172a; font-size: 0.95rem;">Studio 2 · Signal Timing Plan</span>
-            <span style="font-size: 0.68rem; padding: 2px 7px; border-radius: 6px; background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; font-family: monospace; font-weight: 600;">OPTIMIZATION</span>
+            <span style="font-weight: 700; color: {t['title_color']}; font-size: 0.95rem;">Studio 2 · Signal Timing Plan</span>
+            <span style="font-size: 0.68rem; padding: 2px 7px; border-radius: 6px; background: {t['phase2_tag_bg']}; color: {t['phase2_tag_text']}; border: 1px solid {t['phase2_tag_border']}; font-family: monospace; font-weight: 600;">OPTIMIZATION</span>
         </div>
-        <div style="font-size: 0.82rem; color: #475569; line-height: 1.45; margin-bottom: 10px;">
+        <div style="font-size: 0.82rem; color: {t['text_muted']}; line-height: 1.45; margin-bottom: 10px;">
             Webster delay formula, dynamic cycle calculation, green split balancing, and 14-page certified Master Defense Thesis PDF.
         </div>
-        <div style="display: flex; gap: 6px; font-size: 0.72rem; color: #334155; font-family: monospace;">
-            <span style="background: #f1f5f9; padding: 3px 8px; border-radius: 6px; border: 1px solid #e2e8f0; font-weight: 500;">Webster C₀</span>
-            <span style="background: #f1f5f9; padding: 3px 8px; border-radius: 6px; border: 1px solid #e2e8f0; font-weight: 500;">HCM 2010</span>
+        <div style="display: flex; gap: 6px; font-size: 0.72rem; color: {t['text_color']}; font-family: monospace;">
+            <span style="background: {t['badge_bg']}; padding: 3px 8px; border-radius: 6px; border: {t['badge_border']}; font-weight: 500;">Webster C₀</span>
+            <span style="background: {t['badge_bg']}; padding: 3px 8px; border-radius: 6px; border: {t['badge_border']}; font-weight: 500;">HCM 2010</span>
         </div>
     </div>
     """), unsafe_allow_html=True)
@@ -246,18 +261,18 @@ with p2_c1:
         st.switch_page("pages/2_Signal_Plan.py")
 
 with p2_c2:
-    st.markdown(sanitize_html("""
-    <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; margin-bottom: 8px; min-height: 146px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
+    st.markdown(sanitize_html(f"""
+    <div style="background: {t['card_bg']}; border: {t['card_border']}; border-radius: 12px; padding: 16px; margin-bottom: 8px; min-height: 146px; box-shadow: {t['card_shadow']};">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-            <span style="font-weight: 700; color: #0f172a; font-size: 0.95rem;">Studio 4 · Deep RL Digital Twin</span>
-            <span style="font-size: 0.68rem; padding: 2px 7px; border-radius: 6px; background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; font-family: monospace; font-weight: 600;">AI CONTROL</span>
+            <span style="font-weight: 700; color: {t['title_color']}; font-size: 0.95rem;">Studio 4 · Deep RL Digital Twin</span>
+            <span style="font-size: 0.68rem; padding: 2px 7px; border-radius: 6px; background: {t['phase2_tag_bg']}; color: {t['phase2_tag_text']}; border: 1px solid {t['phase2_tag_border']}; font-family: monospace; font-weight: 600;">AI CONTROL</span>
         </div>
-        <div style="font-size: 0.82rem; color: #475569; line-height: 1.45; margin-bottom: 10px;">
+        <div style="font-size: 0.82rem; color: {t['text_muted']}; line-height: 1.45; margin-bottom: 10px;">
             Closed-loop SUMO co-simulation, PPO policy evaluation playground, real-time reward tracking, and queue dissipation metrics.
         </div>
-        <div style="display: flex; gap: 6px; font-size: 0.72rem; color: #334155; font-family: monospace;">
-            <span style="background: #f1f5f9; padding: 3px 8px; border-radius: 6px; border: 1px solid #e2e8f0; font-weight: 500;">TraCI Co-Sim</span>
-            <span style="background: #f1f5f9; padding: 3px 8px; border-radius: 6px; border: 1px solid #e2e8f0; font-weight: 500;">+57.6% Gain</span>
+        <div style="display: flex; gap: 6px; font-size: 0.72rem; color: {t['text_color']}; font-family: monospace;">
+            <span style="background: {t['badge_bg']}; padding: 3px 8px; border-radius: 6px; border: {t['badge_border']}; font-weight: 500;">TraCI Co-Sim</span>
+            <span style="background: {t['badge_bg']}; padding: 3px 8px; border-radius: 6px; border: {t['badge_border']}; font-weight: 500;">+57.6% Gain</span>
         </div>
     </div>
     """), unsafe_allow_html=True)
@@ -265,18 +280,18 @@ with p2_c2:
         st.switch_page("pages/4_RL_Signal_Control.py")
 
 with p2_c3:
-    st.markdown(sanitize_html("""
-    <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; margin-bottom: 8px; min-height: 146px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
+    st.markdown(sanitize_html(f"""
+    <div style="background: {t['card_bg']}; border: {t['card_border']}; border-radius: 12px; padding: 16px; margin-bottom: 8px; min-height: 146px; box-shadow: {t['card_shadow']};">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-            <span style="font-weight: 700; color: #0f172a; font-size: 0.95rem;">Studio 5 · NEMA 8-Phase Studio</span>
-            <span style="font-size: 0.68rem; padding: 2px 7px; border-radius: 6px; background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; font-family: monospace; font-weight: 600;">SAFETY</span>
+            <span style="font-weight: 700; color: {t['title_color']}; font-size: 0.95rem;">Studio 5 · NEMA 8-Phase Studio</span>
+            <span style="font-size: 0.68rem; padding: 2px 7px; border-radius: 6px; background: {t['phase2_tag_bg']}; color: {t['phase2_tag_text']}; border: 1px solid {t['phase2_tag_border']}; font-family: monospace; font-weight: 600;">SAFETY</span>
         </div>
-        <div style="font-size: 0.82rem; color: #475569; line-height: 1.45; margin-bottom: 10px;">
+        <div style="font-size: 0.82rem; color: {t['text_muted']}; line-height: 1.45; margin-bottom: 10px;">
             Dual-ring 8-phase state machine with 4-barrier interlocks, deterministic yellow change + red clearance, and fail-safe watchdog.
         </div>
-        <div style="display: flex; gap: 6px; font-size: 0.72rem; color: #334155; font-family: monospace;">
-            <span style="background: #f1f5f9; padding: 3px 8px; border-radius: 6px; border: 1px solid #e2e8f0; font-weight: 500;">NEMA TS 2</span>
-            <span style="background: #f1f5f9; padding: 3px 8px; border-radius: 6px; border: 1px solid #e2e8f0; font-weight: 500;">4 Barriers</span>
+        <div style="display: flex; gap: 6px; font-size: 0.72rem; color: {t['text_color']}; font-family: monospace;">
+            <span style="background: {t['badge_bg']}; padding: 3px 8px; border-radius: 6px; border: {t['badge_border']}; font-weight: 500;">NEMA TS 2</span>
+            <span style="background: {t['badge_bg']}; padding: 3px 8px; border-radius: 6px; border: {t['badge_border']}; font-weight: 500;">4 Barriers</span>
         </div>
     </div>
     """), unsafe_allow_html=True)
@@ -286,28 +301,28 @@ with p2_c3:
 # ------------------------------------------------------------------------------
 # PHASE 3: Arterial Corridor Coordination
 # ------------------------------------------------------------------------------
-st.markdown(sanitize_html("""
-<div style="background: #fffbeb; border-left: 3px solid #d97706; padding: 6px 14px; margin: 18px 0 10px 0; border-radius: 0 8px 8px 0; box-shadow: 0 1px 2px rgba(0,0,0,0.03);">
-    <span style="font-size: 0.76rem; font-weight: 700; color: #b45309; text-transform: uppercase; letter-spacing: 0.08em;">
+st.markdown(sanitize_html(f"""
+<div style="background: {t['phase3_banner_bg']}; border-left: 3px solid {t['phase3_banner_bar']}; padding: 6px 14px; margin: 18px 0 10px 0; border-radius: 0 8px 8px 0; box-shadow: 0 1px 2px rgba(0,0,0,0.03);">
+    <span style="font-size: 0.76rem; font-weight: 700; color: {t['phase3_banner_text']}; text-transform: uppercase; letter-spacing: 0.08em;">
         Phase 3 · Arterial Corridor Multi-Intersection Coordination
     </span>
 </div>
 """), unsafe_allow_html=True)
 
-st.markdown(sanitize_html("""
-<div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 18px 22px; margin-bottom: 10px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
+st.markdown(sanitize_html(f"""
+<div style="background: {t['card_bg']}; border: {t['card_border']}; border-radius: 12px; padding: 18px 22px; margin-bottom: 10px; box-shadow: {t['card_shadow']};">
     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-        <span style="font-weight: 700; color: #0f172a; font-size: 1.05rem;">Studio 7 · Arterial Corridor Green-Wave Coordination Studio</span>
-        <span style="font-size: 0.72rem; padding: 3px 9px; border-radius: 6px; background: #fffbeb; color: #b45309; border: 1px solid #fde68a; font-family: monospace; font-weight: 600;">ARTERIAL NET</span>
+        <span style="font-weight: 700; color: {t['title_color']}; font-size: 1.05rem;">Studio 7 · Arterial Corridor Green-Wave Coordination Studio</span>
+        <span style="font-size: 0.72rem; padding: 3px 9px; border-radius: 6px; background: {t['phase3_tag_bg']}; color: {t['phase3_tag_text']}; border: 1px solid {t['phase3_tag_border']}; font-family: monospace; font-weight: 600;">ARTERIAL NET</span>
     </div>
-    <div style="font-size: 0.88rem; color: #475569; line-height: 1.5; margin-bottom: 12px;">
+    <div style="font-size: 0.88rem; color: {t['text_muted']}; line-height: 1.5; margin-bottom: 12px;">
         Robertson platoon dispersion co-simulation, Time-Space Diagram (TSD) progression bands, dynamic queue-flushing offset decrements, and sequential emergency preemption across 3 coordinated junctions (North Gate, Central Plaza, South Boulevard).
     </div>
-    <div style="display: flex; gap: 8px; font-size: 0.74rem; color: #334155; font-family: monospace;">
-        <span style="background: #f1f5f9; padding: 4px 10px; border-radius: 6px; border: 1px solid #e2e8f0; font-weight: 500;">Robertson F=0.447</span>
-        <span style="background: #f1f5f9; padding: 4px 10px; border-radius: 6px; border: 1px solid #e2e8f0; font-weight: 500;">Time-Space CAD</span>
-        <span style="background: #f1f5f9; padding: 4px 10px; border-radius: 6px; border: 1px solid #e2e8f0; font-weight: 500;">78.4% Stops Avoided</span>
-        <span style="background: #f1f5f9; padding: 4px 10px; border-radius: 6px; border: 1px solid #e2e8f0; font-weight: 500;">-34.2% Travel Time</span>
+    <div style="display: flex; gap: 8px; font-size: 0.74rem; color: {t['text_color']}; font-family: monospace;">
+        <span style="background: {t['badge_bg']}; padding: 4px 10px; border-radius: 6px; border: {t['badge_border']}; font-weight: 500;">Robertson F=0.447</span>
+        <span style="background: {t['badge_bg']}; padding: 4px 10px; border-radius: 6px; border: {t['badge_border']}; font-weight: 500;">Time-Space CAD</span>
+        <span style="background: {t['badge_bg']}; padding: 4px 10px; border-radius: 6px; border: {t['badge_border']}; font-weight: 500;">78.4% Stops Avoided</span>
+        <span style="background: {t['badge_bg']}; padding: 4px 10px; border-radius: 6px; border: {t['badge_border']}; font-weight: 500;">-34.2% Travel Time</span>
     </div>
 </div>
 """), unsafe_allow_html=True)
@@ -349,14 +364,14 @@ with st.expander("🔍 Computer Vision & Edge Perception Subsystem Details", exp
     with col_v2:
         st.markdown("##### Perception Subsystem Specifications")
         st.markdown(
-            sanitize_html("""
-            <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 18px; line-height: 1.6; font-size: 0.88rem; color: #334155;">
-                <div style="font-weight: 700; color: #0f172a; margin-bottom: 8px; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px;">
+            sanitize_html(f"""
+            <div style="background: {t['subtle_bg']}; border: {t['subtle_border']}; border-radius: 12px; padding: 18px; line-height: 1.6; font-size: 0.88rem; color: {t['text_color']};">
+                <div style="font-weight: 700; color: {t['title_color']}; margin-bottom: 8px; border-bottom: {t['subtle_border']}; padding-bottom: 6px;">
                     Perception &amp; Tracking Architecture
                 </div>
                 <b>1. Detection Backbone:</b><br/>
                 • Fine-tuned YOLOv8n (805-image annotated validation split)<br/>
-                • Detection Accuracy: <b style="color: #047857;">0.944 mAP@0.5</b> (+0.217 vs COCO baseline)<br/>
+                • Detection Accuracy: <b style="color: {'#10b981' if is_dark_mode() else '#047857'};">0.944 mAP@0.5</b> (+0.217 vs COCO baseline)<br/>
                 • 7 IRC:106 vehicle classes: Car, Motorcycle, Bus, Autorickshaw, Truck, Van, Tractor<br/><br/>
                 <b>2. Kinematics &amp; Tracking:</b><br/>
                 • ByteTrack with Kalman motion prediction &amp; IoU matching<br/>
@@ -390,17 +405,17 @@ with st.expander("🗺️ Pre-Configured Geometric Intersection Topologies & Sch
         c_left, c_right = st.columns([1, 2])
         with c_left:
             st.markdown(sanitize_html(f"""
-            <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 18px; margin-bottom: 12px;">
-                <div style="font-weight: 700; color: #0f172a; margin-bottom: 6px;">Operational Logic:</div>
-                <div style="font-size: 0.88rem; color: #475569; line-height: 1.5; margin-bottom: 14px;">{desc}</div>
+            <div style="background: {t['subtle_bg']}; border: {t['subtle_border']}; border-radius: 12px; padding: 18px; margin-bottom: 12px;">
+                <div style="font-weight: 700; color: {t['title_color']}; margin-bottom: 6px;">Operational Logic:</div>
+                <div style="font-size: 0.88rem; color: {t['text_muted']}; line-height: 1.5; margin-bottom: 14px;">{desc}</div>
                 <div style="display: flex; gap: 12px;">
-                    <div style="background: #ffffff; padding: 10px 14px; border-radius: 8px; border: 1px solid #e2e8f0; flex: 1; box-shadow: 0 1px 2px rgba(0,0,0,0.03);">
-                        <div style="font-size: 0.7rem; color: #64748b; text-transform: uppercase; font-weight: 600;">Lost Time</div>
-                        <div style="font-size: 1.15rem; font-weight: 700; color: #0f172a;">{inter_data.total_lost_time:.0f}s / cycle</div>
+                    <div style="background: {t['card_bg']}; padding: 10px 14px; border-radius: 8px; border: {t['card_border']}; flex: 1; box-shadow: {t['card_shadow']};">
+                        <div style="font-size: 0.7rem; color: {t['text_muted']}; text-transform: uppercase; font-weight: 600;">Lost Time</div>
+                        <div style="font-size: 1.15rem; font-weight: 700; color: {t['title_color']};">{inter_data.total_lost_time:.0f}s / cycle</div>
                     </div>
-                    <div style="background: #ffffff; padding: 10px 14px; border-radius: 8px; border: 1px solid #e2e8f0; flex: 1; box-shadow: 0 1px 2px rgba(0,0,0,0.03);">
-                        <div style="font-size: 0.7rem; color: #64748b; text-transform: uppercase; font-weight: 600;">Phases</div>
-                        <div style="font-size: 1.15rem; font-weight: 700; color: #1d4ed8;">{len(inter_data.phases)} Schemes</div>
+                    <div style="background: {t['card_bg']}; padding: 10px 14px; border-radius: 8px; border: {t['card_border']}; flex: 1; box-shadow: {t['card_shadow']};">
+                        <div style="font-size: 0.7rem; color: {t['text_muted']}; text-transform: uppercase; font-weight: 600;">Phases</div>
+                        <div style="font-size: 1.15rem; font-weight: 700; color: {'#60a5fa' if is_dark_mode() else '#1d4ed8'};">{len(inter_data.phases)} Schemes</div>
                     </div>
                 </div>
             </div>

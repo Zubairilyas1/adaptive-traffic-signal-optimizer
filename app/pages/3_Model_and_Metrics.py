@@ -14,11 +14,21 @@ import streamlit as st
 
 from app.components.cards import render_executive_kpi_card_row, show_disclaimer
 from app.components.state import init_state
-from app.components.theme import apply_theme, render_breadcrumb, render_header
+from app.components.theme import (
+    apply_theme,
+    get_theme_tokens,
+    is_dark_mode,
+    render_breadcrumb,
+    render_header,
+    render_theme_toggle,
+)
 from src import config
 
 init_state()
 apply_theme()
+
+with st.sidebar:
+    render_theme_toggle()
 
 # Top Breadcrumb & Console Header (Image 1 style)
 render_breadcrumb("ANALYTICS > DETECTOR BENCHMARKS")

@@ -14,7 +14,16 @@ import pandas as pd
 import streamlit as st
 
 from app.components.state import init_state
-from app.components.theme import apply_theme, render_breadcrumb, render_header, render_kpi_grid, sanitize_html
+from app.components.theme import (
+    apply_theme,
+    get_theme_tokens,
+    is_dark_mode,
+    render_breadcrumb,
+    render_header,
+    render_kpi_grid,
+    render_theme_toggle,
+    sanitize_html,
+)
 from src.decision.fail_safe import HealthState
 from src.inference.live_cctv_worker import (
     LiveCCTVWorker,
@@ -41,6 +50,7 @@ render_header(
 # Sidebar: Stream Source Configuration
 # ---------------------------------------------------------------------------
 with st.sidebar:
+    render_theme_toggle()
     st.markdown("### Camera Ingestion Settings")
 
     source_choice = st.radio(
@@ -217,13 +227,14 @@ with tab_view:
 
         # Dual-Ring Live Status Badges
         c_r1, c_r2, c_bar = st.columns([4, 4, 3])
+        t_cctv = get_theme_tokens()
 
         with c_r1:
             p1_name = NEMA_8_MOVEMENTS.get(telem.ring1_phase, f"Phase {telem.ring1_phase}")
             st.markdown(sanitize_html(f"""
-            <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
-                <div style="font-weight: 700; color: #1d4ed8;">RING 1: {p1_name}</div>
-                <div style="font-size: 1.1rem; margin-top: 4px; color: #0f172a;">
+            <div style="background: {t_cctv['card_bg']}; border: {t_cctv['card_border']}; border-radius: 10px; padding: 14px; box-shadow: {t_cctv['card_shadow']};">
+                <div style="font-weight: 700; color: {'#60a5fa' if is_dark_mode() else '#1d4ed8'};">RING 1: {p1_name}</div>
+                <div style="font-size: 1.1rem; margin-top: 4px; color: {t_cctv['title_color']};">
                     Status: <b>{telem.ring1_interval}</b> ({telem.ring1_elapsed_s:.1f}s elapsed)
                 </div>
             </div>
@@ -232,9 +243,9 @@ with tab_view:
         with c_r2:
             p2_name = NEMA_8_MOVEMENTS.get(telem.ring2_phase, f"Phase {telem.ring2_phase}")
             st.markdown(sanitize_html(f"""
-            <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
-                <div style="font-weight: 700; color: #047857;">RING 2: {p2_name}</div>
-                <div style="font-size: 1.1rem; margin-top: 4px; color: #0f172a;">
+            <div style="background: {t_cctv['card_bg']}; border: {t_cctv['card_border']}; border-radius: 10px; padding: 14px; box-shadow: {t_cctv['card_shadow']};">
+                <div style="font-weight: 700; color: {'#34d399' if is_dark_mode() else '#047857'};">RING 2: {p2_name}</div>
+                <div style="font-size: 1.1rem; margin-top: 4px; color: {t_cctv['title_color']};">
                     Status: <b>{telem.ring2_interval}</b> ({telem.ring2_elapsed_s:.1f}s elapsed)
                 </div>
             </div>
@@ -242,11 +253,11 @@ with tab_view:
 
         with c_bar:
             st.markdown(sanitize_html(f"""
-            <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
-                <div style="font-weight: 700; color: #64748b;">BARRIER & TLS MATRIX</div>
-                <div style="font-size: 0.95rem; margin-top: 4px; color: #0f172a;">
+            <div style="background: {t_cctv['card_bg']}; border: {t_cctv['card_border']}; border-radius: 10px; padding: 14px; box-shadow: {t_cctv['card_shadow']};">
+                <div style="font-weight: 700; color: {t_cctv['text_muted']};">BARRIER & TLS MATRIX</div>
+                <div style="font-size: 0.95rem; margin-top: 4px; color: {t_cctv['title_color']};">
                     Stage: <b>{telem.current_stage}</b><br>
-                    SUMO TLS: <code style="color: #1d4ed8; background: #f1f5f9; padding: 1px 4px; border-radius: 4px;">{telem.tls_state_12}</code>
+                    SUMO TLS: <code style="color: {'#60a5fa' if is_dark_mode() else '#1d4ed8'}; background: {t_cctv['subtle_bg']}; padding: 1px 4px; border-radius: 4px;">{telem.tls_state_12}</code>
                 </div>
             </div>
             """), unsafe_allow_html=True)

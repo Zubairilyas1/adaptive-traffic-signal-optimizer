@@ -25,7 +25,14 @@ from app.components.cards import (
 )
 from app.components.roi_editor import render_roi_editor
 from app.components.state import get_detector, get_intersection, init_state
-from app.components.theme import apply_theme, render_breadcrumb, render_header
+from app.components.theme import (
+    apply_theme,
+    get_theme_tokens,
+    is_dark_mode,
+    render_breadcrumb,
+    render_header,
+    render_theme_toggle,
+)
 from app.utils import (
     annotated_for,
     counts_csv,
@@ -54,6 +61,9 @@ from src.inference.stream_worker import VideoStreamWorker
 
 init_state()
 apply_theme()
+
+with st.sidebar:
+    render_theme_toggle()
 
 # Top Breadcrumb & Console Header (Image 1 style)
 render_breadcrumb("OPERATIONS > INTERSECTION COMMAND CONSOLE")

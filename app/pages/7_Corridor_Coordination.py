@@ -16,7 +16,16 @@ import pandas as pd
 import streamlit as st
 
 from app.components.state import init_state
-from app.components.theme import apply_theme, render_breadcrumb, render_header, render_kpi_grid, sanitize_html
+from app.components.theme import (
+    apply_theme,
+    get_theme_tokens,
+    is_dark_mode,
+    render_breadcrumb,
+    render_header,
+    render_kpi_grid,
+    render_theme_toggle,
+    sanitize_html,
+)
 from src.decision.corridor_coordinator import (
     CorridorCoordinator,
     CorridorTelemetry,
@@ -40,6 +49,7 @@ render_header(
 # Sidebar: Corridor Configuration & Time Stepper
 # ---------------------------------------------------------------------------
 with st.sidebar:
+    render_theme_toggle()
     st.markdown("### Corridor Geometry & Design")
 
     prog_speed_kmh = st.slider(
@@ -263,24 +273,25 @@ with tab_tsd:
     st.markdown("#### Synchronized Corridor Junction Status")
     c1, c2, c3 = st.columns(3)
 
+    t_junc = get_theme_tokens()
     for idx, (col, j) in enumerate(zip([c1, c2, c3], junctions)):
         status = telem.junctions[j.junction_id]
         with col:
             coord_badge = "ARTERIAL GREEN" if status.is_coordinated_green else "CROSS / CLEARING"
-            badge_border = "#059669" if status.is_coordinated_green else "#e2e8f0"
-            accent_color = "#047857" if status.is_coordinated_green else "#b91c1c"
+            badge_border = ("#10b981" if is_dark_mode() else "#059669") if status.is_coordinated_green else t_junc["card_border"]
+            accent_color = ("#34d399" if is_dark_mode() else "#047857") if status.is_coordinated_green else ("#f87171" if is_dark_mode() else "#b91c1c")
 
             st.markdown(sanitize_html(f"""
-            <div style="background: #ffffff; border: 1.5px solid {badge_border}; border-radius: 12px; padding: 18px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);">
+            <div style="background: {t_junc['card_bg']}; border: 1.5px solid {badge_border}; border-radius: 12px; padding: 18px; box-shadow: {t_junc['card_shadow']};">
                 <div style="display: flex; justify-content: space-between; align-items: center;">
-                    <span style="font-weight: 700; color: #0f172a; font-size: 1.05rem;">{j.name}</span>
-                    <span style="color: #1d4ed8; font-weight: 700; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 6px; padding: 2px 8px; font-size: 0.75rem;">{j.junction_id}</span>
+                    <span style="font-weight: 700; color: {t_junc['title_color']}; font-size: 1.05rem;">{j.name}</span>
+                    <span style="color: {'#60a5fa' if is_dark_mode() else '#1d4ed8'}; font-weight: 700; background: {t_junc['subtle_bg']}; border: {t_junc['subtle_border']}; border-radius: 6px; padding: 2px 8px; font-size: 0.75rem;">{j.junction_id}</span>
                 </div>
-                <div style="margin-top: 10px; font-size: 0.85rem; color: #475569; line-height: 1.55;">
-                    Progression Offset: <b style="color: #0f172a;">{status.offset_s:.1f}s</b> (Eff: <b style="color: #1d4ed8;">{status.effective_offset_s:.1f}s</b>)<br>
-                    Ring 1 Phase: <b style="color: #0f172a;">P{status.ring1_phase}</b> [{status.ring1_interval}] ({status.ring1_elapsed_s:.1f}s)<br>
-                    Ring 2 Phase: <b style="color: #0f172a;">P{status.ring2_phase}</b> [{status.ring2_interval}] ({status.ring2_elapsed_s:.1f}s)<br>
-                    Waiting Queue: <b style="color: #b45309;">{status.queue_m:.1f}m</b>
+                <div style="margin-top: 10px; font-size: 0.85rem; color: {t_junc['text_muted']}; line-height: 1.55;">
+                    Progression Offset: <b style="color: {t_junc['title_color']};">{status.offset_s:.1f}s</b> (Eff: <b style="color: {'#60a5fa' if is_dark_mode() else '#1d4ed8'};">{status.effective_offset_s:.1f}s</b>)<br>
+                    Ring 1 Phase: <b style="color: {t_junc['title_color']};">P{status.ring1_phase}</b> [{status.ring1_interval}] ({status.ring1_elapsed_s:.1f}s)<br>
+                    Ring 2 Phase: <b style="color: {t_junc['title_color']};">P{status.ring2_phase}</b> [{status.ring2_interval}] ({status.ring2_elapsed_s:.1f}s)<br>
+                    Waiting Queue: <b style="color: {'#fbbf24' if is_dark_mode() else '#b45309'};">{status.queue_m:.1f}m</b>
                 </div>
                 <div style="margin-top: 12px; font-weight: 700; color: {accent_color}; font-size: 0.82rem; letter-spacing: 0.04em;">
                     {coord_badge}
@@ -403,13 +414,14 @@ with tab_audit:
     """)
 
     st.markdown("---")
-    st.markdown(sanitize_html("""
-    <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 22px 26px; margin: 18px 0; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);">
+    t_thesis = get_theme_tokens()
+    st.markdown(sanitize_html(f"""
+    <div style="background: {t_thesis['card_bg']}; border: {t_thesis['card_border']}; border-radius: 12px; padding: 22px 26px; margin: 18px 0; box-shadow: {t_thesis['card_shadow']};">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-            <div style="font-size: 1.25rem; font-weight: 700; color: #0f172a;">Official Master Engineering Defense Thesis</div>
-            <span style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; padding: 4px 12px; border-radius: 6px; font-size: 0.76rem; font-weight: 700; letter-spacing: 0.04em;">14 PAGES · CERTIFIED PDF</span>
+            <div style="font-size: 1.25rem; font-weight: 700; color: {t_thesis['title_color']};">Official Master Engineering Defense Thesis</div>
+            <span style="background: {t_thesis['subtle_bg']}; color: {'#60a5fa' if is_dark_mode() else '#1d4ed8'}; border: {t_thesis['subtle_border']}; padding: 4px 12px; border-radius: 6px; font-size: 0.76rem; font-weight: 700; letter-spacing: 0.04em;">14 PAGES · CERTIFIED PDF</span>
         </div>
-        <div style="font-size: 0.92rem; color: #475569; line-height: 1.5; margin-bottom: 6px;">
+        <div style="font-size: 0.92rem; color: {t_thesis['text_muted']}; line-height: 1.5; margin-bottom: 6px;">
             Formal publication-grade academic defense whitepaper compiling all mathematical derivations (Webster, HCM PCU, Homography IPM, NEMA TS2 Dual-Ring, Robertson's Platoon Dispersion 1969), system architectures, paired simulation benchmarks, and the 12-question Examiner Counter-Attack Defense Matrix.
         </div>
     </div>

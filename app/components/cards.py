@@ -13,7 +13,7 @@ except ImportError:
 import pandas as pd
 import streamlit as st
 
-from app.components.theme import sanitize_html
+from app.components.theme import get_theme_tokens, is_dark_mode, sanitize_html
 
 
 DISCLAIMER_TEXT = (
@@ -24,8 +24,9 @@ DISCLAIMER_TEXT = (
 
 def show_disclaimer() -> None:
     """Render a clean, professional engineering advisory notice in the footer."""
+    t = get_theme_tokens()
     html = sanitize_html(f"""
-    <div style="margin-top: 2rem; padding: 14px 18px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; font-size: 0.82rem; color: #475569; display: flex; align-items: center; gap: 12px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);">
+    <div style="margin-top: 2rem; padding: 14px 18px; background: {t['card_bg']}; border: {t['card_border']}; border-radius: 10px; font-size: 0.82rem; color: {t['text_muted']}; display: flex; align-items: center; gap: 12px; box-shadow: {t['card_shadow']};">
         <span style="color: #d97706; font-weight: 700; font-size: 0.85rem; letter-spacing: 0.04em;">ADVISORY:</span>
         <span><b>Engineering Notice:</b> {DISCLAIMER_TEXT}</span>
     </div>
@@ -71,6 +72,9 @@ def render_signal_light_widget(plan, intersection) -> None:
 
     cols = st.columns(len(phases))
 
+    t = get_theme_tokens()
+    dark = is_dark_mode()
+
     for idx, (phase_id, green_s) in enumerate(phases):
         phase_obj = next((p for p in intersection.phases if p.id == phase_id), None)
         phase_name = getattr(phase_obj, "name", None) or f"Phase {phase_id}"
@@ -79,32 +83,32 @@ def render_signal_light_widget(plan, intersection) -> None:
         share_pct = (green_s / plan.cycle * 100) if plan.cycle > 0 else 0.0
 
         is_active = (idx == 0)
-        red_color = "#ef4444" if not is_active else "#331215"
-        yellow_color = "#352a12"
-        green_color = "#10b981" if is_active else "#0f2e22"
-        border_highlight = "1.5px solid #059669" if is_active else "1px solid #e2e8f0"
+        red_color = "#ef4444" if not is_active else ("#221316" if dark else "#331215")
+        yellow_color = "#241f14" if dark else "#352a12"
+        green_color = "#10b981" if is_active else ("#0e1f18" if dark else "#0f2e22")
+        border_highlight = ("1.5px solid #10b981" if dark else "1.5px solid #059669") if is_active else t["card_border"]
 
         html_code = sanitize_html(f"""
-        <div style="background-color: #ffffff; border-radius: 10px; padding: 16px 12px; border: {border_highlight}; text-align: center; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);">
+        <div style="background-color: {t['card_bg']}; border-radius: 10px; padding: 16px 12px; border: {border_highlight}; text-align: center; box-shadow: {t['card_shadow']};">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                <span style="font-weight: 700; color: #0f172a; font-size: 0.92rem;">{phase_name}</span>
-                <span style="font-size: 0.72rem; padding: 2px 6px; border-radius: 4px; background: #f1f5f9; color: #334155; border: 1px solid #e2e8f0; font-family: monospace;">{share_pct:.1f}%</span>
+                <span style="font-weight: 700; color: {t['title_color']}; font-size: 0.92rem;">{phase_name}</span>
+                <span style="font-size: 0.72rem; padding: 2px 6px; border-radius: 4px; background: {t['badge_bg']}; color: {t['badge_text']}; border: {t['badge_border']}; font-family: monospace;">{share_pct:.1f}%</span>
             </div>
-            <div style="font-size: 0.78rem; color: #64748b; margin-bottom: 12px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
-                Approach: <span style="color: #0f172a; font-weight: 600;">{approaches}</span>
+            <div style="font-size: 0.78rem; color: {t['text_muted']}; margin-bottom: 12px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                Approach: <span style="color: {t['title_color']}; font-weight: 600;">{approaches}</span>
             </div>
             
             <!-- Signal Housing (Matte Industrial Cast Aluminum) -->
-            <div style="background: #1e293b; width: 52px; margin: 0 auto 12px auto; padding: 8px 6px; border-radius: 26px; border: 1px solid #334155; box-shadow: 0 2px 6px rgba(0,0,0,0.15);">
+            <div style="background: {'#090d16' if dark else '#1e293b'}; width: 52px; margin: 0 auto 12px auto; padding: 8px 6px; border-radius: 26px; border: 1px solid {'rgba(255,255,255,0.1)' if dark else '#334155'}; box-shadow: 0 2px 6px rgba(0,0,0,0.15);">
                 <div style="width: 32px; height: 32px; border-radius: 50%; margin: 4px auto; background-color: {red_color}; border: 1px solid rgba(0, 0, 0, 0.4);"></div>
                 <div style="width: 32px; height: 32px; border-radius: 50%; margin: 4px auto; background-color: {yellow_color}; border: 1px solid rgba(0, 0, 0, 0.4);"></div>
                 <div style="width: 32px; height: 32px; border-radius: 50%; margin: 4px auto; background-color: {green_color}; border: 1px solid rgba(0, 0, 0, 0.4);"></div>
             </div>
             
-            <div style="font-family: 'JetBrains Mono', Consolas, monospace; font-size: 1.45rem; font-weight: 700; color: {'#047857' if is_active else '#0f172a'};">
-                {green_s:.1f} <span style="font-size: 0.8rem; font-weight: 400; color: #64748b;">s</span>
+            <div style="font-family: 'JetBrains Mono', Consolas, monospace; font-size: 1.45rem; font-weight: 700; color: {'#10b981' if (is_active and dark) else ('#047857' if is_active else t['title_color'])};">
+                {green_s:.1f} <span style="font-size: 0.8rem; font-weight: 400; color: {t['text_muted']};">s</span>
             </div>
-            <div style="font-size: 0.72rem; color: #64748b; margin-top: 2px;">
+            <div style="font-size: 0.72rem; color: {t['text_muted']}; margin-top: 2px;">
                 {'Active Green Phase' if is_active else 'Resting Red Phase'}
             </div>
         </div>

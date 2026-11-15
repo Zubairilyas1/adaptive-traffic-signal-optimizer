@@ -23,7 +23,15 @@ import streamlit as st
 
 from app.components.cards import render_executive_kpi_card_row, show_disclaimer
 from app.components.state import init_state
-from app.components.theme import apply_theme, render_breadcrumb, render_header, sanitize_html
+from app.components.theme import (
+    apply_theme,
+    get_theme_tokens,
+    is_dark_mode,
+    render_breadcrumb,
+    render_header,
+    render_theme_toggle,
+    sanitize_html,
+)
 from src import config
 from src.db.database import log_digital_twin_step, query_digital_twin_logs
 from src.rl.live_policy import (
@@ -37,6 +45,9 @@ from src.sumo.network import DEFAULT_DEMAND
 
 init_state()
 apply_theme()
+
+with st.sidebar:
+    render_theme_toggle()
 
 render_breadcrumb("AUTONOMOUS CONTROL > DIGITAL TWIN & RL STUDIO")
 render_header(
@@ -233,18 +244,19 @@ with tab_twin:
         st.session_state["twin_camera_queues"] = {"N": q_n, "S": q_s, "E": q_e, "W": q_w}
 
         # Perception Stream Stats
+        t_card = get_theme_tokens()
         st.markdown(
             sanitize_html(f"""
-            <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px; margin-top: 10px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
+            <div style="background: {t_card['card_bg']}; border: {t_card['card_border']}; border-radius: 10px; padding: 14px; margin-top: 10px; box-shadow: {t_card['card_shadow']};">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                    <span style="font-size: 0.85rem; font-weight: 700; color: #0f172a;">Camera Stream Status</span>
-                    <span style="background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; font-size: 0.72rem; padding: 2px 8px; border-radius: 4px; font-weight: 700;">SYNCHRONIZED</span>
+                    <span style="font-size: 0.85rem; font-weight: 700; color: {t_card['title_color']};">Camera Stream Status</span>
+                    <span style="background: {'rgba(16, 185, 129, 0.15)' if is_dark_mode() else '#ecfdf5'}; color: {'#34d399' if is_dark_mode() else '#047857'}; border: 1px solid {'rgba(52, 211, 153, 0.25)' if is_dark_mode() else '#a7f3d0'}; font-size: 0.72rem; padding: 2px 8px; border-radius: 4px; font-weight: 700;">SYNCHRONIZED</span>
                 </div>
-                <div style="font-size: 0.8rem; color: #475569; line-height: 1.6;">
-                    • Injected Vehicles to SUMO: <b style="color: #1d4ed8;">{telem.injected_count if telem else 0}</b><br/>
-                    • Active Physical Vehicles in Sim: <b style="color: #0f172a;">{telem.active_vehicles if telem else 0}</b><br/>
-                    • Perception Sampling Rate: <b style="color: #0f172a;">1.0 Hz (Δt = 1.0s)</b><br/>
-                    • Stream Clock Alignment: <b style="color: #047857;">0.00s drift</b>
+                <div style="font-size: 0.8rem; color: {t_card['text_muted']}; line-height: 1.6;">
+                    • Injected Vehicles to SUMO: <b style="color: {'#60a5fa' if is_dark_mode() else '#1d4ed8'};">{telem.injected_count if telem else 0}</b><br/>
+                    • Active Physical Vehicles in Sim: <b style="color: {t_card['title_color']};">{telem.active_vehicles if telem else 0}</b><br/>
+                    • Perception Sampling Rate: <b style="color: {t_card['title_color']};">1.0 Hz (Δt = 1.0s)</b><br/>
+                    • Stream Clock Alignment: <b style="color: {'#34d399' if is_dark_mode() else '#047857'};">0.00s drift</b>
                 </div>
             </div>
             """),
@@ -455,21 +467,22 @@ with tab_playground:
     fixed_bd = "#fde68a" if fixed_act == 1 else "#a7f3d0"
     fixed_rat = f"Elapsed {s_elapsed:.1f}s >= 30.0s cycle split limit" if fixed_act == 1 else f"Holding green ({s_elapsed:.1f}s < 30.0s rigid cycle)"
 
+    t_eval = get_theme_tokens()
     with d_col1:
         st.markdown(
             sanitize_html(f"""
-            <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; min-height: 220px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
-                <div style="font-size: 0.72rem; font-weight: 700; color: #64748b; text-transform: uppercase;">1. Fixed-Time Baseline</div>
-                <div style="font-size: 1.25rem; font-weight: 700; color: #0f172a; margin-top: 4px;">Pre-Timed Plan</div>
+            <div style="background: {t_eval['card_bg']}; border: {t_eval['card_border']}; border-radius: 12px; padding: 16px; min-height: 220px; box-shadow: {t_eval['card_shadow']};">
+                <div style="font-size: 0.72rem; font-weight: 700; color: {t_eval['text_muted']}; text-transform: uppercase;">1. Fixed-Time Baseline</div>
+                <div style="font-size: 1.25rem; font-weight: 700; color: {t_eval['title_color']}; margin-top: 4px;">Pre-Timed Plan</div>
                 <div style="margin: 12px 0;">
                     <span style="background: {fixed_bg}; color: {fixed_fg}; border: 1px solid {fixed_bd}; padding: 4px 10px; border-radius: 6px; font-weight: 700; font-size: 0.85rem;">
                         {fixed_badge}
                     </span>
                 </div>
-                <div style="font-size: 0.8rem; color: #475569; line-height: 1.5; margin-top: 10px;">
+                <div style="font-size: 0.8rem; color: {t_eval['text_muted']}; line-height: 1.5; margin-top: 10px;">
                     <b>Rationale:</b> {fixed_rat}
                 </div>
-                <div style="font-size: 0.72rem; color: #64748b; margin-top: 8px;">
+                <div style="font-size: 0.72rem; color: {t_eval['text_muted']}; margin-top: 8px;">
                     Confidence: 100% (Deterministic)
                 </div>
             </div>
@@ -501,18 +514,18 @@ with tab_playground:
     with d_col2:
         st.markdown(
             sanitize_html(f"""
-            <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; min-height: 220px; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
-                <div style="font-size: 0.72rem; font-weight: 700; color: #64748b; text-transform: uppercase;">2. Rule-Based Actuator</div>
-                <div style="font-size: 1.25rem; font-weight: 700; color: #0f172a; margin-top: 4px;">Dynamic Gap/Max</div>
+            <div style="background: {t_eval['card_bg']}; border: {t_eval['card_border']}; border-radius: 12px; padding: 16px; min-height: 220px; box-shadow: {t_eval['card_shadow']};">
+                <div style="font-size: 0.72rem; font-weight: 700; color: {t_eval['text_muted']}; text-transform: uppercase;">2. Rule-Based Actuator</div>
+                <div style="font-size: 1.25rem; font-weight: 700; color: {t_eval['title_color']}; margin-top: 4px;">Dynamic Gap/Max</div>
                 <div style="margin: 12px 0;">
                     <span style="background: {act_bg}; color: {act_fg}; border: 1px solid {act_bd}; padding: 4px 10px; border-radius: 6px; font-weight: 700; font-size: 0.85rem;">
                         {act_badge}
                     </span>
                 </div>
-                <div style="font-size: 0.8rem; color: #475569; line-height: 1.5; margin-top: 10px;">
+                <div style="font-size: 0.8rem; color: {t_eval['text_muted']}; line-height: 1.5; margin-top: 10px;">
                     <b>Rationale:</b> {act_rat}
                 </div>
-                <div style="font-size: 0.72rem; color: #64748b; margin-top: 8px;">
+                <div style="font-size: 0.72rem; color: {t_eval['text_muted']}; margin-top: 8px;">
                     Margin Threshold: 2.0 veh
                 </div>
             </div>
@@ -543,18 +556,18 @@ with tab_playground:
     with d_col3:
         st.markdown(
             sanitize_html(f"""
-            <div style="background: #ffffff; border: 1.5px solid #3b82f6; border-radius: 12px; padding: 16px; min-height: 220px; box-shadow: 0 2px 6px rgba(37,99,235,0.08);">
-                <div style="font-size: 0.72rem; font-weight: 700; color: #1d4ed8; text-transform: uppercase;">3. Neural PPO Agent</div>
-                <div style="font-size: 1.25rem; font-weight: 700; color: #0f172a; margin-top: 4px;">Deep Actor-Critic</div>
+            <div style="background: {t_eval['card_bg']}; border: 1.5px solid {'#3b82f6' if not is_dark_mode() else '#60a5fa'}; border-radius: 12px; padding: 16px; min-height: 220px; box-shadow: {t_eval['card_shadow']};">
+                <div style="font-size: 0.72rem; font-weight: 700; color: {'#1d4ed8' if not is_dark_mode() else '#60a5fa'}; text-transform: uppercase;">3. Neural PPO Agent</div>
+                <div style="font-size: 1.25rem; font-weight: 700; color: {t_eval['title_color']}; margin-top: 4px;">Deep Actor-Critic</div>
                 <div style="margin: 12px 0;">
                     <span style="background: {ppo_bg}; color: {ppo_fg}; border: 1px solid {ppo_bd}; padding: 4px 10px; border-radius: 6px; font-weight: 700; font-size: 0.85rem;">
                         {ppo_badge}
                     </span>
                 </div>
-                <div style="font-size: 0.8rem; color: #475569; line-height: 1.5; margin-top: 10px;">
+                <div style="font-size: 0.8rem; color: {t_eval['text_muted']}; line-height: 1.5; margin-top: 10px;">
                     <b>Rationale:</b> {ppo_rat}
                 </div>
-                <div style="font-size: 0.74rem; color: #1d4ed8; margin-top: 8px;">
+                <div style="font-size: 0.74rem; color: {'#1d4ed8' if not is_dark_mode() else '#60a5fa'}; margin-top: 8px;">
                     Policy Confidence: <b>{ppo_conf*100:.1f}%</b> [Hold: {ppo_probs[0]*100:.1f}% | Switch: {ppo_probs[1]*100:.1f}%]
                 </div>
             </div>

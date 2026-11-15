@@ -19,7 +19,14 @@ from app.components.cards import (
     show_disclaimer,
 )
 from app.components.state import get_intersection, init_state
-from app.components.theme import apply_theme, render_breadcrumb, render_header, sanitize_html
+from app.components.theme import (
+    apply_theme,
+    get_theme_tokens,
+    render_breadcrumb,
+    render_header,
+    render_theme_toggle,
+    sanitize_html,
+)
 from app.utils import delay_csv, delay_records, plan_csv, plan_pdf, plan_records
 from src import config
 from src.decision.dual_regime import OptimizationRegime
@@ -28,6 +35,9 @@ from src.inference.analyze_video import plan_from_counts
 
 init_state()
 apply_theme()
+
+with st.sidebar:
+    render_theme_toggle()
 
 # Top Breadcrumb & Console Header (Image 1 style)
 render_breadcrumb("OPERATIONS > SIGNAL TIMING OPTIMIZER")
@@ -40,12 +50,14 @@ render_header(
     ],
 )
 
+t = get_theme_tokens()
+
 counts = st.session_state.get("counts")
 if counts is None:
-    st.markdown(sanitize_html("""
-    <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 26px; text-align: center; margin: 16px 0 24px 0; box-shadow: 0 1px 3px rgba(0,0,0,0.04);">
-        <div style="font-size: 1.25rem; font-weight: 700; color: #0f172a; margin-bottom: 8px;">Explore Adaptive Signal Timing Optimization</div>
-        <div style="font-size: 0.9rem; color: #475569; max-width: 620px; margin: 0 auto 20px auto; line-height: 1.5;">
+    st.markdown(sanitize_html(f"""
+    <div style="background: {t['card_bg']}; border: {t['card_border']}; border-radius: 12px; padding: 26px; text-align: center; margin: 16px 0 24px 0; box-shadow: {t['card_shadow']};">
+        <div style="font-size: 1.25rem; font-weight: 700; color: {t['title_color']}; margin-bottom: 8px;">Explore Adaptive Signal Timing Optimization</div>
+        <div style="font-size: 0.9rem; color: {t['text_muted']}; max-width: 620px; margin: 0 auto 20px auto; line-height: 1.5;">
             Compare pre-timed municipal baseline signal plans against our dual-regime adaptive controller.
             Inspect Webster three-term delay models, PCU saturation curves, and real-time green allocations.
         </div>
