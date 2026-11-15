@@ -1,12 +1,15 @@
 """OptiFlow ITS - Traffic Operations Command Center.
 
 Enterprise Information Architecture & Visual Hierarchy:
-1. Executive Header & Real-Time Subsystem Health Chips
+1. Executive Command Header & Real-Time Subsystem Health Chips
 2. Tier 1: Domain-Grouped Executive Telemetry Strip (Perception, Actuation, Optimization, Coordination)
-3. Tier 2: Municipal Operations Launchpad (7 Studios Grouped into Dual Operational Decks)
-4. Tier 3: Arterial Corridor Digital Twin Viewport (Studio 7 Interactive Progression Preview)
-5. Tier 4: Subsystem Engineering & Empirical Validation Deck (Domain Inspection Tabs)
-6. Municipal Advisory Notice: Certified regulatory engineering disclaimer
+3. Tier 2: Primary Operational Centerpiece: Interactive 4-Way Adaptive Intersection Physics Simulator
+4. Tier 3: Municipal Command Studios · Order of Operations Pipeline:
+   - Phase 1: Field Perception & Detection (Studios 1, 3, 6)
+   - Phase 2: Adaptive Signal Optimization & Actuation (Studios 2, 4, 5)
+   - Phase 3: Arterial Corridor Coordination (Studio 7)
+5. Tier 4: Subsystem Technical Architecture & Empirical Validation (Folded Accordions)
+6. Municipal Advisory Notice: Certified regulatory engineering compliance
 """
 
 from __future__ import annotations
@@ -43,27 +46,23 @@ with st.sidebar:
 
     st.subheader("System Configuration")
     weights_options = {
-        "Fine-tuned (7 classes)": config.BEST_WEIGHTS,
-        "COCO baseline (4 classes)": config.COCO_WEIGHTS,
+        "Fine-Tuned YOLOv8n (IRC:106 7-Class)": config.BEST_WEIGHTS,
+        "Baseline YOLOv8n (COCO-Pretrained)": config.COCO_WEIGHTS,
     }
-    available = {k: v for k, v in weights_options.items() if v.exists()}
-    if available:
-        label = st.radio("Detector Weights", list(available.keys()), index=0)
-        st.session_state["detector_weights"] = str(available[label])
-    else:
-        st.error("No detector weights found.")
+    selected_name = st.selectbox(
+        "Active Model Weights",
+        list(weights_options.keys()),
+        index=0,
+    )
+    st.session_state["active_weights_path"] = weights_options[selected_name]
 
     st.divider()
-    st.markdown("##### Operational Studios")
-    st.caption("1 · Intersection Analysis & Violations")
-    st.caption("2 · Signal Timing Plan & Optimization")
-    st.caption("3 · Perception Models & Metrics")
-    st.caption("4 · Deep RL Signal Control")
-    st.caption("5 · NEMA TS 2 Dual-Ring 8-Phase")
-    st.caption("6 · Live CCTV & RTSP Ingestion")
-    st.caption("7 · Arterial Corridor Coordination")
+    st.markdown("**Order-of-Operations Directory**")
+    st.caption("Phase 1 · Field Perception (1, 3, 6)")
+    st.caption("Phase 2 · Signal Optimization (2, 4, 5)")
+    st.caption("Phase 3 · Arterial Green-Wave (7)")
     st.divider()
-    st.caption("Hardware Mode: Edge CPU Inference")
+    st.caption("Hardware: Edge CPU Inference")
     st.caption("Engine: OptiFlow Core v2.4")
 
 # ==============================================================================
@@ -124,223 +123,208 @@ render_kpi_grid([
 st.divider()
 
 # ==============================================================================
-# 3. TIER 2: MUNICIPAL OPERATIONS LAUNCHPAD (GROUPED BY WORKFLOW DOMAIN)
+# 3. TIER 2: PRIMARY OPERATIONAL CENTERPIECE: 4-WAY ADAPTIVE PHYSICS DIGITAL TWIN
 # ==============================================================================
-st.subheader("Municipal Operations Consoles & Command Studios")
-st.caption("Direct operator access to real-time analysis, adaptive timing, safety interlocks, and corridor coordination:")
-
-deck_col1, deck_col2 = st.columns(2)
-
-# ------------------------------------------------------------------------------
-# DECK A: Perception, Surveillance & Field Enforcement
-# ------------------------------------------------------------------------------
-with deck_col1:
-    st.markdown(sanitize_html("""
-    <div style="background: #0d121f; border-left: 3px solid #2563eb; padding: 6px 12px; margin-bottom: 12px; border-radius: 0 6px 6px 0;">
-        <span style="font-size: 0.75rem; font-weight: 700; color: #60a5fa; text-transform: uppercase; letter-spacing: 0.08em;">
-            Deck A · Field Perception &amp; Surveillance
-        </span>
-    </div>
-    """), unsafe_allow_html=True)
-
-    # Studio 1
-    st.markdown(sanitize_html("""
-    <div style="background: #111625; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 14px 16px; margin-bottom: 8px;">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
-            <span style="font-weight: 700; color: #ffffff; font-size: 0.95rem;">Studio 1 · Intersection Video Analysis</span>
-            <span style="font-size: 0.68rem; padding: 2px 7px; border-radius: 4px; background: rgba(37, 99, 235, 0.15); color: #60a5fa; border: 1px solid rgba(96, 165, 250, 0.25); font-family: monospace;">EDGE CV</span>
-        </div>
-        <div style="font-size: 0.82rem; color: #94a3b8; line-height: 1.45; margin-bottom: 8px;">
-            YOLOv8 7-class inference, kinematic stopped-queue tracking, stopped vs flowing velocity segregation, and automated red-light enforcement.
-        </div>
-        <div style="display: flex; gap: 6px; font-size: 0.72rem; color: #cbd5e1; font-family: monospace;">
-            <span style="background: #182032; padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.06);">0.944 mAP@0.5</span>
-            <span style="background: #182032; padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.06);">ByteTrack</span>
-            <span style="background: #182032; padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.06);">SQLite WAL</span>
-        </div>
-    </div>
-    """), unsafe_allow_html=True)
-    if st.button("Launch Studio 1: Intersection Analysis →", key="btn_launch_s1", type="primary", use_container_width=True):
-        st.switch_page("pages/1_Intersection_Analysis.py")
-
-    st.markdown("<div style='height: 8px;'></div>", unsafe_allow_html=True)
-
-    # Studio 3
-    st.markdown(sanitize_html("""
-    <div style="background: #111625; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 14px 16px; margin-bottom: 8px;">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
-            <span style="font-weight: 700; color: #ffffff; font-size: 0.95rem;">Studio 3 · Perception Models &amp; Metrics</span>
-            <span style="font-size: 0.68rem; padding: 2px 7px; border-radius: 4px; background: rgba(37, 99, 235, 0.15); color: #60a5fa; border: 1px solid rgba(96, 165, 250, 0.25); font-family: monospace;">EVALUATION</span>
-        </div>
-        <div style="font-size: 0.82rem; color: #94a3b8; line-height: 1.45; margin-bottom: 8px;">
-            Rigorous precision-recall curves, confusion matrices, and empirical validation comparing the fine-tuned model against the baseline.
-        </div>
-        <div style="display: flex; gap: 6px; font-size: 0.72rem; color: #cbd5e1; font-family: monospace;">
-            <span style="background: #182032; padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.06);">805 Test Images</span>
-            <span style="background: #182032; padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.06);">PR Curves</span>
-            <span style="background: #182032; padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.06);">IRC:106 Standard</span>
-        </div>
-    </div>
-    """), unsafe_allow_html=True)
-    if st.button("Launch Studio 3: Model & Metrics →", key="btn_launch_s3", use_container_width=True):
-        st.switch_page("pages/3_Model_and_Metrics.py")
-
-    st.markdown("<div style='height: 8px;'></div>", unsafe_allow_html=True)
-
-    # Studio 6
-    st.markdown(sanitize_html("""
-    <div style="background: #111625; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 14px 16px; margin-bottom: 8px;">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
-            <span style="font-weight: 700; color: #ffffff; font-size: 0.95rem;">Studio 6 · Live CCTV &amp; RTSP Ingestion</span>
-            <span style="font-size: 0.68rem; padding: 2px 7px; border-radius: 4px; background: rgba(37, 99, 235, 0.15); color: #60a5fa; border: 1px solid rgba(96, 165, 250, 0.25); font-family: monospace;">LIVE SURVEILLANCE</span>
-        </div>
-        <div style="font-size: 0.82rem; color: #94a3b8; line-height: 1.45; margin-bottom: 8px;">
-            Multi-camera RTSP network ingestion, adaptive sampling stride control, live HUD overlay feeds, and manual emergency preemption dispatch.
-        </div>
-        <div style="display: flex; gap: 6px; font-size: 0.72rem; color: #cbd5e1; font-family: monospace;">
-            <span style="background: #182032; padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.06);">RTSP / H.264</span>
-            <span style="background: #182032; padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.06);">Multi-Camera</span>
-            <span style="background: #182032; padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.06);">&lt;28ms Socket Latency</span>
-        </div>
-    </div>
-    """), unsafe_allow_html=True)
-    if st.button("Launch Studio 6: Live CCTV Studio →", key="btn_launch_s6", use_container_width=True):
-        st.switch_page("pages/6_Live_CCTV_Studio.py")
-
-# ------------------------------------------------------------------------------
-# DECK B: Adaptive Control & Corridor Coordination
-# ------------------------------------------------------------------------------
-with deck_col2:
-    st.markdown(sanitize_html("""
-    <div style="background: #0d121f; border-left: 3px solid #10b981; padding: 6px 12px; margin-bottom: 12px; border-radius: 0 6px 6px 0;">
-        <span style="font-size: 0.75rem; font-weight: 700; color: #34d399; text-transform: uppercase; letter-spacing: 0.08em;">
-            Deck B · Adaptive Control &amp; Corridor Coordination
-        </span>
-    </div>
-    """), unsafe_allow_html=True)
-
-    # Studio 2
-    st.markdown(sanitize_html("""
-    <div style="background: #111625; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 14px 16px; margin-bottom: 8px;">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
-            <span style="font-weight: 700; color: #ffffff; font-size: 0.95rem;">Studio 2 · Signal Timing Plan &amp; Optimization</span>
-            <span style="font-size: 0.68rem; padding: 2px 7px; border-radius: 4px; background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.25); font-family: monospace;">OPTIMIZATION</span>
-        </div>
-        <div style="font-size: 0.82rem; color: #94a3b8; line-height: 1.45; margin-bottom: 8px;">
-            Webster delay minimization formula, dynamic cycle length calculation, green split balancing, and 14-page certified thesis export.
-        </div>
-        <div style="display: flex; gap: 6px; font-size: 0.72rem; color: #cbd5e1; font-family: monospace;">
-            <span style="background: #182032; padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.06);">Webster Formulation</span>
-            <span style="background: #182032; padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.06);">HCM 2010</span>
-            <span style="background: #182032; padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.06);">14-Page PDF Thesis</span>
-        </div>
-    </div>
-    """), unsafe_allow_html=True)
-    if st.button("Launch Studio 2: Signal Timing Plan →", key="btn_launch_s2", use_container_width=True):
-        st.switch_page("pages/2_Signal_Plan.py")
-
-    st.markdown("<div style='height: 8px;'></div>", unsafe_allow_html=True)
-
-    # Studio 4
-    st.markdown(sanitize_html("""
-    <div style="background: #111625; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 14px 16px; margin-bottom: 8px;">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
-            <span style="font-weight: 700; color: #ffffff; font-size: 0.95rem;">Studio 4 · Deep RL Signal Control (Digital Twin)</span>
-            <span style="font-size: 0.68rem; padding: 2px 7px; border-radius: 4px; background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.25); font-family: monospace;">AI REINFORCEMENT</span>
-        </div>
-        <div style="font-size: 0.82rem; color: #94a3b8; line-height: 1.45; margin-bottom: 8px;">
-            Closed-loop SUMO co-simulation, PPO reinforcement learning policy playground, real-time reward tracking, and queue dissipation benchmarks.
-        </div>
-        <div style="display: flex; gap: 6px; font-size: 0.72rem; color: #cbd5e1; font-family: monospace;">
-            <span style="background: #182032; padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.06);">TraCI Co-Sim</span>
-            <span style="background: #182032; padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.06);">PPO Policy</span>
-            <span style="background: #182032; padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.06);">+57.6% Delay Reduction</span>
-        </div>
-    </div>
-    """), unsafe_allow_html=True)
-    if st.button("Launch Studio 4: RL Signal Control →", key="btn_launch_s4", use_container_width=True):
-        st.switch_page("pages/4_RL_Signal_Control.py")
-
-    st.markdown("<div style='height: 8px;'></div>", unsafe_allow_html=True)
-
-    # Studio 5
-    st.markdown(sanitize_html("""
-    <div style="background: #111625; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 14px 16px; margin-bottom: 8px;">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
-            <span style="font-weight: 700; color: #ffffff; font-size: 0.95rem;">Studio 5 · NEMA TS 2 Dual-Ring 8-Phase Studio</span>
-            <span style="font-size: 0.68rem; padding: 2px 7px; border-radius: 4px; background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.25); font-family: monospace;">SAFETY INTERLOCK</span>
-        </div>
-        <div style="font-size: 0.82rem; color: #94a3b8; line-height: 1.45; margin-bottom: 8px;">
-            Dual-ring 8-phase state machine with 4-barrier interlocks, deterministic yellow change + red clearance, and NEMA fail-safe watchdog.
-        </div>
-        <div style="display: flex; gap: 6px; font-size: 0.72rem; color: #cbd5e1; font-family: monospace;">
-            <span style="background: #182032; padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.06);">NEMA TS 2</span>
-            <span style="background: #182032; padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.06);">4 Barriers</span>
-            <span style="background: #182032; padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.06);">Fail-Safe Red Lock</span>
-        </div>
-    </div>
-    """), unsafe_allow_html=True)
-    if st.button("Launch Studio 5: NEMA 8-Phase Studio →", key="btn_launch_s5", use_container_width=True):
-        st.switch_page("pages/5_NEMA_8Phase_Studio.py")
-
-    st.markdown("<div style='height: 8px;'></div>", unsafe_allow_html=True)
-
-    # Studio 7
-    st.markdown(sanitize_html("""
-    <div style="background: #111625; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 14px 16px; margin-bottom: 8px;">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
-            <span style="font-weight: 700; color: #ffffff; font-size: 0.95rem;">Studio 7 · Arterial Corridor Coordination Studio</span>
-            <span style="font-size: 0.68rem; padding: 2px 7px; border-radius: 4px; background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.25); font-family: monospace;">ARTERIAL NET</span>
-        </div>
-        <div style="font-size: 0.82rem; color: #94a3b8; line-height: 1.45; margin-bottom: 8px;">
-            Robertson platoon dispersion co-simulation, Time-Space Diagram (TSD), green wave progression, and queue-clearing offsets across 3 nodes.
-        </div>
-        <div style="display: flex; gap: 6px; font-size: 0.72rem; color: #cbd5e1; font-family: monospace;">
-            <span style="background: #182032; padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.06);">Robertson F=0.447</span>
-            <span style="background: #182032; padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.06);">Time-Space CAD</span>
-            <span style="background: #182032; padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.06);">78.4% Stops Avoided</span>
-        </div>
-    </div>
-    """), unsafe_allow_html=True)
-    if st.button("Launch Studio 7: Corridor Coordination Studio →", key="btn_launch_s7", use_container_width=True):
-        st.switch_page("pages/7_Corridor_Coordination.py")
-
-st.divider()
-
-# ==============================================================================
-# 4. TIER 3: PRIMARY OPERATIONAL CENTERPIECE: ARTERIAL DIGITAL TWIN
-# ==============================================================================
-st.subheader("Arterial Corridor Operations · 850m Digital Twin")
-st.caption("Studio 7 Live Dynamic Preview: Microscopic co-simulation of Robertson's platoon dispersion, dynamic queue offset flushing, and NEMA TS 2 actuation across 3 coordinated junctions:")
+st.subheader("Live Adaptive Intersection Physics & Signal Control Simulator")
+st.caption("Interactive 4-Way Junction: Real-time Webster optimal split, Intelligent Driver Model (IDM) car-following, dilemma zone kinematics, dynamic sensor loops, and emergency preemption dispatch:")
 
 proto_static = config.ROOT / "app" / "static" / "prototype_apple_sleek.html"
 if proto_static.exists():
     proto_html = proto_static.read_text(encoding="utf-8")
-    components.html(proto_html, height=580, scrolling=False)
+    components.html(proto_html, height=660, scrolling=False)
 else:
-    st.info("Interactive arterial simulation module ready.")
+    st.info("Interactive adaptive intersection simulation module ready.")
 
 st.divider()
 
 # ==============================================================================
-# 5. TIER 4: SUBSYSTEM TECHNICAL DEEP-DIVE (DOMAIN-GROUPED INSPECTION TABS)
+# 4. TIER 3: MUNICIPAL COMMAND STUDIOS · ORDER OF OPERATIONS PIPELINE
 # ==============================================================================
-st.subheader("Subsystem Technical Architecture & Empirical Validation")
-st.caption("Explore underlying component configurations, geometric routing schemes, pipeline data flows, and validated SUMO micro-simulation benchmarks:")
-
-tab_vision, tab_topo, tab_arch, tab_benchmarks = st.tabs([
-    "Computer Vision & Edge Perception (Perception Engine)",
-    "Network Topologies & Lane Routing (Geometric Engine)",
-    "System Architecture & Pipeline (End-to-End Flow)",
-    "Micro-Simulation Benchmarks (SUMO Validation)",
-])
+st.subheader("Municipal Operations Consoles · Order of Operations")
+st.caption("Access the complete engineering lifecycle from field perception to adaptive signal timing and corridor coordination:")
 
 # ------------------------------------------------------------------------------
-# TAB 1: Computer Vision & Edge Perception
+# PHASE 1: Field Perception & Detection
 # ------------------------------------------------------------------------------
-with tab_vision:
+st.markdown(sanitize_html("""
+<div style="background: #0d121f; border-left: 3px solid #2563eb; padding: 6px 12px; margin: 12px 0 10px 0; border-radius: 0 6px 6px 0;">
+    <span style="font-size: 0.76rem; font-weight: 700; color: #60a5fa; text-transform: uppercase; letter-spacing: 0.08em;">
+        Phase 1 · Field Perception, Tracking &amp; Edge Surveillance
+    </span>
+</div>
+"""), unsafe_allow_html=True)
+
+p1_c1, p1_c2, p1_c3 = st.columns(3)
+
+with p1_c1:
+    st.markdown(sanitize_html("""
+    <div style="background: #111625; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 14px 16px; margin-bottom: 8px; min-height: 140px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+            <span style="font-weight: 700; color: #ffffff; font-size: 0.95rem;">Studio 1 · Video Analysis</span>
+            <span style="font-size: 0.68rem; padding: 2px 7px; border-radius: 4px; background: rgba(37, 99, 235, 0.15); color: #60a5fa; border: 1px solid rgba(96, 165, 250, 0.25); font-family: monospace;">EDGE CV</span>
+        </div>
+        <div style="font-size: 0.82rem; color: #94a3b8; line-height: 1.45; margin-bottom: 8px;">
+            YOLOv8 7-class inference, kinematic stopped-queue tracking (<5 km/h), IPM metric homography, and red-light enforcement.
+        </div>
+        <div style="display: flex; gap: 6px; font-size: 0.72rem; color: #cbd5e1; font-family: monospace;">
+            <span style="background: #182032; padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.06);">0.944 mAP</span>
+            <span style="background: #182032; padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.06);">ByteTrack</span>
+        </div>
+    </div>
+    """), unsafe_allow_html=True)
+    if st.button("Launch Studio 1 →", key="btn_launch_s1", type="primary", use_container_width=True):
+        st.switch_page("pages/1_Intersection_Analysis.py")
+
+with p1_c2:
+    st.markdown(sanitize_html("""
+    <div style="background: #111625; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 14px 16px; margin-bottom: 8px; min-height: 140px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+            <span style="font-weight: 700; color: #ffffff; font-size: 0.95rem;">Studio 3 · Models &amp; Metrics</span>
+            <span style="font-size: 0.68rem; padding: 2px 7px; border-radius: 4px; background: rgba(37, 99, 235, 0.15); color: #60a5fa; border: 1px solid rgba(96, 165, 250, 0.25); font-family: monospace;">EVALUATION</span>
+        </div>
+        <div style="font-size: 0.82rem; color: #94a3b8; line-height: 1.45; margin-bottom: 8px;">
+            Rigorous precision-recall curves, confusion matrices, and empirical validation comparing fine-tuned weights vs COCO baseline.
+        </div>
+        <div style="display: flex; gap: 6px; font-size: 0.72rem; color: #cbd5e1; font-family: monospace;">
+            <span style="background: #182032; padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.06);">805 Test Images</span>
+            <span style="background: #182032; padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.06);">PR Curves</span>
+        </div>
+    </div>
+    """), unsafe_allow_html=True)
+    if st.button("Launch Studio 3 →", key="btn_launch_s3", use_container_width=True):
+        st.switch_page("pages/3_Model_and_Metrics.py")
+
+with p1_c3:
+    st.markdown(sanitize_html("""
+    <div style="background: #111625; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 14px 16px; margin-bottom: 8px; min-height: 140px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+            <span style="font-weight: 700; color: #ffffff; font-size: 0.95rem;">Studio 6 · Live CCTV &amp; RTSP</span>
+            <span style="font-size: 0.68rem; padding: 2px 7px; border-radius: 4px; background: rgba(37, 99, 235, 0.15); color: #60a5fa; border: 1px solid rgba(96, 165, 250, 0.25); font-family: monospace;">SURVEILLANCE</span>
+        </div>
+        <div style="font-size: 0.82rem; color: #94a3b8; line-height: 1.45; margin-bottom: 8px;">
+            Multi-camera RTSP network ingestion, adaptive sampling stride control, live HUD telemetry, and manual emergency preemption.
+        </div>
+        <div style="display: flex; gap: 6px; font-size: 0.72rem; color: #cbd5e1; font-family: monospace;">
+            <span style="background: #182032; padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.06);">RTSP / H.264</span>
+            <span style="background: #182032; padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.06);">&lt;28ms Latency</span>
+        </div>
+    </div>
+    """), unsafe_allow_html=True)
+    if st.button("Launch Studio 6 →", key="btn_launch_s6", use_container_width=True):
+        st.switch_page("pages/6_Live_CCTV_Studio.py")
+
+# ------------------------------------------------------------------------------
+# PHASE 2: Adaptive Signal Optimization & Actuation
+# ------------------------------------------------------------------------------
+st.markdown(sanitize_html("""
+<div style="background: #0d121f; border-left: 3px solid #10b981; padding: 6px 12px; margin: 18px 0 10px 0; border-radius: 0 6px 6px 0;">
+    <span style="font-size: 0.76rem; font-weight: 700; color: #34d399; text-transform: uppercase; letter-spacing: 0.08em;">
+        Phase 2 · Adaptive Signal Timing Optimization, Reinforcement Learning &amp; NEMA Safety
+    </span>
+</div>
+"""), unsafe_allow_html=True)
+
+p2_c1, p2_c2, p2_c3 = st.columns(3)
+
+with p2_c1:
+    st.markdown(sanitize_html("""
+    <div style="background: #111625; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 14px 16px; margin-bottom: 8px; min-height: 140px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+            <span style="font-weight: 700; color: #ffffff; font-size: 0.95rem;">Studio 2 · Signal Timing Plan</span>
+            <span style="font-size: 0.68rem; padding: 2px 7px; border-radius: 4px; background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.25); font-family: monospace;">OPTIMIZATION</span>
+        </div>
+        <div style="font-size: 0.82rem; color: #94a3b8; line-height: 1.45; margin-bottom: 8px;">
+            Webster delay formula, dynamic cycle calculation, green split balancing, and 14-page certified Master Defense Thesis PDF.
+        </div>
+        <div style="display: flex; gap: 6px; font-size: 0.72rem; color: #cbd5e1; font-family: monospace;">
+            <span style="background: #182032; padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.06);">Webster C₀</span>
+            <span style="background: #182032; padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.06);">HCM 2010</span>
+        </div>
+    </div>
+    """), unsafe_allow_html=True)
+    if st.button("Launch Studio 2 →", key="btn_launch_s2", use_container_width=True):
+        st.switch_page("pages/2_Signal_Plan.py")
+
+with p2_c2:
+    st.markdown(sanitize_html("""
+    <div style="background: #111625; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 14px 16px; margin-bottom: 8px; min-height: 140px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+            <span style="font-weight: 700; color: #ffffff; font-size: 0.95rem;">Studio 4 · Deep RL Digital Twin</span>
+            <span style="font-size: 0.68rem; padding: 2px 7px; border-radius: 4px; background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.25); font-family: monospace;">AI CONTROL</span>
+        </div>
+        <div style="font-size: 0.82rem; color: #94a3b8; line-height: 1.45; margin-bottom: 8px;">
+            Closed-loop SUMO co-simulation, PPO policy evaluation playground, real-time reward tracking, and queue dissipation metrics.
+        </div>
+        <div style="display: flex; gap: 6px; font-size: 0.72rem; color: #cbd5e1; font-family: monospace;">
+            <span style="background: #182032; padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.06);">TraCI Co-Sim</span>
+            <span style="background: #182032; padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.06);">+57.6% Gain</span>
+        </div>
+    </div>
+    """), unsafe_allow_html=True)
+    if st.button("Launch Studio 4 →", key="btn_launch_s4", use_container_width=True):
+        st.switch_page("pages/4_RL_Signal_Control.py")
+
+with p2_c3:
+    st.markdown(sanitize_html("""
+    <div style="background: #111625; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 14px 16px; margin-bottom: 8px; min-height: 140px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+            <span style="font-weight: 700; color: #ffffff; font-size: 0.95rem;">Studio 5 · NEMA 8-Phase Studio</span>
+            <span style="font-size: 0.68rem; padding: 2px 7px; border-radius: 4px; background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.25); font-family: monospace;">SAFETY</span>
+        </div>
+        <div style="font-size: 0.82rem; color: #94a3b8; line-height: 1.45; margin-bottom: 8px;">
+            Dual-ring 8-phase state machine with 4-barrier interlocks, deterministic yellow change + red clearance, and fail-safe watchdog.
+        </div>
+        <div style="display: flex; gap: 6px; font-size: 0.72rem; color: #cbd5e1; font-family: monospace;">
+            <span style="background: #182032; padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.06);">NEMA TS 2</span>
+            <span style="background: #182032; padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.06);">4 Barriers</span>
+        </div>
+    </div>
+    """), unsafe_allow_html=True)
+    if st.button("Launch Studio 5 →", key="btn_launch_s5", use_container_width=True):
+        st.switch_page("pages/5_NEMA_8Phase_Studio.py")
+
+# ------------------------------------------------------------------------------
+# PHASE 3: Arterial Corridor Coordination
+# ------------------------------------------------------------------------------
+st.markdown(sanitize_html("""
+<div style="background: #0d121f; border-left: 3px solid #f59e0b; padding: 6px 12px; margin: 18px 0 10px 0; border-radius: 0 6px 6px 0;">
+    <span style="font-size: 0.76rem; font-weight: 700; color: #fbbf24; text-transform: uppercase; letter-spacing: 0.08em;">
+        Phase 3 · Arterial Corridor Multi-Intersection Coordination
+    </span>
+</div>
+"""), unsafe_allow_html=True)
+
+st.markdown(sanitize_html("""
+<div style="background: #111625; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 10px; padding: 16px 20px; margin-bottom: 10px;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+        <span style="font-weight: 700; color: #ffffff; font-size: 1.05rem;">Studio 7 · Arterial Corridor Green-Wave Coordination Studio</span>
+        <span style="font-size: 0.72rem; padding: 3px 9px; border-radius: 4px; background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid rgba(251, 191, 36, 0.3); font-family: monospace;">ARTERIAL NET</span>
+    </div>
+    <div style="font-size: 0.88rem; color: #94a3b8; line-height: 1.5; margin-bottom: 10px;">
+        Robertson platoon dispersion co-simulation, Time-Space Diagram (TSD) progression bands, dynamic queue-flushing offset decrements, and sequential emergency preemption across 3 coordinated junctions (North Gate, Central Plaza, South Boulevard).
+    </div>
+    <div style="display: flex; gap: 8px; font-size: 0.74rem; color: #cbd5e1; font-family: monospace;">
+        <span style="background: #182032; padding: 3px 8px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.06);">Robertson F=0.447</span>
+        <span style="background: #182032; padding: 3px 8px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.06);">Time-Space CAD</span>
+        <span style="background: #182032; padding: 3px 8px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.06);">78.4% Stops Avoided</span>
+        <span style="background: #182032; padding: 3px 8px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.06);">-34.2% Travel Time</span>
+    </div>
+</div>
+"""), unsafe_allow_html=True)
+if st.button("Launch Studio 7: Arterial Corridor Coordination Studio →", key="btn_launch_s7", type="primary", use_container_width=True):
+    st.switch_page("pages/7_Corridor_Coordination.py")
+
+st.divider()
+
+# ==============================================================================
+# 5. TIER 4: SUBSYSTEM TECHNICAL ARCHITECTURE & DEEP DIVES (ACCORDIONS)
+# ==============================================================================
+st.subheader("Subsystem Technical Architecture & Empirical Deep-Dives")
+st.caption("Deep engineering specifications, geometric routing schemes, pipeline data flows, and validated SUMO micro-simulation benchmarks folded into expandable consoles:")
+
+# Accordion 1: Perception Subsystem & Inspection Feeds
+with st.expander("🔍 Computer Vision & Edge Perception Subsystem Details", expanded=False):
     col_v1, col_v2 = st.columns([1.2, 1])
-
     with col_v1:
         st.markdown("##### Inspection Video Demonstration & Live HUD Overlay")
         annotated = list_annotated_videos()
@@ -385,10 +369,8 @@ with tab_vision:
             unsafe_allow_html=True,
         )
 
-# ------------------------------------------------------------------------------
-# TAB 2: Network Topologies & Lane Routing
-# ------------------------------------------------------------------------------
-with tab_topo:
+# Accordion 2: Geometric Intersection Topologies
+with st.expander("🗺️ Pre-Configured Geometric Intersection Topologies & Schemes", expanded=False):
     st.markdown("##### Pre-Configured Geometric Intersection Topologies")
     st.caption("Inspect geometric routing schemes, saturation flow rates, and stage assignments across typical municipal road designs:")
 
@@ -432,10 +414,8 @@ with tab_topo:
                 lane_badges.append(f"- **Phase {p.id}** ({label}): `{lanes} lane(s)` · Saturation Flow: `{lanes * config.SATURATION_FLOW:.0f} PCU/h`")
             st.markdown("**Phase & Approach Allocation:**\n" + "\n".join(lane_badges))
 
-# ------------------------------------------------------------------------------
-# TAB 3: System Architecture & Pipeline
-# ------------------------------------------------------------------------------
-with tab_arch:
+# Accordion 3: End-to-End System Architecture Pipeline
+with st.expander("📐 End-to-End System Architecture & Data Flow Pipeline", expanded=False):
     st.markdown(
         """
         ```mermaid
@@ -470,10 +450,8 @@ with tab_arch:
             """
         )
 
-# ------------------------------------------------------------------------------
-# TAB 4: Micro-Simulation Benchmarks
-# ------------------------------------------------------------------------------
-with tab_benchmarks:
+# Accordion 4: Micro-Simulation Benchmarks
+with st.expander("📊 Micro-Simulation Empirical Validation Benchmarks (SUMO)", expanded=False):
     st.markdown("**Validated Controller Comparison (SUMO Micro-Simulation):**")
     bench_data = [
         {"Controller Type": "Fixed-Time Baseline", "Normal Traffic Delay": "658.5 s/veh", "Stress Traffic Delay": "472.8 s/veh", "Efficiency Gain": "Baseline (0%)"},
@@ -483,9 +461,6 @@ with tab_benchmarks:
     st.dataframe(bench_data, width="stretch", hide_index=True)
     st.caption("Simulated under identical random seeds and volume demands in SUMO micro-simulation environment.")
 
-st.divider()
-
-# ==============================================================================
-# 6. MUNICIPAL ADVISORY FOOTER
-# ==============================================================================
-show_disclaimer()
+# Accordion 5: Municipal Advisory Disclaimer
+with st.expander("⚖️ Municipal Advisory Notice & Regulatory Safety Protocols", expanded=False):
+    show_disclaimer()

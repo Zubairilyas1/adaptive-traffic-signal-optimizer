@@ -1,369 +1,2191 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>OptiFlow ITS · Arterial Corridor Digital Twin</title>
-  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Adaptive Intersection Physics & Signal Control Simulator</title>
   <style>
-    body {
+    /* ==========================================================================
+       1. DESIGN TOKENS & STRICT PALETTE SYSTEM
+       ========================================================================== */
+    :root {
+      --crimson: #B0323A;
+      --crimson-glow: rgba(176, 50, 58, 0.55);
+      --sandstone: #F0D8C3;
+      --sandstone-soft: rgba(240, 216, 195, 0.85);
+      --sandstone-dim: rgba(240, 216, 195, 0.14);
+      --amber: #C87C0C;
+      --amber-glow: rgba(200, 124, 12, 0.55);
+      --charcoal: #2B3537;
+      --charcoal-deep: #1E2527;
+      --charcoal-glass: rgba(43, 53, 55, 0.78);
+      --misty: #8AA8AB;
+      --misty-soft: rgba(138, 168, 171, 0.24);
+      --misty-border: rgba(138, 168, 171, 0.32);
+
+      /* Harmonious Signal Go state calibrated to the Misty Blue / Charcoal palette */
+      --signal-go: #5FA89A;
+      --signal-go-glow: rgba(95, 168, 154, 0.55);
+
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, sans-serif;
+      --font-mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+      --radius-xl: 24px;
+      --radius-lg: 18px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+      --shadow-apple: 0 20px 50px rgba(15, 20, 22, 0.45), 0 1px 0 rgba(240, 216, 195, 0.12) inset;
+      --transition-spring: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    * {
+      box-sizing: border-box;
       margin: 0;
       padding: 0;
-      background-color: #090d16;
-      color: #f1f5f9;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background-color: var(--charcoal-deep);
+      color: var(--sandstone);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
       overflow: hidden;
     }
-    .matte-panel {
-      background: #111625;
-      border: 1px solid rgba(255, 255, 255, 0.08);
+
+    /* ==========================================================================
+       2. LAYOUT ARCHITECTURE (DESKTOP SPLIT-VIEW & MOBILE STACKED)
+       ========================================================================== */
+    .app-shell {
+      display: grid;
+      grid-template-columns: 1fr 400px;
+      height: 100vh;
+      width: 100%;
+      background: radial-gradient(circle at 20% 15%, rgba(138, 168, 171, 0.14), transparent 55%),
+                  radial-gradient(circle at 85% 85%, rgba(176, 50, 58, 0.12), transparent 50%),
+                  var(--charcoal-deep);
+      overflow: hidden;
+    }
+
+    /* Left Viewport: Interactive Physics Canvas & Floating HUD */
+    .simulation-stage {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      overflow: hidden;
+      border-right: 1px solid var(--misty-border);
+    }
+
+    #simCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Floating Top Glass Bar inside Canvas */
+    .stage-hud-top {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .glass-pill {
+      pointer-events: auto;
+      background: rgba(30, 37, 39, 0.85);
+      backdrop-filter: blur(22px) saturate(160%);
+      -webkit-backdrop-filter: blur(22px) saturate(160%);
+      border: 1px solid var(--misty-border);
+      border-radius: 999px;
+      padding: 6px 14px;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.32);
+    }
+
+    .brand-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--amber);
+      box-shadow: 0 0 12px var(--amber);
+      animation: pulseDot 2.2s infinite ease-in-out;
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.35); opacity: 0.75; }
+    }
+
+    .hud-title {
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: var(--sandstone);
+    }
+
+    .hud-subtitle {
+      font-size: 10.5px;
+      color: var(--misty);
+      font-family: var(--font-mono);
+    }
+
+    /* Palette Swatch Legend Badge */
+    .palette-strip {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .swatch-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      cursor: pointer;
+      transition: transform 0.2s var(--transition-spring);
+    }
+    .swatch-dot:hover {
+      transform: scale(1.35);
+    }
+
+    /* Floating Bottom Telemetry Overlay Controls */
+    .stage-hud-bottom {
+      position: absolute;
+      bottom: 12px;
+      left: 12px;
+      right: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .overlay-toggles {
+      pointer-events: auto;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      background: rgba(30, 37, 39, 0.85);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      padding: 4px 6px;
+      border-radius: 12px;
+      border: 1px solid var(--misty-border);
+    }
+
+    .chip-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--misty);
+      font-family: var(--font-sans);
+      font-size: 11px;
+      font-weight: 500;
+      padding: 4px 9px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.22s var(--transition-spring);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .chip-btn:hover {
+      color: var(--sandstone);
+      background: rgba(138, 168, 171, 0.12);
+    }
+
+    .chip-btn.active {
+      background: var(--sandstone);
+      color: var(--charcoal-deep);
+      font-weight: 600;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+    }
+
+    /* Emergency Alert Banner */
+    .emergency-banner {
+      position: absolute;
+      top: 60px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-16px);
+      opacity: 0;
+      pointer-events: none;
+      background: rgba(176, 50, 58, 0.94);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--sandstone);
+      color: var(--sandstone);
+      padding: 6px 16px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 12px 30px var(--crimson-glow);
+      transition: all 0.35s var(--transition-spring);
+      z-index: 15;
+    }
+
+    .emergency-banner.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* ==========================================================================
+       3. RIGHT CONTROL & TELEMETRY INSPECTOR PANEL (APPLE GLASSMORPHISM)
+       ========================================================================== */
+    .inspector-panel {
+      background: rgba(30, 37, 39, 0.94);
+      backdrop-filter: blur(30px);
+      -webkit-backdrop-filter: blur(30px);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow-y: auto;
+      height: 100%;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .panel-header h1 {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      color: var(--sandstone);
+      line-height: 1.2;
+    }
+
+    .panel-header p {
+      font-size: 11px;
+      color: var(--misty);
+      margin-top: 2px;
+      line-height: 1.35;
+    }
+
+    /* Apple Segmented Control */
+    .segmented-control {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      background: var(--charcoal-deep);
+      padding: 3px;
       border-radius: 10px;
+      border: 1px solid var(--misty-border);
     }
-    .slider-fluid {
-      accent-color: #2563eb;
+
+    .seg-btn {
+      position: relative;
+      z-index: 2;
+      background: transparent;
+      border: none;
+      color: var(--misty);
+      font-family: var(--font-sans);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 6px 4px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: color 0.25s ease;
     }
-    ::-webkit-scrollbar { display: none; }
+
+    .seg-btn.active {
+      color: var(--charcoal-deep);
+    }
+
+    .seg-indicator {
+      position: absolute;
+      top: 3px;
+      bottom: 3px;
+      left: 3px;
+      width: calc((100% - 6px) / 3);
+      background: var(--sandstone);
+      border-radius: 8px;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
+      transition: transform 0.32s var(--transition-spring);
+      z-index: 1;
+    }
+
+    /* Card Containers */
+    .glass-card {
+      background: linear-gradient(165deg, rgba(43, 53, 55, 0.85), rgba(30, 37, 39, 0.92));
+      border: 1px solid var(--misty-border);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .card-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--misty);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .badge-live {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(138, 168, 171, 0.16);
+      color: var(--sandstone);
+      border: 1px solid rgba(138, 168, 171, 0.3);
+    }
+
+    /* Signal Housing & Live Phase Ring */
+    .signal-status-grid {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .approach-box {
+      background: rgba(24, 30, 32, 0.65);
+      border: 1px solid rgba(138, 168, 171, 0.2);
+      border-radius: var(--radius-sm);
+      padding: 8px 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      transition: border-color 0.3s ease;
+    }
+
+    .approach-box.active-green {
+      border-color: var(--signal-go);
+      box-shadow: 0 0 16px rgba(95, 168, 154, 0.14);
+    }
+
+    .approach-box.active-amber {
+      border-color: var(--amber);
+      box-shadow: 0 0 16px rgba(200, 124, 12, 0.18);
+    }
+
+    .approach-label {
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--sandstone);
+      letter-spacing: 0.02em;
+    }
+
+    .traffic-housing {
+      display: flex;
+      gap: 5px;
+      background: #171D1E;
+      padding: 4px 7px;
+      border-radius: 999px;
+      border: 1px solid rgba(138, 168, 171, 0.25);
+    }
+
+    .bulb {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.08);
+      transition: all 0.2s ease;
+    }
+
+    .bulb.red.on {
+      background: var(--crimson);
+      box-shadow: 0 0 10px var(--crimson), 0 0 3px #ff7b84;
+    }
+
+    .bulb.amber.on {
+      background: var(--amber);
+      box-shadow: 0 0 10px var(--amber), 0 0 3px #ffd085;
+    }
+
+    .bulb.green.on {
+      background: var(--signal-go);
+      box-shadow: 0 0 10px var(--signal-go), 0 0 3px #a8f5e5;
+    }
+
+    .queue-readout {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--misty);
+    }
+
+    .queue-readout strong {
+      color: var(--sandstone);
+    }
+
+    /* Circular SVG Phase Timer */
+    .phase-ring-wrap {
+      position: relative;
+      width: 64px;
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .phase-ring-wrap svg {
+      transform: rotate(-90deg);
+      width: 64px;
+      height: 64px;
+    }
+
+    .ring-bg {
+      fill: none;
+      stroke: rgba(138, 168, 171, 0.18);
+      stroke-width: 5;
+    }
+
+    .ring-progress {
+      fill: none;
+      stroke: var(--amber);
+      stroke-width: 5;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 0.1s linear, stroke 0.3s ease;
+    }
+
+    .ring-center {
+      position: absolute;
+      text-align: center;
+    }
+
+    .ring-time {
+      font-family: var(--font-mono);
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--sandstone);
+      line-height: 1;
+    }
+
+    .ring-unit {
+      font-size: 8px;
+      text-transform: uppercase;
+      color: var(--misty);
+      margin-top: 1px;
+      letter-spacing: 0.05em;
+    }
+
+    /* Manual Phase Trigger Row */
+    .manual-controls {
+      display: none;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(138, 168, 171, 0.18);
+    }
+
+    .manual-controls.visible {
+      display: grid;
+    }
+
+    /* Action Buttons */
+    .btn-action {
+      border: none;
+      border-radius: var(--radius-sm);
+      padding: 8px 12px;
+      font-family: var(--font-sans);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.18s var(--transition-spring), box-shadow 0.2s ease, filter 0.2s ease;
+    }
+
+    .btn-action:active {
+      transform: scale(0.97);
+    }
+
+    .btn-emergency {
+      width: 100%;
+      background: linear-gradient(135deg, var(--crimson), #8E232A);
+      color: var(--sandstone);
+      border: 1px solid rgba(240, 216, 195, 0.28);
+      box-shadow: 0 6px 16px rgba(176, 50, 58, 0.35);
+    }
+
+    .btn-emergency:hover {
+      filter: brightness(1.08);
+      box-shadow: 0 8px 20px rgba(176, 50, 58, 0.5);
+    }
+
+    .btn-secondary {
+      background: rgba(138, 168, 171, 0.16);
+      color: var(--sandstone);
+      border: 1px solid var(--misty-border);
+    }
+
+    .btn-secondary:hover {
+      background: rgba(138, 168, 171, 0.26);
+    }
+
+    /* Custom Apple-Style Range Sliders */
+    .slider-group {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .slider-item {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .slider-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11.5px;
+    }
+
+    .slider-label {
+      color: var(--sandstone);
+      font-weight: 500;
+    }
+
+    .slider-val {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--amber);
+      background: rgba(200, 124, 12, 0.14);
+      padding: 1px 6px;
+      border-radius: 4px;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(138, 168, 171, 0.22);
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: var(--sandstone);
+      border: 2px solid var(--charcoal-deep);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: var(--sandstone);
+      border: 2px solid var(--charcoal-deep);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+      cursor: pointer;
+    }
+
+    /* Telemetry KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .kpi-box {
+      background: rgba(24, 30, 32, 0.65);
+      border: 1px solid rgba(138, 168, 171, 0.18);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+    }
+
+    .kpi-label {
+      font-size: 9.5px;
+      color: var(--misty);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .kpi-value {
+      font-family: var(--font-mono);
+      font-size: 14.5px;
+      font-weight: 700;
+      color: var(--sandstone);
+      margin-top: 2px;
+    }
+
+    .kpi-sub {
+      font-size: 9.5px;
+      color: var(--amber);
+      margin-top: 1px;
+      font-family: var(--font-mono);
+    }
+
+    /* Mathematical Formula Strip */
+    .formula-box {
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      background: rgba(240, 216, 195, 0.06);
+      border: 1px dashed rgba(240, 216, 195, 0.25);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--sandstone-soft);
+      line-height: 1.45;
+    }
+
+    .formula-box span.highlight {
+      color: var(--amber);
+      font-weight: 600;
+    }
+
+    /* Sparkline Canvas Container */
+    .chart-wrap {
+      margin-top: 8px;
+      background: rgba(20, 25, 27, 0.75);
+      border: 1px solid rgba(138, 168, 171, 0.2);
+      border-radius: var(--radius-sm);
+      padding: 8px;
+    }
+
+    .chart-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 10px;
+      color: var(--misty);
+      margin-bottom: 4px;
+    }
+
+    .legend-inline {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 9.5px;
+    }
+
+    .legend-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      margin-right: 3px;
+    }
+
+    #sparklineCanvas {
+      width: 100%;
+      height: 60px;
+      display: block;
+    }
+
+    /* ==========================================================================
+       4. RESPONSIVE BREAKPOINTS (TABLET & MOBILE STACKED)
+       ========================================================================== */
+    @media (max-width: 960px) {
+      .app-shell {
+        grid-template-columns: 1fr;
+        height: auto;
+        overflow-y: auto;
+      }
+
+      .simulation-stage {
+        height: 480px;
+        border-right: none;
+        border-bottom: 1px solid var(--misty-border);
+      }
+
+      .inspector-panel {
+        height: auto;
+        padding: 14px;
+      }
+    }
   </style>
 </head>
-<body class="p-2 select-none">
+<body>
+  <div class="app-shell">
+    <!-- ======================================================================
+         LEFT VIEWPORT: INTERACTIVE INTERSECTION PHYSICS CANVAS
+         ====================================================================== -->
+    <section class="simulation-stage" aria-label="Intersection Physics Canvas">
+      <!-- Top Glass HUD -->
+      <div class="stage-hud-top">
+        <div class="glass-pill">
+          <span class="brand-dot" id="hudStatusDot"></span>
+          <div>
+            <div class="hud-title">OptiFlow Adaptive Physics Engine</div>
+            <div class="hud-subtitle" id="hudPhysicsSummary">IDM Car-Following • Webster Optimal Split</div>
+          </div>
+        </div>
 
-  <!-- Interactive Digital Twin Root Container -->
-  <div class="matte-panel p-3.5 flex flex-col gap-2.5">
-    
-    <!-- Zone 1: Control & Operational Parameter Strip -->
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2.5 border-b border-white/10">
+        <div class="glass-pill" title="Muted Precision Palette">
+          <span style="font-size:10px; color:var(--misty); font-weight:600;">PALETTE</span>
+          <div class="palette-strip">
+            <span class="swatch-dot" style="background:#B0323A;" title="Stoplight Red"></span>
+            <span class="swatch-dot" style="background:#F0D8C3;" title="Sandstone"></span>
+            <span class="swatch-dot" style="background:#C87C0C;" title="Amber"></span>
+            <span class="swatch-dot" style="background:#2B3537;" title="Charcoal"></span>
+            <span class="swatch-dot" style="background:#8AA8AB;" title="Misty Blue"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Emergency Preemption Alert Banner -->
+      <div class="emergency-banner" id="emergencyBanner">
+        <span>🚨</span>
+        <span id="emergencyText">EMERGENCY PREEMPTION ACTIVE — CLEARING CORRIDOR</span>
+      </div>
+
+      <!-- Main Simulation Canvas -->
+      <canvas id="simCanvas"></canvas>
+
+      <!-- Bottom Telemetry Overlay Controls -->
+      <div class="stage-hud-bottom">
+        <div class="overlay-toggles" role="group" aria-label="Physics Visual Overlays">
+          <button class="chip-btn active" id="toggleStoppingDist" type="button">
+            <span>Stopping Distance d = v²/2a</span>
+          </button>
+          <button class="chip-btn active" id="toggleDilemmaZone" type="button">
+            <span>Dilemma Zone Xc</span>
+          </button>
+          <button class="chip-btn active" id="toggleSensors" type="button">
+            <span>Inductive Loops</span>
+          </button>
+          <button class="chip-btn" id="toggleTelemetryTags" type="button">
+            <span>Velocity Vectors</span>
+          </button>
+        </div>
+
+        <div class="glass-pill" style="padding: 4px 10px;">
+          <span style="font-size:10.5px; font-family:var(--font-mono); color:var(--sandstone);" id="simClockHud">SIM 1.0× | 60 FPS</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================================================================
+         RIGHT SIDEBAR: APPLE GLASSMORPHIC CONTROL & TELEMETRY INSPECTOR
+         ====================================================================== -->
+    <aside class="inspector-panel">
+      <div class="panel-header">
+        <div>
+          <h1>Adaptive Signal Control</h1>
+          <p>Real-time Webster optimization, IDM longitudinal kinematics &amp; dilemma zone safety.</p>
+        </div>
+      </div>
+
+      <!-- Mode Switcher (Apple Segmented Control) -->
       <div>
-        <div class="flex items-center gap-2">
-          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-          <span class="font-bold text-sm tracking-tight text-white">850m Arterial Corridor Digital Twin</span>
-          <span class="text-[11px] font-mono text-slate-400 bg-[#182032] px-2 py-0.5 rounded border border-white/10">3 Synchronized Nodes</span>
-        </div>
-        <p class="text-[11px] text-slate-400 mt-0.5">Microscopic platoon progression with Robertson dispersion smoothing &amp; NEMA TS 2 actuation.</p>
-      </div>
-
-      <!-- Controls Group -->
-      <div class="flex flex-wrap items-center gap-2">
-        <div class="flex items-center gap-2 bg-[#0d121f] px-2.5 py-1 rounded-lg border border-white/10">
-          <label class="text-[11px] font-semibold text-slate-300">Design Speed:</label>
-          <input type="range" id="speedSlider" min="30" max="60" value="45" step="5" class="w-16 slider-fluid" oninput="updateSpeed(this.value)">
-          <span class="text-[11px] font-mono font-bold text-blue-400" id="speedVal">45 km/h</span>
-        </div>
-
-        <div class="flex items-center gap-2 bg-[#0d121f] px-2.5 py-1 rounded-lg border border-white/10">
-          <label class="text-[11px] font-semibold text-slate-300">Queue Depth:</label>
-          <input type="range" id="queueSlider" min="0" max="50" value="15" step="5" class="w-16 slider-fluid" oninput="updateQueue(this.value)">
-          <span class="text-[11px] font-mono font-bold text-amber-400" id="queueVal">15m</span>
-        </div>
-
-        <button onclick="toggleAnimation()" id="playPauseBtn" class="bg-[#182032] hover:bg-[#202b42] text-white px-2.5 py-1 rounded-lg text-xs font-semibold transition-all border border-white/10 active:scale-95">
-          <span id="playIcon">❚❚</span> <span id="playText">Pause</span>
-        </button>
-
-        <button onclick="triggerEmergencyWave()" class="bg-amber-600 hover:bg-amber-500 text-white font-semibold px-2.5 py-1 rounded-lg text-xs shadow-sm transition-all active:scale-95">
-          Dispatch Preemption
-        </button>
-      </div>
-    </div>
-
-    <!-- Zone 2: Live Arterial Simulation Viewport (Canvas) -->
-    <div class="relative w-full h-[250px] bg-[#0c101c] rounded-xl overflow-hidden border border-white/5">
-      <canvas id="corridorCanvas" class="w-full h-full block"></canvas>
-      
-      <!-- Live HUD Overlay Ticker -->
-      <div class="absolute bottom-2.5 left-3 right-3 flex items-center justify-between text-[11px] pointer-events-none">
-        <div class="flex items-center gap-2">
-          <span class="px-2 py-0.5 rounded bg-[#090d16]/95 border border-white/10 text-slate-300 font-mono">
-            Cycle Time: <b class="text-white" id="hud-time">0.0s</b> / 90.0s
-          </span>
-          <span class="px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 font-mono" id="hud-state">
-            GREEN WAVE ACTIVE
-          </span>
-        </div>
-        <div class="px-2 py-0.5 rounded bg-[#090d16]/95 border border-white/10 text-slate-400 font-mono">
-          Robertson Dispersion: <b class="text-blue-300">F = 0.447</b>
+        <div class="segmented-control" role="tablist" aria-label="Signal Control Mode">
+          <div class="seg-indicator" id="segIndicator"></div>
+          <button class="seg-btn active" data-mode="adaptive" role="tab" aria-selected="true">Adaptive AI</button>
+          <button class="seg-btn" data-mode="fixed" role="tab" aria-selected="false">Fixed-Time</button>
+          <button class="seg-btn" data-mode="manual" role="tab" aria-selected="false">Manual</button>
         </div>
       </div>
-    </div>
 
-    <!-- Zone 3: Grouped Junction Telemetry Row (Direct Relationship to Canvas) -->
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
-      <!-- Junction 1 -->
-      <div class="bg-[#0c101c] rounded-lg p-2.5 border border-white/10 flex items-center justify-between">
-        <div class="flex items-center gap-2.5">
-          <div class="w-2.5 h-2.5 rounded-full bg-emerald-400" id="j1-lamp"></div>
-          <div>
-            <div class="text-xs font-bold text-white">Junction 1 · North Gate</div>
-            <div class="text-[11px] text-slate-400">Position: 850m · Offset: 0.0s</div>
+      <!-- Live Signal State & Phase Ring Card -->
+      <div class="glass-card">
+        <div class="card-header">
+          <span class="card-title">Signal Phase &amp; Loop Telemetry</span>
+          <span class="badge-live" id="phaseStateBadge">PHASE 1 • NS GREEN</span>
+        </div>
+
+        <div class="signal-status-grid">
+          <!-- North-South Approach -->
+          <div class="approach-box active-green" id="boxNS">
+            <span class="approach-label">NORTH – SOUTH</span>
+            <div class="traffic-housing">
+              <span class="bulb red" id="nsRed"></span>
+              <span class="bulb amber" id="nsAmber"></span>
+              <span class="bulb green on" id="nsGreen"></span>
+            </div>
+            <div class="queue-readout">Queue: <strong id="nsQueueCount">0</strong> veh</div>
+          </div>
+
+          <!-- Circular Phase Countdown Ring -->
+          <div class="phase-ring-wrap" title="Remaining Phase Time">
+            <svg viewBox="0 0 80 80">
+              <circle class="ring-bg" cx="40" cy="40" r="33"></circle>
+              <circle class="ring-progress" id="phaseRingCircle" cx="40" cy="40" r="33"
+                      stroke-dasharray="207.35" stroke-dashoffset="0"></circle>
+            </svg>
+            <div class="ring-center">
+              <div class="ring-time" id="phaseTimerText">18.0</div>
+              <div class="ring-unit">SEC</div>
+            </div>
+          </div>
+
+          <!-- East-West Approach -->
+          <div class="approach-box" id="boxEW">
+            <span class="approach-label">EAST – WEST</span>
+            <div class="traffic-housing">
+              <span class="bulb red on" id="ewRed"></span>
+              <span class="bulb amber" id="ewAmber"></span>
+              <span class="bulb green" id="ewGreen"></span>
+            </div>
+            <div class="queue-readout">Queue: <strong id="ewQueueCount">0</strong> veh</div>
           </div>
         </div>
-        <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20" id="j1-badge">GREEN</span>
+
+        <!-- Manual Override Controls -->
+        <div class="manual-controls" id="manualControls">
+          <button class="btn-action btn-secondary" id="btnForceNS" type="button">Force NS Green</button>
+          <button class="btn-action btn-secondary" id="btnForceEW" type="button">Force EW Green</button>
+        </div>
+
+        <!-- Emergency Preemption Trigger -->
+        <div style="margin-top: 10px;">
+          <button class="btn-action btn-emergency" id="btnEmergency" type="button">
+            <span>🚨 Dispatch Emergency Priority Vehicle</span>
+          </button>
+        </div>
       </div>
 
-      <!-- Junction 2 -->
-      <div class="bg-[#0c101c] rounded-lg p-2.5 border border-white/10 flex items-center justify-between">
-        <div class="flex items-center gap-2.5">
-          <div class="w-2.5 h-2.5 rounded-full bg-emerald-400" id="j2-lamp"></div>
-          <div>
-            <div class="text-xs font-bold text-white">Junction 2 · Central Plaza</div>
-            <div class="text-[11px] text-slate-400">Position: 450m · Offset: 32.0s</div>
+      <!-- Traffic Demand & Kinematics Parameters Card -->
+      <div class="glass-card">
+        <div class="card-header">
+          <span class="card-title">Arrival Rates &amp; Physics</span>
+          <button class="chip-btn" id="btnResetDefaults" type="button" style="padding:2px 6px; font-size:10px;">Reset</button>
+        </div>
+
+        <div class="slider-group">
+          <div class="slider-item">
+            <div class="slider-meta">
+              <span class="slider-label">North-South Arrival Rate (λ<sub>NS</sub>)</span>
+              <span class="slider-val" id="valNsRate">720 veh/hr</span>
+            </div>
+            <input type="range" id="sliderNsRate" min="120" max="1600" step="40" value="720" />
+          </div>
+
+          <div class="slider-item">
+            <div class="slider-meta">
+              <span class="slider-label">East-West Arrival Rate (λ<sub>EW</sub>)</span>
+              <span class="slider-val" id="valEwRate">360 veh/hr</span>
+            </div>
+            <input type="range" id="sliderEwRate" min="120" max="1600" step="40" value="360" />
+          </div>
+
+          <div class="slider-item">
+            <div class="slider-meta">
+              <span class="slider-label">Desired Speed Limit (v<sub>0</sub>)</span>
+              <span class="slider-val" id="valSpeedLimit">50 km/h</span>
+            </div>
+            <input type="range" id="sliderSpeedLimit" min="30" max="80" step="5" value="50" />
+          </div>
+
+          <div class="slider-item">
+            <div class="slider-meta">
+              <span class="slider-label">Road Friction / Braking (μ · g)</span>
+              <span class="slider-val" id="valFriction">0.75 μ (Dry)</span>
+            </div>
+            <input type="range" id="sliderFriction" min="0.35" max="0.90" step="0.05" value="0.75" />
           </div>
         </div>
-        <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20" id="j2-badge">GREEN</span>
       </div>
 
-      <!-- Junction 3 -->
-      <div class="bg-[#0c101c] rounded-lg p-2.5 border border-white/10 flex items-center justify-between">
-        <div class="flex items-center gap-2.5">
-          <div class="w-2.5 h-2.5 rounded-full bg-emerald-400" id="j3-lamp"></div>
-          <div>
-            <div class="text-xs font-bold text-white">Junction 3 · South Boulevard</div>
-            <div class="text-[11px] text-slate-400">Position: 0m · Offset: 68.0s</div>
+      <!-- Webster Optimization & Kinematics Telemetry Card -->
+      <div class="glass-card">
+        <div class="card-header">
+          <span class="card-title">Mathematical &amp; Physics Telemetry</span>
+          <span class="badge-live" id="websterStatus">WEBSTER OPTIMAL</span>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-box">
+            <div class="kpi-label">Optimal Cycle (C₀)</div>
+            <div class="kpi-value" id="kpiCycle">42.5 s</div>
+            <div class="kpi-sub" id="kpiSplitRatio">Split: 64% NS / 36% EW</div>
+          </div>
+
+          <div class="kpi-box">
+            <div class="kpi-label">Avg Control Delay</div>
+            <div class="kpi-value" id="kpiAvgDelay">11.4 s</div>
+            <div class="kpi-sub" id="kpiDelayDelta">-38% vs Fixed Cycle</div>
+          </div>
+
+          <div class="kpi-box">
+            <div class="kpi-label">Dilemma Boundary (X<sub>c</sub>)</div>
+            <div class="kpi-value" id="kpiDilemmaDist">32.8 m</div>
+            <div class="kpi-sub" id="kpiStoppingDist">Stop d = 18.9 m</div>
+          </div>
+
+          <div class="kpi-box">
+            <div class="kpi-label">Throughput</div>
+            <div class="kpi-value" id="kpiThroughput">18.0 /m</div>
+            <div class="kpi-sub" id="kpiTotalCleared">Cleared: 0 veh</div>
           </div>
         </div>
-        <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20" id="j3-badge">GREEN</span>
-      </div>
-    </div>
 
-    <!-- Zone 4: Integrated Platoon Performance Strip -->
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-2 pt-1">
-      <div class="bg-[#0c101c] rounded-lg p-2.5 border border-white/10">
-        <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Stops Avoided</div>
-        <div class="text-lg font-bold text-emerald-400 font-mono" id="metric-stops">78.4%</div>
-        <div class="text-[10px] text-slate-400">+91.7% vs Fixed-Time</div>
-      </div>
-      <div class="bg-[#0c101c] rounded-lg p-2.5 border border-white/10">
-        <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Bandwidth Window</div>
-        <div class="text-lg font-bold text-blue-400 font-mono" id="metric-band">40.5 s</div>
-        <div class="text-[10px] text-slate-400">45.0% Cycle Ratio</div>
-      </div>
-      <div class="bg-[#0c101c] rounded-lg p-2.5 border border-white/10">
-        <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Travel Time Delta</div>
-        <div class="text-lg font-bold text-sky-400 font-mono" id="metric-delay">-34.2%</div>
-        <div class="text-[10px] text-slate-400">44.8 km/h Mean Vel</div>
-      </div>
-      <div class="bg-[#0c101c] rounded-lg p-2.5 border border-white/10">
-        <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Clearance Latency</div>
-        <div class="text-lg font-bold text-slate-200 font-mono" id="metric-latency">&lt;28 ms</div>
-        <div class="text-[10px] text-slate-400">Zero Socket Drift</div>
-      </div>
-    </div>
+        <!-- Live Equation Telemetry -->
+        <div class="formula-box" id="liveFormulaBox">
+          <div>Webster: <span class="highlight">C₀ = (1.5L + 5) / (1 - Y)</span></div>
+          <div>Dilemma: <span class="highlight">Xc = v·tᵣ + v²/(2·μ·g)</span></div>
+          <div id="dynamicMathLine">Y = y_NS + y_EW = 0.42 | g_NS = 22.4s, g_EW = 12.1s</div>
+        </div>
 
+        <!-- Rolling Average Wait Time Sparkline -->
+        <div class="chart-wrap">
+          <div class="chart-header">
+            <span>Avg Queue Wait Time (s)</span>
+            <div class="legend-inline">
+              <span><i class="legend-dot" style="background:var(--amber);"></i>Active</span>
+              <span><i class="legend-dot" style="background:var(--misty);"></i>Fixed Ref</span>
+            </div>
+          </div>
+          <canvas id="sparklineCanvas"></canvas>
+        </div>
+      </div>
+    </aside>
   </div>
 
-  <!-- Interactive Digital Twin Simulation Script -->
+  <!-- ========================================================================
+       5. COMPLETE PHYSICS ENGINE, WEBSTER OPTIMIZER & CANVAS RENDERER
+       ======================================================================== -->
   <script>
-    const canvas = document.getElementById('corridorCanvas');
-    const ctx = canvas.getContext('2d');
+    (() => {
+      'use strict';
 
-    function resizeCanvas() {
-      const rect = canvas.getBoundingClientRect();
-      canvas.width = rect.width * window.devicePixelRatio;
-      canvas.height = rect.height * window.devicePixelRatio;
-      ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
-    }
-    resizeCanvas();
-    window.addEventListener('resize', resizeCanvas);
+      /* ----------------------------------------------------------------------
+         A. STRICT COLOR PALETTE CONSTANTS
+         ---------------------------------------------------------------------- */
+      const PALETTE = {
+        crimson: '#B0323A',
+        sandstone: '#F0D8C3',
+        amber: '#C87C0C',
+        charcoal: '#2B3537',
+        charcoalDeep: '#1E2527',
+        misty: '#8AA8AB',
+        signalGo: '#5FA89A'
+      };
 
-    let isPlaying = true;
-    let simTime = 0.0;
-    const cycleTime = 90.0;
-    let progSpeedKmh = 45.0;
-    let queueOffset = 15.0;
-    let isPreempting = false;
-    let preemptTime = 0.0;
+      /* ----------------------------------------------------------------------
+         B. PHYSICAL CONSTANTS & REAL-WORLD SCALE
+         1 meter = 7.5 pixels at 1.0x zoom (standard 3.7m lane = ~28px)
+         ---------------------------------------------------------------------- */
+      const METERS_TO_PX = 7.5;
+      const LANE_WIDTH_M = 3.8;
+      const INTERSECTION_HALF_M = LANE_WIDTH_M * 2.2;
+      const GRAVITY = 9.81;
+      const REACTION_TIME = 1.15;
+      const SATURATION_FLOW_VEH_HR = 1900;
+      const LOST_TIME_PER_PHASE = 4.0;
 
-    const vehicles = [];
-    const numVehicles = 22;
-    for (let i = 0; i < numVehicles; i++) {
-      vehicles.push({
-        id: i,
-        y: Math.random() * 850,
-        lane: Math.floor(Math.random() * 2),
-        speed: 12.5 + (Math.random() - 0.5) * 1.5,
-        type: Math.random() > 0.8 ? 'bus' : Math.random() > 0.6 ? 'bike' : 'car',
-        stopped: false,
-      });
-    }
+      /* ----------------------------------------------------------------------
+         C. SIMULATION STATE & PARAMETERS
+         ---------------------------------------------------------------------- */
+      const state = {
+        mode: 'adaptive',
+        nsArrivalRate: 720,
+        ewArrivalRate: 360,
+        speedLimitKmh: 50,
+        frictionCoeff: 0.75,
 
-    function updateSpeed(val) {
-      progSpeedKmh = parseFloat(val);
-      document.getElementById('speedVal').innerText = val + ' km/h';
-      document.getElementById('metric-delay').innerText = '-' + (25 + val * 0.2).toFixed(1) + '%';
-    }
+        phase: 'NS_GREEN',
+        phaseTimer: 18.0,
+        phaseDuration: 18.0,
+        minGreen: 8.0,
+        maxGreen: 42.0,
+        amberDuration: 3.5,
+        allRedDuration: 1.2,
 
-    function updateQueue(val) {
-      queueOffset = parseFloat(val);
-      document.getElementById('queueVal').innerText = val + 'm';
-    }
+        websterCycle: 42.0,
+        websterGreenNS: 22.0,
+        websterGreenEW: 12.0,
+        flowRatioY: 0.40,
 
-    function toggleAnimation() {
-      isPlaying = !isPlaying;
-      document.getElementById('playIcon').innerText = isPlaying ? '❚❚' : '▶';
-      document.getElementById('playText').innerText = isPlaying ? 'Pause' : 'Resume';
-    }
+        emergencyActive: false,
+        emergencyAxis: null,
 
-    function triggerEmergencyWave() {
-      isPreempting = true;
-      preemptTime = 12.0;
-      document.getElementById('hud-state').innerText = 'EMERGENCY PREEMPTION ACTIVE';
-      document.getElementById('hud-state').className = 'px-2 py-0.5 rounded bg-amber-500/10 border border-amber-500/30 text-amber-300 font-mono';
-    }
+        showStoppingDist: true,
+        showDilemmaZone: true,
+        showSensors: true,
+        showTelemetryTags: false,
 
-    function render() {
-      const w = canvas.getBoundingClientRect().width;
-      const h = canvas.getBoundingClientRect().height;
+        vehicles: [],
+        nextVehicleId: 1,
+        spawnAccumulator: { N: 0, S: 0, E: 0, W: 0 },
+        totalCleared: 0,
+        clearedTimestamps: [],
+        avgDelaySeconds: 8.5,
+        fixedBaselineDelay: 18.2,
+        historyActiveDelay: [],
+        historyFixedDelay: [],
+        historyTimer: 0,
 
-      ctx.clearRect(0, 0, w, h);
+        width: 0,
+        height: 0,
+        dpr: Math.min(window.devicePixelRatio || 1, 2),
+        cameraPanX: 0,
+        cameraPanY: 0,
+        zoom: 1.0,
+        isDragging: false,
+        dragStartX: 0,
+        dragStartY: 0
+      };
 
-      if (isPlaying) {
-        simTime += 0.05;
-        if (simTime >= cycleTime) simTime = 0.0;
-        if (isPreempting) {
-          preemptTime -= 0.05;
-          if (preemptTime <= 0) {
-            isPreempting = false;
-            document.getElementById('hud-state').innerText = 'GREEN WAVE ACTIVE';
-            document.getElementById('hud-state').className = 'px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 font-mono';
+      const simCanvas = document.getElementById('simCanvas');
+      const ctx = simCanvas.getContext('2d');
+      const sparkCanvas = document.getElementById('sparklineCanvas');
+      const sparkCtx = sparkCanvas.getContext('2d');
+
+      const ui = {
+        segButtons: document.querySelectorAll('.seg-btn'),
+        segIndicator: document.getElementById('segIndicator'),
+        manualControls: document.getElementById('manualControls'),
+        btnForceNS: document.getElementById('btnForceNS'),
+        btnForceEW: document.getElementById('btnForceEW'),
+        btnEmergency: document.getElementById('btnEmergency'),
+        emergencyBanner: document.getElementById('emergencyBanner'),
+        emergencyText: document.getElementById('emergencyText'),
+        btnResetDefaults: document.getElementById('btnResetDefaults'),
+
+        phaseStateBadge: document.getElementById('phaseStateBadge'),
+        phaseRingCircle: document.getElementById('phaseRingCircle'),
+        phaseTimerText: document.getElementById('phaseTimerText'),
+        boxNS: document.getElementById('boxNS'),
+        boxEW: document.getElementById('boxEW'),
+        nsRed: document.getElementById('nsRed'),
+        nsAmber: document.getElementById('nsAmber'),
+        nsGreen: document.getElementById('nsGreen'),
+        ewRed: document.getElementById('ewRed'),
+        ewAmber: document.getElementById('ewAmber'),
+        ewGreen: document.getElementById('ewGreen'),
+        nsQueueCount: document.getElementById('nsQueueCount'),
+        ewQueueCount: document.getElementById('ewQueueCount'),
+
+        sliderNsRate: document.getElementById('sliderNsRate'),
+        valNsRate: document.getElementById('valNsRate'),
+        sliderEwRate: document.getElementById('sliderEwRate'),
+        valEwRate: document.getElementById('valEwRate'),
+        sliderSpeedLimit: document.getElementById('sliderSpeedLimit'),
+        valSpeedLimit: document.getElementById('valSpeedLimit'),
+        sliderFriction: document.getElementById('sliderFriction'),
+        valFriction: document.getElementById('valFriction'),
+
+        websterStatus: document.getElementById('websterStatus'),
+        kpiCycle: document.getElementById('kpiCycle'),
+        kpiSplitRatio: document.getElementById('kpiSplitRatio'),
+        kpiAvgDelay: document.getElementById('kpiAvgDelay'),
+        kpiDelayDelta: document.getElementById('kpiDelayDelta'),
+        kpiDilemmaDist: document.getElementById('kpiDilemmaDist'),
+        kpiStoppingDist: document.getElementById('kpiStoppingDist'),
+        kpiThroughput: document.getElementById('kpiThroughput'),
+        kpiTotalCleared: document.getElementById('kpiTotalCleared'),
+        dynamicMathLine: document.getElementById('dynamicMathLine'),
+
+        toggleStoppingDist: document.getElementById('toggleStoppingDist'),
+        toggleDilemmaZone: document.getElementById('toggleDilemmaZone'),
+        toggleSensors: document.getElementById('toggleSensors'),
+        toggleTelemetryTags: document.getElementById('toggleTelemetryTags')
+      };
+
+      class Vehicle {
+        constructor(direction, isEmergency = false) {
+          this.id = state.nextVehicleId++;
+          this.dir = direction;
+          this.axis = (direction === 'N' || direction === 'S') ? 'NS' : 'EW';
+          this.isEmergency = isEmergency;
+
+          this.length = isEmergency ? 6.2 : (4.3 + Math.random() * 0.7);
+          this.width = isEmergency ? 2.2 : 1.9;
+
+          if (isEmergency) {
+            this.color = PALETTE.crimson;
+            this.accentColor = PALETTE.sandstone;
+          } else {
+            const paints = [
+              PALETTE.sandstone,
+              PALETTE.misty,
+              '#D4C2B2',
+              '#739396',
+              PALETTE.amber
+            ];
+            this.color = paints[Math.floor(Math.random() * paints.length)];
+            this.accentColor = PALETTE.charcoalDeep;
+          }
+
+          this.s = -115;
+
+          const speedLimitMs = (state.speedLimitKmh / 3.6) * (isEmergency ? 1.22 : (0.92 + Math.random() * 0.14));
+          this.v0 = speedLimitMs;
+          this.v = speedLimitMs * 0.85;
+          this.a = 0;
+
+          this.maxAccel = isEmergency ? 3.2 : 2.1;
+          this.comfortDecel = isEmergency ? 4.2 : 2.8;
+          this.timeHeadway = isEmergency ? 0.9 : 1.35;
+          this.minGap = 2.4;
+          this.delta = 4;
+
+          this.committedThroughAmber = false;
+          this.waitTime = 0;
+          this.braking = false;
+          this.flashTimer = 0;
+        }
+
+        getStoppingDistance() {
+          const maxDecel = state.frictionCoeff * GRAVITY;
+          return (this.v * REACTION_TIME) + (this.v * this.v) / (2 * maxDecel);
+        }
+
+        getBrakingOnlyDistance() {
+          const effDecel = Math.min(this.comfortDecel, state.frictionCoeff * GRAVITY * 0.85);
+          return (this.v * this.v) / (2 * effDecel);
+        }
+
+        update(dt, leadVehicle, signalColor) {
+          if (this.isEmergency) {
+            this.flashTimer += dt * 10;
+          }
+
+          const stopLineS = -INTERSECTION_HALF_M;
+          const distToStopLine = stopLineS - this.s;
+          const maxPhysicalDecel = state.frictionCoeff * GRAVITY;
+
+          if (signalColor === 'GREEN') {
+            this.committedThroughAmber = false;
+          }
+
+          let mustStopForSignal = false;
+
+          if (!this.isEmergency && distToStopLine > -0.5) {
+            if (signalColor === 'RED') {
+              mustStopForSignal = true;
+            } else if (signalColor === 'AMBER') {
+              const criticalStoppingDist = this.getStoppingDistance();
+              if (!this.committedThroughAmber) {
+                if (distToStopLine >= criticalStoppingDist * 0.92) {
+                  mustStopForSignal = true;
+                } else {
+                  this.committedThroughAmber = true;
+                  mustStopForSignal = false;
+                }
+              }
+            }
+          }
+
+          let accelLead = this.maxAccel * (1 - Math.pow(this.v / this.v0, this.delta));
+
+          if (leadVehicle) {
+            const gap = (leadVehicle.s - leadVehicle.length * 0.5) - (this.s + this.length * 0.5);
+            const deltaV = this.v - leadVehicle.v;
+            const safeGap = Math.max(0.2, gap);
+            const sStar = this.minGap + Math.max(0, this.v * this.timeHeadway + (this.v * deltaV) / (2 * Math.sqrt(this.maxAccel * this.comfortDecel)));
+            const interactionTerm = Math.pow(sStar / safeGap, 2);
+            accelLead = this.maxAccel * (1 - Math.pow(this.v / this.v0, this.delta) - interactionTerm);
+          }
+
+          let accelSignal = Infinity;
+          if (mustStopForSignal && distToStopLine > -1.0) {
+            const virtualGap = Math.max(0.25, distToStopLine - (this.length * 0.5) - 0.6);
+            const sStarSignal = 1.2 + Math.max(0, this.v * (this.timeHeadway * 0.75) + (this.v * this.v) / (2 * Math.sqrt(this.maxAccel * this.comfortDecel)));
+            accelSignal = this.maxAccel * (1 - Math.pow(this.v / this.v0, this.delta) - Math.pow(sStarSignal / virtualGap, 2));
+          }
+
+          let targetAccel = Math.min(accelLead, accelSignal);
+          targetAccel = Math.max(-maxPhysicalDecel, Math.min(this.maxAccel, targetAccel));
+
+          this.a = targetAccel;
+          this.v = Math.max(0, this.v + this.a * dt);
+          this.s += this.v * dt;
+
+          this.braking = (this.a < -0.55) || (this.v < 0.4 && distToStopLine > 0 && distToStopLine < 45);
+          if (this.v < 0.6 && this.s < stopLineS + 1.0) {
+            this.waitTime += dt;
           }
         }
       }
 
-      document.getElementById('hud-time').innerText = simTime.toFixed(1) + 's';
+      function computeWebsterTiming() {
+        const laneDemandNS = state.nsArrivalRate / 2;
+        const laneDemandEW = state.ewArrivalRate / 2;
 
-      // Draw Arterial Road Surface
-      const roadW = 110;
-      const roadX = w / 2 - roadW / 2;
+        const yNS = Math.min(0.46, laneDemandNS / SATURATION_FLOW_VEH_HR);
+        const yEW = Math.min(0.46, laneDemandEW / SATURATION_FLOW_VEH_HR);
+        const Y = Math.min(0.88, yNS + yEW);
+        state.flowRatioY = Y;
 
-      ctx.fillStyle = '#141a29';
-      ctx.fillRect(roadX, 0, roadW, h);
+        const L = 2 * LOST_TIME_PER_PHASE;
+        const rawCycle = (1.5 * L + 5.0) / Math.max(0.15, (1.0 - Y));
+        const optimalCycle = Math.max(24.0, Math.min(75.0, rawCycle));
 
-      // Road Borders
-      ctx.strokeStyle = '#2d3748';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(roadX, 0);
-      ctx.lineTo(roadX, h);
-      ctx.moveTo(roadX + roadW, 0);
-      ctx.lineTo(roadX + roadW, h);
-      ctx.stroke();
+        const totalEffectiveGreen = optimalCycle - L;
 
-      // Dashed Lane Dividers
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
-      ctx.lineWidth = 1.2;
-      ctx.setLineDash([6, 6]);
-      ctx.beginPath();
-      ctx.moveTo(roadX + roadW / 2, 0);
-      ctx.lineTo(roadX + roadW / 2, h);
-      ctx.stroke();
-      ctx.setLineDash([]);
+        const qNS = getApproachMetrics('NS').queueCount;
+        const qEW = getApproachMetrics('EW').queueCount;
+        const weightNS = yNS + (state.mode === 'adaptive' ? qNS * 0.032 : 0);
+        const weightEW = yEW + (state.mode === 'adaptive' ? qEW * 0.032 : 0);
+        const totalWeight = Math.max(0.01, weightNS + weightEW);
 
-      const junctions = [
-        { id: 'J1', y: 45, name: 'North Gate', offset: 0.0 },
-        { id: 'J2', y: 140, name: 'Central Plaza', offset: (400 / (progSpeedKmh / 3.6)) % cycleTime },
-        { id: 'J3', y: 235, name: 'South Boulevard', offset: (850 / (progSpeedKmh / 3.6)) % cycleTime },
-      ];
+        let gNS = totalEffectiveGreen * (weightNS / totalWeight);
+        let gEW = totalEffectiveGreen * (weightEW / totalWeight);
 
-      // Progression Band
-      ctx.fillStyle = isPreempting ? 'rgba(245, 158, 11, 0.08)' : 'rgba(16, 185, 129, 0.08)';
-      ctx.fillRect(roadX, 0, roadW, h);
+        gNS = Math.max(state.minGreen, Math.min(state.maxGreen, gNS));
+        gEW = Math.max(state.minGreen, Math.min(state.maxGreen, gEW));
 
-      // Update and Draw Junction Signals
-      junctions.forEach((j, idx) => {
-        // Cross-street graphic
-        ctx.fillStyle = '#0f1422';
-        ctx.fillRect(roadX - 35, j.y - 8, roadW + 70, 16);
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
-        ctx.strokeRect(roadX - 35, j.y - 8, roadW + 70, 16);
+        state.websterCycle = gNS + gEW + L;
+        state.websterGreenNS = gNS;
+        state.websterGreenEW = gEW;
+      }
 
-        let effOffset = j.offset - (queueOffset * 2.0 / 3600);
-        if (effOffset < 0) effOffset += cycleTime;
+      function getApproachMetrics(axis) {
+        let queueCount = 0;
+        let approachingCount = 0;
+        let totalWait = 0;
+        let sensorTriggered = false;
 
-        let cyclePos = (simTime - effOffset + cycleTime) % cycleTime;
-        let isGreen = isPreempting || cyclePos < (cycleTime * 0.45);
-        let isYellow = !isPreempting && cyclePos >= (cycleTime * 0.45) && cyclePos < (cycleTime * 0.45 + 4.0);
-        let isRed = !isGreen && !isYellow;
+        const stopLineS = -INTERSECTION_HALF_M;
 
-        let lampColor = isGreen ? '#10b981' : isYellow ? '#f59e0b' : '#ef4444';
-        let badgeText = isGreen ? 'GREEN' : isYellow ? 'YELLOW' : 'RED';
+        for (const v of state.vehicles) {
+          if (v.axis !== axis) continue;
+          if (v.s < stopLineS + 0.5) {
+            approachingCount++;
+            totalWait += v.waitTime;
+            if (v.v < 1.2 && v.s > -65) {
+              queueCount++;
+            }
+            if (v.s >= -38 && v.s <= -3) {
+              sensorTriggered = true;
+            }
+          }
+        }
+        return { queueCount, approachingCount, totalWait, sensorTriggered };
+      }
 
-        const lampElem = document.getElementById(`j${idx+1}-lamp`);
-        const badgeElem = document.getElementById(`j${idx+1}-badge`);
-        if (lampElem && badgeElem) {
-          lampElem.style.background = lampColor;
-          badgeElem.innerText = badgeText;
-          badgeElem.style.color = lampColor;
-          badgeElem.style.borderColor = lampColor + '44';
-          badgeElem.style.background = lampColor + '18';
+      function transitionToPhase(nextPhase) {
+        state.phase = nextPhase;
+        computeWebsterTiming();
+
+        switch (nextPhase) {
+          case 'NS_GREEN':
+            state.phaseDuration = state.mode === 'fixed' ? 18.0 : state.websterGreenNS;
+            break;
+          case 'EW_GREEN':
+            state.phaseDuration = state.mode === 'fixed' ? 18.0 : state.websterGreenEW;
+            break;
+          case 'NS_AMBER':
+          case 'EW_AMBER':
+            state.phaseDuration = state.amberDuration;
+            break;
+          case 'ALL_RED_1':
+          case 'ALL_RED_2':
+            state.phaseDuration = state.allRedDuration;
+            break;
+        }
+        state.phaseTimer = state.phaseDuration;
+      }
+
+      function updateSignalController(dt) {
+        const emergencyVeh = state.vehicles.find(v => v.isEmergency && v.s < INTERSECTION_HALF_M + 6);
+        if (emergencyVeh) {
+          state.emergencyActive = true;
+          state.emergencyAxis = emergencyVeh.axis;
+          ui.emergencyBanner.classList.add('visible');
+          ui.emergencyText.textContent = `🚨 EMERGENCY PREEMPTION: ${emergencyVeh.axis === 'NS' ? 'NORTH-SOUTH' : 'EAST-WEST'} PRIORITY`;
+
+          const targetGreen = emergencyVeh.axis === 'NS' ? 'NS_GREEN' : 'EW_GREEN';
+          const opposingGreen = emergencyVeh.axis === 'NS' ? 'EW_GREEN' : 'NS_GREEN';
+          const opposingAmber = emergencyVeh.axis === 'NS' ? 'EW_AMBER' : 'NS_AMBER';
+
+          if (state.phase === opposingGreen) {
+            transitionToPhase(opposingAmber);
+          } else if (state.phase === targetGreen) {
+            state.phaseTimer = Math.max(state.phaseTimer, 6.0);
+          } else {
+            state.phaseTimer -= dt;
+            if (state.phaseTimer <= 0) {
+              if (state.phase === 'EW_AMBER') transitionToPhase('ALL_RED_2');
+              else if (state.phase === 'ALL_RED_2') transitionToPhase('NS_GREEN');
+              else if (state.phase === 'NS_AMBER') transitionToPhase('ALL_RED_1');
+              else if (state.phase === 'ALL_RED_1') transitionToPhase('EW_GREEN');
+            }
+          }
+          return;
+        } else if (state.emergencyActive) {
+          state.emergencyActive = false;
+          state.emergencyAxis = null;
+          ui.emergencyBanner.classList.remove('visible');
         }
 
-        // Draw Signal Head
-        ctx.fillStyle = '#0a0e17';
-        ctx.fillRect(roadX - 20, j.y - 10, 14, 20);
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
-        ctx.strokeRect(roadX - 20, j.y - 10, 14, 20);
+        if (state.mode === 'manual') {
+          if (state.phase === 'NS_GREEN' || state.phase === 'EW_GREEN') {
+            state.phaseTimer = state.phaseDuration;
+            return;
+          }
+        }
 
-        ctx.fillStyle = lampColor;
+        if (state.mode === 'adaptive') {
+          const elapsed = state.phaseDuration - state.phaseTimer;
+          if (elapsed >= state.minGreen) {
+            if (state.phase === 'NS_GREEN') {
+              const ns = getApproachMetrics('NS');
+              const ew = getApproachMetrics('EW');
+              if (!ns.sensorTriggered && ew.queueCount >= 2) {
+                transitionToPhase('NS_AMBER');
+                return;
+              }
+            } else if (state.phase === 'EW_GREEN') {
+              const ns = getApproachMetrics('NS');
+              const ew = getApproachMetrics('EW');
+              if (!ew.sensorTriggered && ns.queueCount >= 2) {
+                transitionToPhase('EW_AMBER');
+                return;
+              }
+            }
+          }
+        }
+
+        state.phaseTimer -= dt;
+        if (state.phaseTimer <= 0) {
+          switch (state.phase) {
+            case 'NS_GREEN':
+              transitionToPhase('NS_AMBER');
+              break;
+            case 'NS_AMBER':
+              transitionToPhase('ALL_RED_1');
+              break;
+            case 'ALL_RED_1':
+              transitionToPhase('EW_GREEN');
+              break;
+            case 'EW_GREEN':
+              transitionToPhase('EW_AMBER');
+              break;
+            case 'EW_AMBER':
+              transitionToPhase('ALL_RED_2');
+              break;
+            case 'ALL_RED_2':
+              transitionToPhase('NS_GREEN');
+              break;
+          }
+        }
+      }
+
+      function getSignalColorForAxis(axis) {
+        if (axis === 'NS') {
+          if (state.phase === 'NS_GREEN') return 'GREEN';
+          if (state.phase === 'NS_AMBER') return 'AMBER';
+          return 'RED';
+        } else {
+          if (state.phase === 'EW_GREEN') return 'GREEN';
+          if (state.phase === 'EW_AMBER') return 'AMBER';
+          return 'RED';
+        }
+      }
+
+      function spawnVehicles(dt) {
+        const ratesPerSec = {
+          N: (state.nsArrivalRate / 2) / 3600,
+          S: (state.nsArrivalRate / 2) / 3600,
+          E: (state.ewArrivalRate / 2) / 3600,
+          W: (state.ewArrivalRate / 2) / 3600
+        };
+
+        for (const dir of ['N', 'S', 'E', 'W']) {
+          state.spawnAccumulator[dir] += ratesPerSec[dir] * dt;
+          if (state.spawnAccumulator[dir] >= 1.0) {
+            state.spawnAccumulator[dir] -= 1.0;
+
+            const laneVehicles = state.vehicles.filter(v => v.dir === dir);
+            const lastVeh = laneVehicles.reduce((minV, v) => (!minV || v.s < minV.s) ? v : minV, null);
+
+            if (!lastVeh || lastVeh.s > -98) {
+              state.vehicles.push(new Vehicle(dir, false));
+            }
+          }
+        }
+      }
+
+      function dispatchEmergencyVehicle() {
+        const dirs = ['N', 'E', 'S', 'W'];
+        const chosenDir = dirs[Math.floor(Math.random() * dirs.length)];
+        const emv = new Vehicle(chosenDir, true);
+        emv.s = -122;
+        state.vehicles.push(emv);
+      }
+
+      function stepPhysics(dt) {
+        updateSignalController(dt);
+        spawnVehicles(dt);
+
+        const lanes = { N: [], S: [], E: [], W: [] };
+        for (const v of state.vehicles) {
+          lanes[v.dir].push(v);
+        }
+
+        for (const dir of ['N', 'S', 'E', 'W']) {
+          lanes[dir].sort((a, b) => b.s - a.s);
+          const signalColor = getSignalColorForAxis(dir === 'N' || dir === 'S' ? 'NS' : 'EW');
+
+          for (let i = 0; i < lanes[dir].length; i++) {
+            const veh = lanes[dir][i];
+            const leadVeh = i > 0 ? lanes[dir][i - 1] : null;
+            veh.update(dt, leadVeh, signalColor);
+          }
+        }
+
+        const now = performance.now();
+        state.vehicles = state.vehicles.filter(v => {
+          if (v.s > 125) {
+            state.totalCleared++;
+            state.clearedTimestamps.push(now);
+            return false;
+          }
+          return true;
+        });
+
+        while (state.clearedTimestamps.length > 0 && now - state.clearedTimestamps[0] > 60000) {
+          state.clearedTimestamps.shift();
+        }
+
+        updateMetrics(dt);
+      }
+
+      function updateMetrics(dt) {
+        let totalWait = 0;
+        let count = 0;
+        for (const v of state.vehicles) {
+          if (v.s < 10) {
+            totalWait += v.waitTime;
+            count++;
+          }
+        }
+        const instantAvg = count > 0 ? totalWait / count : 0;
+        state.avgDelaySeconds = state.avgDelaySeconds * 0.94 + instantAvg * 0.06;
+
+        const C_fix = 48;
+        const g_fix = 19;
+        const u = g_fix / C_fix;
+        const yMax = Math.max(state.nsArrivalRate, state.ewArrivalRate) / (2 * SATURATION_FLOW_VEH_HR);
+        const xDeg = Math.min(0.95, yMax / u);
+        state.fixedBaselineDelay = (0.5 * C_fix * Math.pow(1 - u, 2)) / (1 - Math.min(0.9, u * xDeg)) + (xDeg * xDeg) / (2 * Math.max(0.05, yMax) * (1 - xDeg));
+
+        state.historyTimer += dt;
+        if (state.historyTimer >= 0.6) {
+          state.historyTimer = 0;
+          state.historyActiveDelay.push(state.avgDelaySeconds);
+          state.historyFixedDelay.push(Math.min(45, state.fixedBaselineDelay));
+          if (state.historyActiveDelay.length > 48) {
+            state.historyActiveDelay.shift();
+            state.historyFixedDelay.shift();
+          }
+          renderSparkline();
+        }
+      }
+
+      function resizeCanvases() {
+        const rect = simCanvas.parentElement.getBoundingClientRect();
+        state.width = rect.width;
+        state.height = rect.height;
+        simCanvas.width = Math.round(state.width * state.dpr);
+        simCanvas.height = Math.round(state.height * state.dpr);
+        ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+
+        const sRect = sparkCanvas.getBoundingClientRect();
+        sparkCanvas.width = Math.round(sRect.width * state.dpr);
+        sparkCanvas.height = Math.round(sRect.height * state.dpr);
+        sparkCtx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+        renderSparkline();
+      }
+
+      function renderSimulation() {
+        const w = state.width;
+        const h = state.height;
+
+        ctx.fillStyle = PALETTE.charcoalDeep;
+        ctx.fillRect(0, 0, w, h);
+
+        ctx.save();
+        const minDim = Math.min(w, h);
+        const responsiveScale = Math.max(0.68, Math.min(1.18, minDim / 720)) * state.zoom;
+        const cx = w * 0.5 + state.cameraPanX;
+        const cy = h * 0.5 + state.cameraPanY;
+
+        ctx.translate(cx, cy);
+        ctx.scale(responsiveScale, responsiveScale);
+
+        const roadHalfPx = LANE_WIDTH_M * METERS_TO_PX;
+        const roadFullPx = roadHalfPx * 2;
+        const stopLinePx = INTERSECTION_HALF_M * METERS_TO_PX;
+        const extent = 1200;
+
+        drawQuadrantBlocks(roadFullPx, extent);
+
+        ctx.fillStyle = PALETTE.charcoal;
+        ctx.fillRect(-roadFullPx, -extent, roadFullPx * 2, extent * 2);
+        ctx.fillRect(-extent, -roadFullPx, extent * 2, roadFullPx * 2);
+
+        ctx.fillStyle = 'rgba(138, 168, 171, 0.04)';
+        ctx.fillRect(-roadFullPx, -roadFullPx, roadFullPx * 2, roadFullPx * 2);
+
+        drawRoadMarkings(roadFullPx, stopLinePx, extent);
+
+        if (state.showSensors) {
+          drawInductiveSensors(roadHalfPx);
+        }
+
+        if (state.showDilemmaZone) {
+          drawDilemmaZones(roadHalfPx, stopLinePx);
+        }
+
+        drawVehicles(roadHalfPx);
+        drawTrafficSignalHeads(roadFullPx, stopLinePx);
+
+        ctx.restore();
+      }
+
+      function drawQuadrantBlocks(roadFullPx, extent) {
+        const curbMargin = 10;
+        const offset = roadFullPx + curbMargin;
+        const size = extent;
+
+        ctx.fillStyle = 'rgba(240, 216, 195, 0.07)';
+        const quads = [
+          [-offset - size, -offset - size],
+          [offset, -offset - size],
+          [-offset - size, offset],
+          [offset, offset]
+        ];
+
+        for (const [qx, qy] of quads) {
+          ctx.beginPath();
+          ctx.roundRect(qx, qy, size, size, 18);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(138, 168, 171, 0.16)';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+
+        ctx.strokeStyle = 'rgba(138, 168, 171, 0.05)';
+        ctx.lineWidth = 1;
+        const step = 45;
+        for (let g = -600; g <= 600; g += step) {
+          if (Math.abs(g) > roadFullPx + 20) {
+            ctx.beginPath();
+            ctx.moveTo(g, -600);
+            ctx.lineTo(g, 600);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(-600, g);
+            ctx.lineTo(600, g);
+            ctx.stroke();
+          }
+        }
+      }
+
+      function drawRoadMarkings(roadFullPx, stopLinePx, extent) {
+        ctx.strokeStyle = 'rgba(138, 168, 171, 0.45)';
+        ctx.lineWidth = 2;
+
+        [ -roadFullPx, roadFullPx ].forEach(x => {
+          ctx.beginPath();
+          ctx.moveTo(x, -extent);
+          ctx.lineTo(x, -roadFullPx);
+          ctx.moveTo(x, roadFullPx);
+          ctx.lineTo(x, extent);
+          ctx.stroke();
+        });
+
+        [ -roadFullPx, roadFullPx ].forEach(y => {
+          ctx.beginPath();
+          ctx.moveTo(-extent, y);
+          ctx.lineTo(-roadFullPx, y);
+          ctx.moveTo(roadFullPx, y);
+          ctx.lineTo(extent, y);
+          ctx.stroke();
+        });
+
+        ctx.strokeStyle = PALETTE.amber;
+        ctx.lineWidth = 1.6;
+        [-1.8, 1.8].forEach(offset => {
+          ctx.beginPath();
+          ctx.moveTo(offset, -extent);
+          ctx.lineTo(offset, -stopLinePx - 6);
+          ctx.moveTo(offset, stopLinePx + 6);
+          ctx.lineTo(offset, extent);
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.moveTo(-extent, offset);
+          ctx.lineTo(-stopLinePx - 6, offset);
+          ctx.moveTo(stopLinePx + 6, offset);
+          ctx.lineTo(extent, offset);
+          ctx.stroke();
+        });
+
+        ctx.fillStyle = 'rgba(240, 216, 195, 0.28)';
+        const stripeW = 3.5;
+        const stripeLen = 14;
+        for (let pos = -roadFullPx + 6; pos <= roadFullPx - 6; pos += 9) {
+          ctx.fillRect(pos - stripeW / 2, -stopLinePx + 3, stripeW, stripeLen);
+          ctx.fillRect(pos - stripeW / 2, stopLinePx - 3 - stripeLen, stripeW, stripeLen);
+          ctx.fillRect(-stopLinePx + 3, pos - stripeW / 2, stripeLen, stripeW);
+          ctx.fillRect(stopLinePx - 3 - stripeLen, pos - stripeW / 2, stripeLen, stripeW);
+        }
+
+        ctx.strokeStyle = PALETTE.sandstone;
+        ctx.lineWidth = 3.5;
         ctx.beginPath();
-        ctx.arc(roadX - 13, j.y, 4, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.moveTo(2, stopLinePx);
+        ctx.lineTo(roadFullPx - 2, stopLinePx);
+        ctx.moveTo(-roadFullPx + 2, -stopLinePx);
+        ctx.lineTo(-2, -stopLinePx);
+        ctx.moveTo(-stopLinePx, 2);
+        ctx.lineTo(-stopLinePx, roadFullPx - 2);
+        ctx.moveTo(stopLinePx, -roadFullPx + 2);
+        ctx.lineTo(stopLinePx, -2);
+        ctx.stroke();
+      }
 
-        // Stopline
-        ctx.strokeStyle = isRed ? '#ef4444' : 'rgba(255, 255, 255, 0.35)';
+      function drawInductiveSensors(roadHalfPx) {
+        const nsMetrics = getApproachMetrics('NS');
+        const ewMetrics = getApproachMetrics('EW');
+
+        const loopStartPx = 6 * METERS_TO_PX;
+        const loopLengthPx = 30 * METERS_TO_PX;
+        const loopW = roadHalfPx * 1.35;
+
+        const drawLoop = (x, y, w, h, active) => {
+          ctx.save();
+          ctx.strokeStyle = active ? PALETTE.amber : 'rgba(138, 168, 171, 0.35)';
+          ctx.fillStyle = active ? 'rgba(200, 124, 12, 0.14)' : 'rgba(138, 168, 171, 0.04)';
+          ctx.lineWidth = active ? 2 : 1.2;
+          ctx.setLineDash([6, 4]);
+          ctx.beginPath();
+          ctx.roundRect(x, y, w, h, 6);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        };
+
+        drawLoop(-roadHalfPx - loopW / 2, -INTERSECTION_HALF_M * METERS_TO_PX - loopStartPx - loopLengthPx, loopW, loopLengthPx, nsMetrics.sensorTriggered);
+        drawLoop(roadHalfPx - loopW / 2, INTERSECTION_HALF_M * METERS_TO_PX + loopStartPx, loopW, loopLengthPx, nsMetrics.sensorTriggered);
+
+        drawLoop(-INTERSECTION_HALF_M * METERS_TO_PX - loopStartPx - loopLengthPx, roadHalfPx - loopW / 2, loopLengthPx, loopW, ewMetrics.sensorTriggered);
+        drawLoop(INTERSECTION_HALF_M * METERS_TO_PX + loopStartPx, -roadHalfPx - loopW / 2, loopLengthPx, loopW, ewMetrics.sensorTriggered);
+      }
+
+      function drawDilemmaZones(roadHalfPx, stopLinePx) {
+        const vMs = state.speedLimitKmh / 3.6;
+        const maxDecel = state.frictionCoeff * GRAVITY;
+        const xcMeters = (vMs * REACTION_TIME) + (vMs * vMs) / (2 * maxDecel);
+        const xcPx = xcMeters * METERS_TO_PX;
+
+        ctx.save();
+        ctx.strokeStyle = 'rgba(200, 124, 12, 0.55)';
         ctx.lineWidth = 1.5;
+        ctx.setLineDash([4, 4]);
+
+        const yN = -stopLinePx - xcPx;
         ctx.beginPath();
-        ctx.moveTo(roadX, j.y - 8);
-        ctx.lineTo(roadX + roadW, j.y - 8);
+        ctx.moveTo(-roadHalfPx * 1.8, yN);
+        ctx.lineTo(-4, yN);
         ctx.stroke();
 
-        // Junction Label
-        ctx.fillStyle = '#94a3b8';
-        ctx.font = '9px -apple-system, sans-serif';
-        ctx.fillText(j.name, roadX + roadW + 10, j.y + 3);
-      });
-
-      // Update & Draw Vehicles
-      vehicles.forEach(v => {
-        if (isPlaying) {
-          v.y += (v.speed / 10.0) * (progSpeedKmh / 45.0);
-          if (v.y > 850) {
-            v.y = 0;
-            v.speed = 12.5 + (Math.random() - 0.5) * 1.5;
-          }
-        }
-
-        const screenY = (v.y / 850) * (h - 30) + 15;
-        const screenX = v.lane === 0 ? roadX + 26 : roadX + roadW - 26;
-
-        let vColor = v.type === 'bus' ? '#f59e0b' : v.type === 'bike' ? '#38bdf8' : '#3b82f6';
-        let vLen = v.type === 'bus' ? 16 : v.type === 'bike' ? 6 : 10;
-        let vWidth = v.type === 'bus' ? 8 : v.type === 'bike' ? 4 : 6;
-
-        ctx.fillStyle = vColor;
+        const yS = stopLinePx + xcPx;
         ctx.beginPath();
-        ctx.roundRect(screenX - vWidth/2, screenY - vLen/2, vWidth, vLen, 2);
-        ctx.fill();
-      });
+        ctx.moveTo(4, yS);
+        ctx.lineTo(roadHalfPx * 1.8, yS);
+        ctx.stroke();
 
-      // Draw Emergency Vehicle if Preempting
-      if (isPreempting) {
-        const ambY = ((cycleTime - preemptTime) / 12.0) * (h - 30) + 15;
-        const ambX = roadX + roadW / 2;
-
-        ctx.fillStyle = '#ef4444';
+        const xW = -stopLinePx - xcPx;
         ctx.beginPath();
-        ctx.roundRect(ambX - 4, ambY - 8, 8, 16, 2);
-        ctx.fill();
+        ctx.moveTo(xW, 4);
+        ctx.lineTo(xW, roadHalfPx * 1.8);
+        ctx.stroke();
 
-        ctx.fillStyle = Math.floor(simTime * 8) % 2 === 0 ? '#38bdf8' : '#ef4444';
+        const xE = stopLinePx + xcPx;
         ctx.beginPath();
-        ctx.arc(ambX, ambY, 2.5, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.moveTo(xE, -roadHalfPx * 1.8);
+        ctx.lineTo(xE, -4);
+        ctx.stroke();
+
+        ctx.fillStyle = PALETTE.amber;
+        ctx.font = '600 10px -apple-system, BlinkMacSystemFont, sans-serif';
+        ctx.fillText(`Xc ${xcMeters.toFixed(1)}m`, xE + 5, -roadHalfPx * 1.8 + 3);
+        ctx.restore();
       }
 
-      requestAnimationFrame(render);
-    }
+      function getVehicleWorldPose(veh, roadHalfPx) {
+        const sPx = veh.s * METERS_TO_PX;
+        switch (veh.dir) {
+          case 'N':
+            return { x: -roadHalfPx, y: sPx, angle: Math.PI / 2 };
+          case 'S':
+            return { x: roadHalfPx, y: -sPx, angle: -Math.PI / 2 };
+          case 'W':
+            return { x: sPx, y: roadHalfPx, angle: 0 };
+          case 'E':
+            return { x: -sPx, y: -roadHalfPx, angle: Math.PI };
+        }
+      }
 
-    render();
+      function drawVehicles(roadHalfPx) {
+        for (const veh of state.vehicles) {
+          const pose = getVehicleWorldPose(veh, roadHalfPx);
+          const lenPx = veh.length * METERS_TO_PX;
+          const widPx = veh.width * METERS_TO_PX;
+
+          if (state.showStoppingDist && veh.v > 0.8) {
+            const stopDistPx = veh.getBrakingOnlyDistance() * METERS_TO_PX;
+            ctx.save();
+            ctx.translate(pose.x, pose.y);
+            ctx.rotate(pose.angle);
+
+            const grad = ctx.createLinearGradient(lenPx * 0.5, 0, lenPx * 0.5 + stopDistPx, 0);
+            grad.addColorStop(0, veh.braking ? 'rgba(176, 50, 58, 0.55)' : 'rgba(138, 168, 171, 0.35)');
+            grad.addColorStop(1, 'rgba(138, 168, 171, 0.0)');
+
+            ctx.fillStyle = grad;
+            ctx.fillRect(lenPx * 0.5, -widPx * 0.28, stopDistPx, widPx * 0.56);
+
+            ctx.strokeStyle = veh.braking ? PALETTE.crimson : PALETTE.misty;
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(lenPx * 0.5 + stopDistPx, -widPx * 0.32);
+            ctx.lineTo(lenPx * 0.5 + stopDistPx, widPx * 0.32);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          ctx.save();
+          ctx.translate(pose.x, pose.y);
+          ctx.rotate(pose.angle);
+
+          ctx.fillStyle = 'rgba(10, 14, 15, 0.45)';
+          ctx.beginPath();
+          ctx.roundRect(-lenPx * 0.5 + 2, -widPx * 0.5 + 2.5, lenPx, widPx, 5);
+          ctx.fill();
+
+          ctx.fillStyle = veh.color;
+          ctx.beginPath();
+          ctx.roundRect(-lenPx * 0.5, -widPx * 0.5, lenPx, widPx, 5);
+          ctx.fill();
+
+          ctx.strokeStyle = 'rgba(20, 26, 28, 0.6)';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+
+          ctx.fillStyle = PALETTE.charcoalDeep;
+          ctx.beginPath();
+          ctx.roundRect(-lenPx * 0.22, -widPx * 0.38, lenPx * 0.48, widPx * 0.76, 3);
+          ctx.fill();
+
+          ctx.fillStyle = 'rgba(240, 216, 195, 0.85)';
+          ctx.fillRect(lenPx * 0.46, -widPx * 0.38, 2.2, 3.2);
+          ctx.fillRect(lenPx * 0.46, widPx * 0.38 - 3.2, 2.2, 3.2);
+
+          if (veh.braking) {
+            ctx.fillStyle = PALETTE.crimson;
+            ctx.shadowColor = PALETTE.crimson;
+            ctx.shadowBlur = 10;
+            ctx.fillRect(-lenPx * 0.5 - 1, -widPx * 0.4, 2.6, 3.8);
+            ctx.fillRect(-lenPx * 0.5 - 1, widPx * 0.4 - 3.8, 2.6, 3.8);
+            ctx.shadowBlur = 0;
+          }
+
+          if (veh.isEmergency) {
+            const flash = Math.sin(veh.flashTimer) > 0;
+            ctx.fillStyle = flash ? PALETTE.crimson : PALETTE.sandstone;
+            ctx.shadowColor = flash ? PALETTE.crimson : PALETTE.sandstone;
+            ctx.shadowBlur = 14;
+            ctx.fillRect(-2, -widPx * 0.36, 4, widPx * 0.36);
+
+            ctx.fillStyle = !flash ? PALETTE.crimson : PALETTE.sandstone;
+            ctx.fillRect(-2, 0, 4, widPx * 0.36);
+            ctx.shadowBlur = 0;
+          }
+
+          ctx.restore();
+
+          if (state.showTelemetryTags) {
+            ctx.save();
+            ctx.fillStyle = 'rgba(30, 37, 39, 0.82)';
+            ctx.beginPath();
+            ctx.roundRect(pose.x + 10, pose.y - 18, 52, 16, 4);
+            ctx.fill();
+            ctx.fillStyle = PALETTE.sandstone;
+            ctx.font = '600 9.5px ui-monospace, SFMono-Regular, monospace';
+            ctx.fillText(`${(veh.v * 3.6).toFixed(0)}km/h`, pose.x + 14, pose.y - 7);
+            ctx.restore();
+          }
+        }
+      }
+
+      function drawTrafficSignalHeads(roadFullPx, stopLinePx) {
+        const nsColor = getSignalColorForAxis('NS');
+        const ewColor = getSignalColorForAxis('EW');
+
+        const drawSignalPod = (x, y, rotation, activeState) => {
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate(rotation);
+
+          ctx.fillStyle = '#151A1B';
+          ctx.strokeStyle = 'rgba(138, 168, 171, 0.45)';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.roundRect(-21, -8, 42, 16, 8);
+          ctx.fill();
+          ctx.stroke();
+
+          const bulbs = [
+            { bx: -12, active: activeState === 'RED', color: PALETTE.crimson },
+            { bx: 0, active: activeState === 'AMBER', color: PALETTE.amber },
+            { bx: 12, active: activeState === 'GREEN', color: PALETTE.signalGo }
+          ];
+
+          for (const b of bulbs) {
+            ctx.beginPath();
+            ctx.arc(b.bx, 0, 4.3, 0, Math.PI * 2);
+            if (b.active) {
+              ctx.fillStyle = b.color;
+              ctx.shadowColor = b.color;
+              ctx.shadowBlur = 12;
+            } else {
+              ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
+              ctx.shadowBlur = 0;
+            }
+            ctx.fill();
+          }
+
+          ctx.restore();
+        };
+
+        const offset = roadFullPx + 14;
+        drawSignalPod(-offset, -stopLinePx, 0, nsColor);
+        drawSignalPod(offset, stopLinePx, Math.PI, nsColor);
+        drawSignalPod(-stopLinePx, offset, -Math.PI / 2, ewColor);
+        drawSignalPod(stopLinePx, -offset, Math.PI / 2, ewColor);
+      }
+
+      function renderSparkline() {
+        const w = sparkCanvas.width / state.dpr;
+        const h = sparkCanvas.height / state.dpr;
+        sparkCtx.clearRect(0, 0, w, h);
+
+        const dataA = state.historyActiveDelay;
+        const dataF = state.historyFixedDelay;
+        if (dataA.length < 2) return;
+
+        const maxVal = Math.max(25, ...dataA, ...dataF);
+        const pad = 6;
+
+        sparkCtx.strokeStyle = 'rgba(138, 168, 171, 0.14)';
+        sparkCtx.lineWidth = 1;
+        sparkCtx.beginPath();
+        sparkCtx.moveTo(0, h * 0.5);
+        sparkCtx.lineTo(w, h * 0.5);
+        sparkCtx.stroke();
+
+        const drawLine = (arr, strokeColor, fillGrad) => {
+          sparkCtx.beginPath();
+          arr.forEach((val, idx) => {
+            const x = (idx / (arr.length - 1)) * w;
+            const y = h - pad - ((val / maxVal) * (h - pad * 2));
+            if (idx === 0) sparkCtx.moveTo(x, y);
+            else sparkCtx.lineTo(x, y);
+          });
+          sparkCtx.strokeStyle = strokeColor;
+          sparkCtx.lineWidth = 2;
+          sparkCtx.stroke();
+
+          if (fillGrad) {
+            sparkCtx.lineTo(w, h);
+            sparkCtx.lineTo(0, h);
+            sparkCtx.closePath();
+            const grad = sparkCtx.createLinearGradient(0, 0, 0, h);
+            grad.addColorStop(0, 'rgba(200, 124, 12, 0.28)');
+            grad.addColorStop(1, 'rgba(200, 124, 12, 0.0)');
+            sparkCtx.fillStyle = grad;
+            sparkCtx.fill();
+          }
+        };
+
+        drawLine(dataF, 'rgba(138, 168, 171, 0.55)', false);
+        drawLine(dataA, PALETTE.amber, true);
+      }
+
+      function updateDOMTelemetry() {
+        const nsColor = getSignalColorForAxis('NS');
+        const ewColor = getSignalColorForAxis('EW');
+
+        ui.nsRed.classList.toggle('on', nsColor === 'RED');
+        ui.nsAmber.classList.toggle('on', nsColor === 'AMBER');
+        ui.nsGreen.classList.toggle('on', nsColor === 'GREEN');
+
+        ui.ewRed.classList.toggle('on', ewColor === 'RED');
+        ui.ewAmber.classList.toggle('on', ewColor === 'AMBER');
+        ui.ewGreen.classList.toggle('on', ewColor === 'GREEN');
+
+        ui.boxNS.className = 'approach-box' + (nsColor === 'GREEN' ? ' active-green' : nsColor === 'AMBER' ? ' active-amber' : '');
+        ui.boxEW.className = 'approach-box' + (ewColor === 'GREEN' ? ' active-green' : ewColor === 'AMBER' ? ' active-amber' : '');
+
+        const phaseLabels = {
+          NS_GREEN: 'PHASE 1 • NS GREEN',
+          NS_AMBER: 'PHASE 1 • NS CLEARANCE',
+          ALL_RED_1: 'ALL-RED SAFETY BUFFER',
+          EW_GREEN: 'PHASE 2 • EW GREEN',
+          EW_AMBER: 'PHASE 2 • EW CLEARANCE',
+          ALL_RED_2: 'ALL-RED SAFETY BUFFER'
+        };
+        ui.phaseStateBadge.textContent = phaseLabels[state.phase] || state.phase;
+
+        const circumference = 207.35;
+        const ratio = Math.max(0, Math.min(1, state.phaseTimer / Math.max(0.1, state.phaseDuration)));
+        ui.phaseRingCircle.style.strokeDashoffset = (circumference * (1 - ratio)).toFixed(2);
+        ui.phaseRingCircle.style.stroke = state.phase.includes('GREEN') ? PALETTE.signalGo :
+                                            state.phase.includes('AMBER') ? PALETTE.amber : PALETTE.crimson;
+        ui.phaseTimerText.textContent = state.mode === 'manual' && state.phase.includes('GREEN')
+          ? 'HOLD'
+          : Math.max(0, state.phaseTimer).toFixed(1);
+
+        const nsMetrics = getApproachMetrics('NS');
+        const ewMetrics = getApproachMetrics('EW');
+        ui.nsQueueCount.textContent = nsMetrics.queueCount;
+        ui.ewQueueCount.textContent = ewMetrics.queueCount;
+
+        ui.kpiCycle.textContent = `${state.websterCycle.toFixed(1)} s`;
+        const nsPct = Math.round((state.websterGreenNS / (state.websterGreenNS + state.websterGreenEW)) * 100);
+        ui.kpiSplitRatio.textContent = `Split: ${nsPct}% NS / ${100 - nsPct}% EW`;
+
+        ui.kpiAvgDelay.textContent = `${state.avgDelaySeconds.toFixed(1)} s`;
+        const savings = Math.round(((state.fixedBaselineDelay - state.avgDelaySeconds) / Math.max(1, state.fixedBaselineDelay)) * 100);
+        ui.kpiDelayDelta.textContent = savings >= 0
+          ? `-${savings}% vs Fixed Cycle`
+          : `+${Math.abs(savings)}% vs Fixed Cycle`;
+
+        const vMs = state.speedLimitKmh / 3.6;
+        const maxDecel = state.frictionCoeff * GRAVITY;
+        const pureStopM = (vMs * vMs) / (2 * maxDecel);
+        const dilemmaM = (vMs * REACTION_TIME) + pureStopM;
+        ui.kpiDilemmaDist.textContent = `${dilemmaM.toFixed(1)} m`;
+        ui.kpiStoppingDist.textContent = `Braking d = ${pureStopM.toFixed(1)} m`;
+
+        ui.kpiThroughput.textContent = `${state.clearedTimestamps.length}.0 /m`;
+        ui.kpiTotalCleared.textContent = `Cleared: ${state.totalCleared} veh`;
+
+        ui.dynamicMathLine.textContent =
+          `Y = ${state.flowRatioY.toFixed(2)} | g_NS = ${state.websterGreenNS.toFixed(1)}s, g_EW = ${state.websterGreenEW.toFixed(1)}s`;
+      }
+
+      function bindEvents() {
+        window.addEventListener('resize', resizeCanvases);
+
+        ui.segButtons.forEach((btn, idx) => {
+          btn.addEventListener('click', () => {
+            ui.segButtons.forEach(b => {
+              b.classList.remove('active');
+              b.setAttribute('aria-selected', 'false');
+            });
+            btn.classList.add('active');
+            btn.setAttribute('aria-selected', 'true');
+            ui.segIndicator.style.transform = `translateX(${idx * 100}%)`;
+
+            state.mode = btn.dataset.mode;
+            ui.manualControls.classList.toggle('visible', state.mode === 'manual');
+            ui.websterStatus.textContent =
+              state.mode === 'adaptive' ? 'WEBSTER OPTIMAL' :
+              state.mode === 'fixed' ? 'FIXED 18s / 18s' : 'MANUAL OVERRIDE';
+            computeWebsterTiming();
+          });
+        });
+
+        ui.btnForceNS.addEventListener('click', () => {
+          if (state.phase === 'EW_GREEN') transitionToPhase('EW_AMBER');
+          else if (state.phase !== 'NS_GREEN') transitionToPhase('NS_GREEN');
+        });
+
+        ui.btnForceEW.addEventListener('click', () => {
+          if (state.phase === 'NS_GREEN') transitionToPhase('NS_AMBER');
+          else if (state.phase !== 'EW_GREEN') transitionToPhase('EW_GREEN');
+        });
+
+        ui.btnEmergency.addEventListener('click', dispatchEmergencyVehicle);
+
+        ui.sliderNsRate.addEventListener('input', (e) => {
+          state.nsArrivalRate = Number(e.target.value);
+          ui.valNsRate.textContent = `${state.nsArrivalRate} veh/hr`;
+          computeWebsterTiming();
+        });
+
+        ui.sliderEwRate.addEventListener('input', (e) => {
+          state.ewArrivalRate = Number(e.target.value);
+          ui.valEwRate.textContent = `${state.ewArrivalRate} veh/hr`;
+          computeWebsterTiming();
+        });
+
+        ui.sliderSpeedLimit.addEventListener('input', (e) => {
+          state.speedLimitKmh = Number(e.target.value);
+          ui.valSpeedLimit.textContent = `${state.speedLimitKmh} km/h`;
+          const newV0 = state.speedLimitKmh / 3.6;
+          for (const v of state.vehicles) {
+            if (!v.isEmergency) v.v0 = newV0 * (0.94 + Math.random() * 0.1);
+          }
+        });
+
+        ui.sliderFriction.addEventListener('input', (e) => {
+          state.frictionCoeff = Number(e.target.value);
+          const surface = state.frictionCoeff >= 0.7 ? 'Dry' : state.frictionCoeff >= 0.5 ? 'Damp' : 'Wet/Ice';
+          ui.valFriction.textContent = `${state.frictionCoeff.toFixed(2)} μ (${surface})`;
+        });
+
+        ui.btnResetDefaults.addEventListener('click', () => {
+          state.nsArrivalRate = 720;
+          state.ewArrivalRate = 360;
+          state.speedLimitKmh = 50;
+          state.frictionCoeff = 0.75;
+          state.cameraPanX = 0;
+          state.cameraPanY = 0;
+          state.zoom = 1.0;
+
+          ui.sliderNsRate.value = 720;
+          ui.valNsRate.textContent = '720 veh/hr';
+          ui.sliderEwRate.value = 360;
+          ui.valEwRate.textContent = '360 veh/hr';
+          ui.sliderSpeedLimit.value = 50;
+          ui.valSpeedLimit.textContent = '50 km/h';
+          ui.sliderFriction.value = 0.75;
+          ui.valFriction.textContent = '0.75 μ (Dry)';
+          computeWebsterTiming();
+        });
+
+        const bindChip = (el, key) => {
+          el.addEventListener('click', () => {
+            state[key] = !state[key];
+            el.classList.toggle('active', state[key]);
+          });
+        };
+        bindChip(ui.toggleStoppingDist, 'showStoppingDist');
+        bindChip(ui.toggleDilemmaZone, 'showDilemmaZone');
+        bindChip(ui.toggleSensors, 'showSensors');
+        bindChip(ui.toggleTelemetryTags, 'showTelemetryTags');
+
+        simCanvas.addEventListener('mousedown', (e) => {
+          state.isDragging = true;
+          state.dragStartX = e.clientX - state.cameraPanX;
+          state.dragStartY = e.clientY - state.cameraPanY;
+        });
+
+        window.addEventListener('mousemove', (e) => {
+          if (!state.isDragging) return;
+          state.cameraPanX = Math.max(-180, Math.min(180, e.clientX - state.dragStartX));
+          state.cameraPanY = Math.max(-180, Math.min(180, e.clientY - state.dragStartY));
+        });
+
+        window.addEventListener('mouseup', () => {
+          state.isDragging = false;
+        });
+
+        simCanvas.addEventListener('wheel', (e) => {
+          e.preventDefault();
+          const delta = e.deltaY > 0 ? -0.06 : 0.06;
+          state.zoom = Math.max(0.65, Math.min(1.6, state.zoom + delta));
+        }, { passive: false });
+
+        simCanvas.addEventListener('touchstart', (e) => {
+          if (e.touches.length === 1) {
+            state.isDragging = true;
+            state.dragStartX = e.touches[0].clientX - state.cameraPanX;
+            state.dragStartY = e.touches[0].clientY - state.cameraPanY;
+          }
+        }, { passive: true });
+
+        simCanvas.addEventListener('touchmove', (e) => {
+          if (state.isDragging && e.touches.length === 1) {
+            state.cameraPanX = Math.max(-180, Math.min(180, e.touches[0].clientX - state.dragStartX));
+            state.cameraPanY = Math.max(-180, Math.min(180, e.touches[0].clientY - state.dragStartY));
+          }
+        }, { passive: true });
+
+        simCanvas.addEventListener('touchend', () => {
+          state.isDragging = false;
+        });
+      }
+
+      function seedInitialVehicles() {
+        const initialPositions = [
+          { dir: 'N', s: -24 },
+          { dir: 'N', s: -42 },
+          { dir: 'S', s: -30 },
+          { dir: 'E', s: -18 },
+          { dir: 'E', s: -33 },
+          { dir: 'W', s: -26 }
+        ];
+        for (const item of initialPositions) {
+          const v = new Vehicle(item.dir, false);
+          v.s = item.s;
+          state.vehicles.push(v);
+        }
+      }
+
+      let lastTimestamp = 0;
+      let uiThrottle = 0;
+
+      function mainLoop(timestamp) {
+        if (!lastTimestamp) lastTimestamp = timestamp;
+        const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
+        lastTimestamp = timestamp;
+
+        stepPhysics(dt);
+        renderSimulation();
+
+        uiThrottle += dt;
+        if (uiThrottle >= 0.08) {
+          uiThrottle = 0;
+          updateDOMTelemetry();
+        }
+
+        requestAnimationFrame(mainLoop);
+      }
+
+      window.addEventListener('load', () => {
+        resizeCanvases();
+        bindEvents();
+        computeWebsterTiming();
+        seedInitialVehicles();
+        updateDOMTelemetry();
+        requestAnimationFrame(mainLoop);
+      });
+    })();
   </script>
 </body>
 </html>
