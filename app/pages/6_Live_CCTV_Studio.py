@@ -34,7 +34,7 @@ render_header(
     title="Live CCTV / RTSP Stream Ingestion & Dual-Ring Actuator",
     subtitle="Zero-latency frame-dropping circular buffer connected to YOLOv8 tracking and NEMA TS2 Dual-Ring AI actuation.",
     badge_label="LIVE RTSP INGESTION",
-    badge_color="teal",
+    badge_color="blue",
 )
 
 # ---------------------------------------------------------------------------
