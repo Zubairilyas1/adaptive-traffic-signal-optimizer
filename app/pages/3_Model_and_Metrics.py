@@ -27,9 +27,6 @@ from src import config
 init_state()
 apply_theme()
 
-with st.sidebar:
-    render_theme_toggle()
-
 # Top Breadcrumb & Console Header (Image 1 style)
 render_breadcrumb("ANALYTICS > DETECTOR BENCHMARKS")
 render_header(

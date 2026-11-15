@@ -36,9 +36,6 @@ from src.inference.analyze_video import plan_from_counts
 init_state()
 apply_theme()
 
-with st.sidebar:
-    render_theme_toggle()
-
 # Top Breadcrumb & Console Header (Image 1 style)
 render_breadcrumb("OPERATIONS > SIGNAL TIMING OPTIMIZER")
 render_header(

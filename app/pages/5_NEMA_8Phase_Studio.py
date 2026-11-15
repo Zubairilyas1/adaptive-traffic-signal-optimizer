@@ -42,9 +42,6 @@ from src.sumo.nema_network import NEMA_8_MOVEMENTS, build_nema_tls_state_string
 init_state()
 apply_theme()
 
-with st.sidebar:
-    render_theme_toggle()
-
 render_breadcrumb("OPERATIONS > NEMA TS2 DUAL-RING STUDIO")
 render_header(
     title="NEMA TS2 Dual-Ring 8-Phase Controller Studio",

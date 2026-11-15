@@ -49,7 +49,6 @@ render_header(
 # Sidebar: Corridor Configuration & Time Stepper
 # ---------------------------------------------------------------------------
 with st.sidebar:
-    render_theme_toggle()
     st.markdown("### Corridor Geometry & Design")
 
     prog_speed_kmh = st.slider(

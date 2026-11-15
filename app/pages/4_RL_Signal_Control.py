@@ -46,9 +46,6 @@ from src.sumo.network import DEFAULT_DEMAND
 init_state()
 apply_theme()
 
-with st.sidebar:
-    render_theme_toggle()
-
 render_breadcrumb("AUTONOMOUS CONTROL > DIGITAL TWIN & RL STUDIO")
 render_header(
     title="Reinforcement Learning Signal Control & Digital Twin",

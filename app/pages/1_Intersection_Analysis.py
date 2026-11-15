@@ -62,9 +62,6 @@ from src.inference.stream_worker import VideoStreamWorker
 init_state()
 apply_theme()
 
-with st.sidebar:
-    render_theme_toggle()
-
 # Top Breadcrumb & Console Header (Image 1 style)
 render_breadcrumb("OPERATIONS > INTERSECTION COMMAND CONSOLE")
 render_header(

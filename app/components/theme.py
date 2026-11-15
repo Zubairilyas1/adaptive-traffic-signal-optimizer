@@ -35,15 +35,24 @@ def set_theme_mode(mode: str) -> None:
         st.session_state["theme_mode"] = mode
 
 
-def render_theme_toggle() -> str:
-    """Render a clean, minimal Theme Mode toggle in the sidebar without emojis."""
+def render_theme_toggle(key: Optional[str] = None) -> str:
+    """Render a clean, minimal Theme Mode toggle in the sidebar without emojis.
+
+    Catches duplicate element keys gracefully when navigating between multi-page views.
+    """
     current = get_theme_mode()
-    is_dark = st.sidebar.toggle(
-        "Dark Theme",
-        value=(current == "dark"),
-        key="app_theme_mode_toggle_switch",
-        help="Toggle between Premium Dark (#0B0F17) and Cupertino Light (#F8FAFC) appearances.",
-    )
+    toggle_key = key or "app_theme_mode_toggle_switch"
+
+    try:
+        is_dark = st.sidebar.toggle(
+            "Dark Theme",
+            value=(current == "dark"),
+            key=toggle_key,
+            help="Toggle between Premium Dark (#0B0F17) and Cupertino Light (#F8FAFC) appearances.",
+        )
+    except Exception:
+        # If toggle with this key was already rendered in current execution, return current mode
+        return current
 
     # Circular Reveal Transition / Theme Ripple Injector for st.toggle
     ripple_html = """

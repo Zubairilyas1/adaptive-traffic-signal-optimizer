@@ -50,7 +50,6 @@ render_header(
 # Sidebar: Stream Source Configuration
 # ---------------------------------------------------------------------------
 with st.sidebar:
-    render_theme_toggle()
     st.markdown("### Camera Ingestion Settings")
 
     source_choice = st.radio(
