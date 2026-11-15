@@ -3,341 +3,152 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>OptiFlow ITS · Arterial Corridor Orchestrator</title>
+  <title>OptiFlow ITS · Arterial Corridor Digital Twin</title>
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <style>
-    .matte-card {
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: #090d16;
+      color: #f1f5f9;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", sans-serif;
+      overflow: hidden;
+    }
+    .matte-panel {
       background: #111625;
       border: 1px solid rgba(255, 255, 255, 0.08);
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
-    }
-    .matte-card-hover {
-      transition: border-color 0.18s ease, transform 0.18s ease;
-    }
-    .matte-card-hover:hover {
-      transform: translateY(-2px);
-      border-color: rgba(37, 99, 235, 0.4);
-    }
-    .matte-badge {
-      background: #182032;
-      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
     }
     .slider-fluid {
       accent-color: #2563eb;
     }
-    ::-webkit-scrollbar { width: 6px; }
-    ::-webkit-scrollbar-track { background: #090d16; }
-    ::-webkit-scrollbar-thumb { background: #1e2638; border-radius: 3px; }
-    ::-webkit-scrollbar-thumb:hover { background: #2d3b55; }
+    ::-webkit-scrollbar { display: none; }
   </style>
 </head>
-<body class="bg-[#090d16] text-slate-100 antialiased min-h-screen selection:bg-blue-600 selection:text-white font-sans overflow-x-hidden">
+<body class="p-3 select-none">
 
-  <!-- Minimal Precision Header -->
-  <header class="sticky top-4 z-50 max-w-6xl mx-auto px-4">
-    <div class="matte-card rounded-xl px-5 py-2.5 flex items-center justify-between border border-white/10 shadow-lg">
-      <!-- Brand & Status -->
-      <div class="flex items-center space-x-3">
-        <div class="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center font-bold text-white text-xs tracking-wider">
-          ITS
+  <!-- Interactive Digital Twin Root Container -->
+  <div class="matte-panel p-4 flex flex-col gap-3">
+    
+    <!-- Zone 1: Control & Operational Parameter Strip -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/10">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span class="font-bold text-sm tracking-tight text-white">850m Arterial Corridor Digital Twin</span>
+          <span class="text-[11px] font-mono text-slate-400 bg-[#182032] px-2 py-0.5 rounded border border-white/10">3 Synchronized Nodes</span>
         </div>
-        <div>
-          <div class="font-bold text-sm tracking-tight text-white flex items-center gap-2">
-            <span>OptiFlow ITS</span>
-            <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/25">
-              Synchronized (3 Nodes)
-            </span>
-          </div>
-          <div class="text-[11px] text-slate-400">Arterial Green-Wave Coordination Engine · v4.2</div>
-        </div>
+        <p class="text-[11px] text-slate-400 mt-0.5">Microscopic platoon progression with Robertson dispersion smoothing &amp; NEMA TS 2 actuation.</p>
       </div>
 
-      <!-- Quick Nav Links -->
-      <nav class="hidden md:flex items-center space-x-1">
-        <button onclick="switchTab('simulation')" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-white/10 text-white transition-all">
-          Arterial Progression
-        </button>
-        <button onclick="switchTab('nema')" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white hover:bg-white/5 transition-all">
-          NEMA TS 2
-        </button>
-        <button onclick="switchTab('perception')" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white hover:bg-white/5 transition-all">
-          Computer Vision
-        </button>
-        <button onclick="switchTab('thesis')" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white hover:bg-white/5 transition-all">
-          Defense Thesis
-        </button>
-      </nav>
-
-      <!-- Right Action CTA -->
-      <div class="flex items-center space-x-3">
-        <button onclick="triggerEmergencyWave()" class="matte-badge hover:bg-amber-500/20 text-amber-300 px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all border border-amber-500/30 active:scale-95">
-          Dispatch Preemption Clearance
-        </button>
-        <a href="http://localhost:8501" target="_blank" class="bg-blue-600 hover:bg-blue-700 text-white px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all shadow-sm active:scale-95 flex items-center gap-1">
-          <span>Open TMC Studio</span>
-          <span>→</span>
-        </a>
-      </div>
-    </div>
-  </header>
-
-  <!-- Hero Section -->
-  <main class="max-w-6xl mx-auto px-4 pt-8 pb-20">
-    <div class="text-center space-y-3 mb-8">
-      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-md matte-badge text-xs font-medium text-slate-300">
-        <span class="w-2 h-2 rounded-full bg-blue-500"></span>
-        <span>Robertson Dispersion &amp; Dual-Ring NEMA TS 2 Actuation</span>
-      </div>
-      <h1 class="text-3xl md:text-5xl font-bold tracking-tight text-white">
-        Coordinated Arterial Corridor Optimization
-      </h1>
-      <p class="text-sm text-slate-400 max-w-2xl mx-auto leading-relaxed">
-        Microscopic platoon progression modeling with Robertson dispersion smoothing and NEMA TS 2 dual-ring synchronization across adjacent municipal intersections.
-      </p>
-
-      <!-- Key Performance Metrics Strip -->
-      <div class="grid grid-cols-2 md:grid-cols-4 gap-3 pt-3 max-w-4xl mx-auto text-left">
-        <div class="matte-card matte-card-hover rounded-xl p-4">
-          <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">Stops Avoided</div>
-          <div class="text-2xl font-bold text-emerald-400 font-mono tracking-tight" id="metric-stops">78.4%</div>
-          <div class="text-[11px] text-slate-400 mt-1 flex items-center gap-1">
-            <span class="text-emerald-400 font-semibold">+91.7%</span>
-            <span>vs Fixed-Time</span>
-          </div>
+      <!-- Controls Group -->
+      <div class="flex flex-wrap items-center gap-2.5">
+        <div class="flex items-center gap-2 bg-[#0d121f] px-2.5 py-1.5 rounded-lg border border-white/10">
+          <label class="text-[11px] font-semibold text-slate-300">Design Speed:</label>
+          <input type="range" id="speedSlider" min="30" max="60" value="45" step="5" class="w-16 slider-fluid" oninput="updateSpeed(this.value)">
+          <span class="text-[11px] font-mono font-bold text-blue-400" id="speedVal">45 km/h</span>
         </div>
 
-        <div class="matte-card matte-card-hover rounded-xl p-4">
-          <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">Bandwidth Window</div>
-          <div class="text-2xl font-bold text-blue-400 font-mono tracking-tight" id="metric-band">40.5 s</div>
-          <div class="text-[11px] text-slate-400 mt-1 flex items-center gap-1">
-            <span class="text-blue-400 font-semibold">45.0%</span>
-            <span>Cycle Ratio</span>
-          </div>
+        <div class="flex items-center gap-2 bg-[#0d121f] px-2.5 py-1.5 rounded-lg border border-white/10">
+          <label class="text-[11px] font-semibold text-slate-300">Queue Depth:</label>
+          <input type="range" id="queueSlider" min="0" max="50" value="15" step="5" class="w-16 slider-fluid" oninput="updateQueue(this.value)">
+          <span class="text-[11px] font-mono font-bold text-amber-400" id="queueVal">15m</span>
         </div>
 
-        <div class="matte-card matte-card-hover rounded-xl p-4">
-          <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">Travel Time Delta</div>
-          <div class="text-2xl font-bold text-sky-400 font-mono tracking-tight" id="metric-delay">-34.2%</div>
-          <div class="text-[11px] text-slate-400 mt-1 flex items-center gap-1">
-            <span class="text-sky-400 font-semibold">44.8 km/h</span>
-            <span>Mean Velocity</span>
-          </div>
-        </div>
+        <button onclick="toggleAnimation()" id="playPauseBtn" class="bg-[#182032] hover:bg-[#202b42] text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition-all border border-white/10 active:scale-95">
+          <span id="playIcon">❚❚</span> <span id="playText">Pause</span>
+        </button>
 
-        <div class="matte-card matte-card-hover rounded-xl p-4">
-          <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1">Clearance Latency</div>
-          <div class="text-2xl font-bold text-slate-200 font-mono tracking-tight" id="metric-latency">&lt;28 ms</div>
-          <div class="text-[11px] text-slate-400 mt-1 flex items-center gap-1">
-            <span class="text-slate-300 font-semibold">Ring Buffer</span>
-            <span>Zero Socket Drift</span>
-          </div>
-        </div>
+        <button onclick="triggerEmergencyWave()" class="bg-amber-600 hover:bg-amber-500 text-white font-semibold px-3 py-1.5 rounded-lg text-xs shadow-sm transition-all active:scale-95">
+          Dispatch Preemption
+        </button>
       </div>
     </div>
 
-    <!-- Interactive Arterial Flow Canvas -->
-    <div class="matte-card rounded-2xl p-5 border border-white/10 shadow-xl relative overflow-hidden mb-10">
-      <!-- Canvas Header & Interactive Controls -->
-      <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-white/10">
-        <div>
-          <h2 class="text-base font-bold text-white">
-            3-Junction Arterial Digital Twin (850m Corridor Simulation)
-          </h2>
-          <p class="text-xs text-slate-400 mt-0.5">
-            Microscopic platoon progression with Robertson dispersion smoothing. Adjust progression speed and queue parameters in real time.
-          </p>
-        </div>
-
-        <!-- Live Controls -->
-        <div class="flex flex-wrap items-center gap-3">
-          <div class="flex items-center gap-2 bg-[#0d121f] px-3 py-1.5 rounded-lg border border-white/10">
-            <label class="text-xs font-semibold text-slate-300">Design Speed:</label>
-            <input type="range" id="speedSlider" min="30" max="60" value="45" step="5" class="w-20 slider-fluid" oninput="updateSpeed(this.value)">
-            <span class="text-xs font-mono font-bold text-blue-400" id="speedVal">45 km/h</span>
-          </div>
-
-          <div class="flex items-center gap-2 bg-[#0d121f] px-3 py-1.5 rounded-lg border border-white/10">
-            <label class="text-xs font-semibold text-slate-300">Queue Depth:</label>
-            <input type="range" id="queueSlider" min="0" max="50" value="15" step="5" class="w-20 slider-fluid" oninput="updateQueue(this.value)">
-            <span class="text-xs font-mono font-bold text-amber-400" id="queueVal">15m</span>
-          </div>
-
-          <button onclick="toggleAnimation()" id="playPauseBtn" class="bg-[#182032] hover:bg-[#202b42] text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition-all border border-white/10 flex items-center gap-1 active:scale-95">
-            <span id="playIcon">❚❚</span>
-            <span id="playText">Pause</span>
-          </button>
-        </div>
-      </div>
-
-      <!-- Canvas Viewport -->
-      <div class="relative w-full h-[350px] bg-[#0c101c] rounded-xl overflow-hidden mt-3 border border-white/5">
-        <canvas id="corridorCanvas" class="w-full h-full block"></canvas>
-        
-        <!-- Live HUD Overlay Ticker -->
-        <div class="absolute bottom-3 left-4 right-4 flex items-center justify-between text-xs pointer-events-none">
-          <div class="flex items-center gap-3">
-            <span class="px-2.5 py-1 rounded bg-[#090d16]/90 border border-white/10 text-slate-300 font-mono">
-              Cycle Time: <b class="text-white" id="hud-time">0.0s</b> / 90.0s
-            </span>
-            <span class="px-2.5 py-1 rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 font-mono" id="hud-state">
-              GREEN WAVE ACTIVE
-            </span>
-          </div>
-          <div class="px-2.5 py-1 rounded bg-[#090d16]/90 border border-white/10 text-slate-400 font-mono">
-            Downstream Dispersion: <b class="text-blue-300">F = 0.447</b> (Robertson)
-          </div>
-        </div>
-      </div>
-
-      <!-- Junction Status Row -->
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mt-3">
-        <!-- Junction 1 -->
-        <div class="bg-[#0c101c] rounded-lg p-2.5 border border-white/10 flex items-center justify-between">
-          <div class="flex items-center gap-2.5">
-            <div class="w-2.5 h-2.5 rounded-full bg-emerald-400" id="j1-lamp"></div>
-            <div>
-              <div class="text-xs font-bold text-white">Junction 1 · North Gate</div>
-              <div class="text-[11px] text-slate-400">Position: 850m · Offset: 0.0s</div>
-            </div>
-          </div>
-          <span class="px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20" id="j1-badge">GREEN</span>
-        </div>
-
-        <!-- Junction 2 -->
-        <div class="bg-[#0c101c] rounded-lg p-2.5 border border-white/10 flex items-center justify-between">
-          <div class="flex items-center gap-2.5">
-            <div class="w-2.5 h-2.5 rounded-full bg-emerald-400" id="j2-lamp"></div>
-            <div>
-              <div class="text-xs font-bold text-white">Junction 2 · Central Plaza</div>
-              <div class="text-[11px] text-slate-400">Position: 450m · Offset: 32.0s</div>
-            </div>
-          </div>
-          <span class="px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20" id="j2-badge">GREEN</span>
-        </div>
-
-        <!-- Junction 3 -->
-        <div class="bg-[#0c101c] rounded-lg p-2.5 border border-white/10 flex items-center justify-between">
-          <div class="flex items-center gap-2.5">
-            <div class="w-2.5 h-2.5 rounded-full bg-emerald-400" id="j3-lamp"></div>
-            <div>
-              <div class="text-xs font-bold text-white">Junction 3 · South Boulevard</div>
-              <div class="text-[11px] text-slate-400">Position: 0m · Offset: 68.0s</div>
-            </div>
-          </div>
-          <span class="px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20" id="j3-badge">GREEN</span>
-        </div>
-      </div>
-    </div>
-
-    <!-- 4-Pillar Engineering Architecture Suite -->
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-10">
-      <!-- Pillar 1: Perception -->
-      <div class="matte-card matte-card-hover rounded-xl p-5">
-        <div class="flex items-center justify-between mb-2">
-          <span class="text-xs font-bold text-blue-400 uppercase tracking-wider">Perception Subsystem</span>
-          <span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-blue-500/10 text-blue-400 border border-blue-500/25">
-            Zero-Lag Ring Buffer
+    <!-- Zone 2: Live Arterial Simulation Viewport (Canvas) -->
+    <div class="relative w-full h-[280px] bg-[#0c101c] rounded-xl overflow-hidden border border-white/5">
+      <canvas id="corridorCanvas" class="w-full h-full block"></canvas>
+      
+      <!-- Live HUD Overlay Ticker -->
+      <div class="absolute bottom-2.5 left-3 right-3 flex items-center justify-between text-[11px] pointer-events-none">
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-0.5 rounded bg-[#090d16]/95 border border-white/10 text-slate-300 font-mono">
+            Cycle Time: <b class="text-white" id="hud-time">0.0s</b> / 90.0s
+          </span>
+          <span class="px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 font-mono" id="hud-state">
+            GREEN WAVE ACTIVE
           </span>
         </div>
-        <h3 class="text-base font-bold text-white">Edge Perception &amp; Inverse Perspective Mapping</h3>
-        <p class="text-xs text-slate-400 mt-1 leading-relaxed">
-          Decoupled background CCTV reader dropping stale frames. Transforms perspective camera pixels into metric queue depth (meters) via 4-point homography.
-        </p>
-        <div class="mt-3 pt-3 border-t border-white/10 flex items-center justify-between text-xs">
-          <span class="text-slate-400">Velocity Segregation: <b class="text-white">&lt;5 km/h Stopped</b></span>
-          <a href="http://localhost:8501/Live_CCTV_Studio" target="_blank" class="text-blue-400 hover:text-blue-300 font-semibold">
-            Open CCTV Studio →
-          </a>
-        </div>
-      </div>
-
-      <!-- Pillar 2: NEMA TS2 -->
-      <div class="matte-card matte-card-hover rounded-xl p-5">
-        <div class="flex items-center justify-between mb-2">
-          <span class="text-xs font-bold text-emerald-400 uppercase tracking-wider">Actuation Safety</span>
-          <span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/25">
-            Hard Interlock Barrier
-          </span>
-        </div>
-        <h3 class="text-base font-bold text-white">NEMA TS 2 Dual-Ring 8-Phase State Machine</h3>
-        <p class="text-xs text-slate-400 mt-1 leading-relaxed">
-          Concurrent vehicular movement rings governed by strict clearance interlocks (min green 7s, yellow change 3.5s, all-red 1.5s). Zero conflicting green collisions.
-        </p>
-        <div class="mt-3 pt-3 border-t border-white/10 flex items-center justify-between text-xs">
-          <span class="text-slate-400">Barrier Crossing: <b class="text-emerald-400">Simultaneous Lock</b></span>
-          <a href="http://localhost:8501/NEMA_8Phase_Studio" target="_blank" class="text-emerald-400 hover:text-emerald-300 font-semibold">
-            Open Dual-Ring Studio →
-          </a>
-        </div>
-      </div>
-
-      <!-- Pillar 3: Micro-Simulation Twin -->
-      <div class="matte-card matte-card-hover rounded-xl p-5">
-        <div class="flex items-center justify-between mb-2">
-          <span class="text-xs font-bold text-sky-400 uppercase tracking-wider">Micro-Simulation</span>
-          <span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-sky-500/10 text-sky-400 border border-sky-500/25">
-            TraCI Socket Controller
-          </span>
-        </div>
-        <h3 class="text-base font-bold text-white">Eclipse SUMO Micro-Simulation Digital Twin</h3>
-        <p class="text-xs text-slate-400 mt-1 leading-relaxed">
-          High-fidelity multi-lane network compiler with dedicated protected left-turn bays. Trace-driven vehicle injection comparing fixed-time against adaptive PPO policy.
-        </p>
-        <div class="mt-3 pt-3 border-t border-white/10 flex items-center justify-between text-xs">
-          <span class="text-slate-400">Delay Reduction: <b class="text-sky-400">-57.6% (SUMO)</b></span>
-          <a href="http://localhost:8501/RL_Signal_Control" target="_blank" class="text-sky-400 hover:text-sky-300 font-semibold">
-            Open Simulation Studio →
-          </a>
-        </div>
-      </div>
-
-      <!-- Pillar 4: Master Defense Thesis -->
-      <div class="matte-card matte-card-hover rounded-xl p-5">
-        <div class="flex items-center justify-between mb-2">
-          <span class="text-xs font-bold text-amber-400 uppercase tracking-wider">Formal Documentation</span>
-          <span class="px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/25">
-            14 Pages · Certified PDF
-          </span>
-        </div>
-        <h3 class="text-base font-bold text-white">Master Engineering Defense Whitepaper</h3>
-        <p class="text-xs text-slate-400 mt-1 leading-relaxed">
-          Publication-grade academic thesis compiling Webster delay proofs, NEMA dual-ring state charts, Robertson dispersion equations, and the 12-question defense matrix.
-        </p>
-        <div class="mt-3 pt-3 border-t border-white/10 flex items-center justify-between text-xs">
-          <span class="text-slate-400">Audit Status: <b class="text-amber-400">Defense Ready</b></span>
-          <a href="http://localhost:8501/Corridor_Coordination" target="_blank" class="text-amber-400 hover:text-amber-300 font-semibold">
-            Download Thesis PDF →
-          </a>
+        <div class="px-2 py-0.5 rounded bg-[#090d16]/95 border border-white/10 text-slate-400 font-mono">
+          Robertson Dispersion: <b class="text-blue-300">F = 0.447</b>
         </div>
       </div>
     </div>
 
-    <!-- Bottom Action Dock -->
-    <div class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50">
-      <div class="matte-card rounded-xl px-4 py-2 flex items-center space-x-2 border border-white/15 shadow-xl">
-        <span class="text-xs text-slate-400 font-medium mr-1">Studios:</span>
-        <a href="http://localhost:8501/Intersection_Analysis" target="_blank" class="px-2.5 py-1 rounded bg-[#182032] hover:bg-[#202b42] text-xs font-semibold text-slate-200 transition-all">
-          Analysis
-        </a>
-        <a href="http://localhost:8501/Signal_Plan" target="_blank" class="px-2.5 py-1 rounded bg-[#182032] hover:bg-[#202b42] text-xs font-semibold text-slate-200 transition-all">
-          Signal Plan
-        </a>
-        <a href="http://localhost:8501/NEMA_8Phase_Studio" target="_blank" class="px-2.5 py-1 rounded bg-[#182032] hover:bg-[#202b42] text-xs font-semibold text-slate-200 transition-all">
-          NEMA TS 2
-        </a>
-        <a href="http://localhost:8501/Live_CCTV_Studio" target="_blank" class="px-2.5 py-1 rounded bg-[#182032] hover:bg-[#202b42] text-xs font-semibold text-slate-200 transition-all">
-          Live CCTV
-        </a>
-        <a href="http://localhost:8501/Corridor_Coordination" target="_blank" class="px-2.5 py-1 rounded bg-[#182032] hover:bg-[#202b42] text-xs font-semibold text-slate-200 transition-all">
-          Corridor
-        </a>
-        <div class="w-px h-5 bg-white/15 mx-1"></div>
-        <button onclick="triggerEmergencyWave()" class="bg-amber-600 hover:bg-amber-500 text-white font-semibold px-3 py-1 rounded text-xs shadow-sm transition-all active:scale-95">
-          Preempt Wave
-        </button>
+    <!-- Zone 3: Grouped Junction Telemetry Row (Direct Relationship to Canvas) -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+      <!-- Junction 1 -->
+      <div class="bg-[#0c101c] rounded-lg p-2.5 border border-white/10 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-2.5 h-2.5 rounded-full bg-emerald-400" id="j1-lamp"></div>
+          <div>
+            <div class="text-xs font-bold text-white">Junction 1 · North Gate</div>
+            <div class="text-[11px] text-slate-400">Position: 850m · Offset: 0.0s</div>
+          </div>
+        </div>
+        <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20" id="j1-badge">GREEN</span>
+      </div>
+
+      <!-- Junction 2 -->
+      <div class="bg-[#0c101c] rounded-lg p-2.5 border border-white/10 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-2.5 h-2.5 rounded-full bg-emerald-400" id="j2-lamp"></div>
+          <div>
+            <div class="text-xs font-bold text-white">Junction 2 · Central Plaza</div>
+            <div class="text-[11px] text-slate-400">Position: 450m · Offset: 32.0s</div>
+          </div>
+        </div>
+        <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20" id="j2-badge">GREEN</span>
+      </div>
+
+      <!-- Junction 3 -->
+      <div class="bg-[#0c101c] rounded-lg p-2.5 border border-white/10 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-2.5 h-2.5 rounded-full bg-emerald-400" id="j3-lamp"></div>
+          <div>
+            <div class="text-xs font-bold text-white">Junction 3 · South Boulevard</div>
+            <div class="text-[11px] text-slate-400">Position: 0m · Offset: 68.0s</div>
+          </div>
+        </div>
+        <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20" id="j3-badge">GREEN</span>
       </div>
     </div>
-  </main>
+
+    <!-- Zone 4: Integrated Platoon Performance Strip -->
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-2 pt-1">
+      <div class="bg-[#0c101c] rounded-lg p-2.5 border border-white/10">
+        <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Stops Avoided</div>
+        <div class="text-lg font-bold text-emerald-400 font-mono" id="metric-stops">78.4%</div>
+        <div class="text-[10px] text-slate-400">+91.7% vs Fixed-Time</div>
+      </div>
+      <div class="bg-[#0c101c] rounded-lg p-2.5 border border-white/10">
+        <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Bandwidth Window</div>
+        <div class="text-lg font-bold text-blue-400 font-mono" id="metric-band">40.5 s</div>
+        <div class="text-[10px] text-slate-400">45.0% Cycle Ratio</div>
+      </div>
+      <div class="bg-[#0c101c] rounded-lg p-2.5 border border-white/10">
+        <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Travel Time Delta</div>
+        <div class="text-lg font-bold text-sky-400 font-mono" id="metric-delay">-34.2%</div>
+        <div class="text-[10px] text-slate-400">44.8 km/h Mean Vel</div>
+      </div>
+      <div class="bg-[#0c101c] rounded-lg p-2.5 border border-white/10">
+        <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Clearance Latency</div>
+        <div class="text-lg font-bold text-slate-200 font-mono" id="metric-latency">&lt;28 ms</div>
+        <div class="text-[10px] text-slate-400">Zero Socket Drift</div>
+      </div>
+    </div>
+
+  </div>
 
   <!-- Interactive Digital Twin Simulation Script -->
   <script>
@@ -362,7 +173,7 @@
     let preemptTime = 0.0;
 
     const vehicles = [];
-    const numVehicles = 24;
+    const numVehicles = 22;
     for (let i = 0; i < numVehicles; i++) {
       vehicles.push({
         id: i,
@@ -395,19 +206,7 @@
       isPreempting = true;
       preemptTime = 12.0;
       document.getElementById('hud-state').innerText = 'EMERGENCY PREEMPTION ACTIVE';
-      document.getElementById('hud-state').className = 'px-2.5 py-1 rounded bg-amber-500/10 border border-amber-500/30 text-amber-300 font-mono';
-    }
-
-    function switchTab(tab) {
-      const urls = {
-        simulation: 'http://localhost:8501/Corridor_Coordination',
-        nema: 'http://localhost:8501/NEMA_8Phase_Studio',
-        perception: 'http://localhost:8501/Live_CCTV_Studio',
-        thesis: 'http://localhost:8501/Corridor_Coordination',
-      };
-      if (urls[tab]) {
-        window.open(urls[tab], '_blank');
-      }
+      document.getElementById('hud-state').className = 'px-2 py-0.5 rounded bg-amber-500/10 border border-amber-500/30 text-amber-300 font-mono';
     }
 
     function render() {
@@ -424,7 +223,7 @@
           if (preemptTime <= 0) {
             isPreempting = false;
             document.getElementById('hud-state').innerText = 'GREEN WAVE ACTIVE';
-            document.getElementById('hud-state').className = 'px-2.5 py-1 rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 font-mono';
+            document.getElementById('hud-state').className = 'px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 font-mono';
           }
         }
       }
@@ -432,7 +231,7 @@
       document.getElementById('hud-time').innerText = simTime.toFixed(1) + 's';
 
       // Draw Arterial Road Surface
-      const roadW = 120;
+      const roadW = 110;
       const roadX = w / 2 - roadW / 2;
 
       ctx.fillStyle = '#141a29';
@@ -451,7 +250,7 @@
       // Dashed Lane Dividers
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
       ctx.lineWidth = 1.2;
-      ctx.setLineDash([8, 8]);
+      ctx.setLineDash([6, 6]);
       ctx.beginPath();
       ctx.moveTo(roadX + roadW / 2, 0);
       ctx.lineTo(roadX + roadW / 2, h);
@@ -459,9 +258,9 @@
       ctx.setLineDash([]);
 
       const junctions = [
-        { id: 'J1', y: 55, name: 'North Gate', offset: 0.0 },
-        { id: 'J2', y: 180, name: 'Central Plaza', offset: (400 / (progSpeedKmh / 3.6)) % cycleTime },
-        { id: 'J3', y: 305, name: 'South Boulevard', offset: (850 / (progSpeedKmh / 3.6)) % cycleTime },
+        { id: 'J1', y: 45, name: 'North Gate', offset: 0.0 },
+        { id: 'J2', y: 140, name: 'Central Plaza', offset: (400 / (progSpeedKmh / 3.6)) % cycleTime },
+        { id: 'J3', y: 235, name: 'South Boulevard', offset: (850 / (progSpeedKmh / 3.6)) % cycleTime },
       ];
 
       // Progression Band
@@ -472,9 +271,9 @@
       junctions.forEach((j, idx) => {
         // Cross-street graphic
         ctx.fillStyle = '#0f1422';
-        ctx.fillRect(roadX - 40, j.y - 10, roadW + 80, 20);
+        ctx.fillRect(roadX - 35, j.y - 8, roadW + 70, 16);
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
-        ctx.strokeRect(roadX - 40, j.y - 10, roadW + 80, 20);
+        ctx.strokeRect(roadX - 35, j.y - 8, roadW + 70, 16);
 
         let effOffset = j.offset - (queueOffset * 2.0 / 3600);
         if (effOffset < 0) effOffset += cycleTime;
@@ -499,27 +298,27 @@
 
         // Draw Signal Head
         ctx.fillStyle = '#0a0e17';
-        ctx.fillRect(roadX - 22, j.y - 12, 16, 24);
+        ctx.fillRect(roadX - 20, j.y - 10, 14, 20);
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
-        ctx.strokeRect(roadX - 22, j.y - 12, 16, 24);
+        ctx.strokeRect(roadX - 20, j.y - 10, 14, 20);
 
         ctx.fillStyle = lampColor;
         ctx.beginPath();
-        ctx.arc(roadX - 14, j.y, 5, 0, Math.PI * 2);
+        ctx.arc(roadX - 13, j.y, 4, 0, Math.PI * 2);
         ctx.fill();
 
         // Stopline
         ctx.strokeStyle = isRed ? '#ef4444' : 'rgba(255, 255, 255, 0.35)';
-        ctx.lineWidth = 2.0;
+        ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.moveTo(roadX, j.y - 10);
-        ctx.lineTo(roadX + roadW, j.y - 10);
+        ctx.moveTo(roadX, j.y - 8);
+        ctx.lineTo(roadX + roadW, j.y - 8);
         ctx.stroke();
 
         // Junction Label
         ctx.fillStyle = '#94a3b8';
-        ctx.font = '10px -apple-system, sans-serif';
-        ctx.fillText(j.name, roadX + roadW + 12, j.y + 4);
+        ctx.font = '9px -apple-system, sans-serif';
+        ctx.fillText(j.name, roadX + roadW + 10, j.y + 3);
       });
 
       // Update & Draw Vehicles
@@ -532,12 +331,12 @@
           }
         }
 
-        const screenY = (v.y / 850) * (h - 40) + 20;
-        const screenX = v.lane === 0 ? roadX + 30 : roadX + roadW - 30;
+        const screenY = (v.y / 850) * (h - 30) + 15;
+        const screenX = v.lane === 0 ? roadX + 26 : roadX + roadW - 26;
 
         let vColor = v.type === 'bus' ? '#f59e0b' : v.type === 'bike' ? '#38bdf8' : '#3b82f6';
-        let vLen = v.type === 'bus' ? 18 : v.type === 'bike' ? 7 : 12;
-        let vWidth = v.type === 'bus' ? 9 : v.type === 'bike' ? 4 : 7;
+        let vLen = v.type === 'bus' ? 16 : v.type === 'bike' ? 6 : 10;
+        let vWidth = v.type === 'bus' ? 8 : v.type === 'bike' ? 4 : 6;
 
         ctx.fillStyle = vColor;
         ctx.beginPath();
@@ -547,17 +346,17 @@
 
       // Draw Emergency Vehicle if Preempting
       if (isPreempting) {
-        const ambY = ((cycleTime - preemptTime) / 12.0) * (h - 40) + 20;
+        const ambY = ((cycleTime - preemptTime) / 12.0) * (h - 30) + 15;
         const ambX = roadX + roadW / 2;
 
         ctx.fillStyle = '#ef4444';
         ctx.beginPath();
-        ctx.roundRect(ambX - 5, ambY - 9, 10, 18, 3);
+        ctx.roundRect(ambX - 4, ambY - 8, 8, 16, 2);
         ctx.fill();
 
         ctx.fillStyle = Math.floor(simTime * 8) % 2 === 0 ? '#38bdf8' : '#ef4444';
         ctx.beginPath();
-        ctx.arc(ambX, ambY, 3, 0, Math.PI * 2);
+        ctx.arc(ambX, ambY, 2.5, 0, Math.PI * 2);
         ctx.fill();
       }
 
