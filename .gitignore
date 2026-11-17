@@ -26,6 +26,7 @@ models/*.pt
 models/*.onnx
 models/*.engine
 reports/figures/*.jpg
+reports/annotated/
 *.zip
 kaggle/*.zip
 *.webm
