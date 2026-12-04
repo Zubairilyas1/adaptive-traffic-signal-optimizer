@@ -58,8 +58,11 @@ def test_dual_regime_oversaturated_gating(test_intersection):
     assert plan.oversaturated is True
     assert plan.cycle == 120.0  # Cycle locked at C_max to minimize lost time percentage
     assert plan.bottleneck_phase == "P1"
-    assert "P2" in plan.metered_phases
-    # Bottleneck phase P1 gets maximum throughput flush green
+    # Bottleneck phase P1 gets the larger share of green
     assert plan.green["P1"] > plan.green["P2"]
-    # Metered phase gets controlled green to prevent downstream gridlock
-    assert plan.green["P2"] <= 20.0
+    # Greens fill the cycle and respect the limits (the old 18 s metering broke max green)
+    assert abs(sum(plan.green.values()) - (plan.cycle - plan.lost_time)) < 1e-6
+    assert all(7.0 <= g <= 90.0 for g in plan.green.values())
+    # Saturation is equalised: no approach is starved (old metering gave the minor phase x > 2)
+    x = {p: flow_ratios[p] * plan.cycle / plan.green[p] for p in flow_ratios}
+    assert abs(x["P1"] - x["P2"]) < 1e-6

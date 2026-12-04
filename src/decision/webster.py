@@ -42,6 +42,75 @@ def webster_cycle(
     return cycle, False
 
 
+def allocate_greens(
+    weights: dict[str, float],
+    available: float,
+    min_green: float = config.MIN_GREEN,
+    max_green: float = config.MAX_GREEN,
+) -> dict[str, float]:
+    """Split `available` seconds in proportion to `weights`, within [min_green, max_green].
+
+    Bounded proportional allocation ("water filling"): phases that would fall below
+    the minimum or above the maximum are pinned there, and the rest of the time is
+    re-split among the remaining phases in proportion to their weights; repeat until
+    no phase violates a bound. The result sums to `available` whenever that is
+    feasible (n*min_green <= available <= n*max_green). The old one-shot clamp
+    pushed the residual back onto a phase and broke the limits it had just enforced.
+    """
+    if not weights:
+        raise ValueError("at least one phase is required")
+    n = len(weights)
+    if available < n * min_green - 1e-9:  # infeasible: every phase keeps its minimum
+        return {pid: float(min_green) for pid in weights}
+    if available > n * max_green + 1e-9:  # infeasible: every phase capped
+        return {pid: float(max_green) for pid in weights}
+    w = {pid: max(0.0, float(v)) for pid, v in weights.items()}
+    wmax = max(w.values())
+    if wmax <= 0:
+        w = {pid: 1.0 for pid in weights}
+        wmax = 1.0
+    # zero-demand phases get a tiny weight so they can still absorb spare time
+    w = {pid: max(v, 1e-9 * wmax) for pid, v in w.items()}
+
+    def total(k: float) -> float:
+        return sum(min(max_green, max(min_green, k * v)) for v in w.values())
+
+    # sum(clamp(k * w_i)) is continuous and non-decreasing in k: bisect for = available
+    lo, hi = 0.0, 1.0
+    while total(hi) < available and hi < 1e30:
+        hi *= 2.0
+    for _ in range(200):
+        mid = 0.5 * (lo + hi)
+        if total(mid) < available:
+            lo = mid
+        else:
+            hi = mid
+    return {pid: min(max_green, max(min_green, hi * v)) for pid, v in w.items()}
+
+
+def feasible_cycle(cycle: float, lost_time: float, n_phases: int,
+                   min_green: float = config.MIN_GREEN, max_green: float = config.MAX_GREEN) -> float:
+    """Adjust a cycle so every phase can get at least min_green and at most max_green.
+
+    Minimum green is a safety requirement, so it wins over the configured maximum cycle.
+    """
+    cycle = min(cycle, lost_time + n_phases * max_green)
+    return max(cycle, lost_time + n_phases * min_green)
+
+
+def degrees_of_saturation(flow_ratios: dict[str, float], cycle: float, greens: dict[str, float]) -> dict[str, float]:
+    """x_i = y_i * C / g_i for each phase."""
+    return {pid: (y * cycle / greens[pid] if greens.get(pid, 0) > 0 else float("inf"))
+            for pid, y in flow_ratios.items()}
+
+
+def is_oversaturated(flow_ratios: dict[str, float], cycle: float, greens: dict[str, float]) -> bool:
+    """Oversaturated if Y >= 1 or any phase has x >= 1 under the chosen plan."""
+    if sum(flow_ratios.values()) >= 1.0:
+        return True
+    return any(x >= 1.0 for x in degrees_of_saturation(flow_ratios, cycle, greens).values())
+
+
 def webster_greens(
     flow_ratios: dict[str, float],
     cycle: float,
@@ -49,36 +118,8 @@ def webster_greens(
     min_green: float = config.MIN_GREEN,
     max_green: float = config.MAX_GREEN,
 ) -> dict[str, float]:
-    """Allocate effective green per phase, clamped to practical limits.
-
-    The available green (cycle - lost time) is split in proportion to each
-    phase's flow ratio. Clamping can leave a small residual, which is
-    redistributed proportionally among the phases that are not at a limit.
-    """
-    total_y = sum(flow_ratios.values())
-    available = max(0.0, cycle - lost_time)
-    if total_y <= 0:
-        share = available / len(flow_ratios)
-        return {pid: share for pid in flow_ratios}
-
-    greens = {
-        pid: (y / total_y) * available
-        for pid, y in flow_ratios.items()
-    }
-
-    greens = {pid: max(min_green, min(max_green, g)) for pid, g in greens.items()}
-
-    residual = available - sum(greens.values())
-    if abs(residual) > 1e-6:
-        free = [pid for pid, g in greens.items() if min_green < g < max_green]
-        if free:
-            for pid in free:
-                greens[pid] += residual / len(free)
-        else:
-            for pid in greens:
-                greens[pid] += residual / len(greens)
-
-    return greens
+    """Allocate effective green per phase in proportion to flow ratio, within limits."""
+    return allocate_greens(flow_ratios, max(0.0, cycle - lost_time), min_green, max_green)
 
 
 def optimize(
@@ -90,11 +131,15 @@ def optimize(
     max_green: float = config.MAX_GREEN,
 ) -> SignalPlan:
     """Produce an optimal Webster plan from per-phase flow ratios."""
+    if not flow_ratios:
+        raise ValueError("at least one phase flow ratio is required")
     lost_time = intersection.total_lost_time
     Y = sum(flow_ratios.values())
 
-    cycle, oversaturated = webster_cycle(Y, lost_time, min_cycle, max_cycle)
+    cycle, _ = webster_cycle(Y, lost_time, min_cycle, max_cycle)
+    cycle = feasible_cycle(cycle, lost_time, len(flow_ratios), min_green, max_green)
     greens = webster_greens(flow_ratios, cycle, lost_time, min_green, max_green)
+    oversaturated = is_oversaturated(flow_ratios, cycle, greens)
 
     return SignalPlan(
         cycle=cycle,

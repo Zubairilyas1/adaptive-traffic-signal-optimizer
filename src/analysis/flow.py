@@ -25,10 +25,20 @@ def flows_by_phase(
 ) -> dict[str, float]:
     """Map per-approach arrival flows to per-phase arrival flows.
 
-    If several approaches share a phase (not used in the current 2-phase
-    model) their flows are summed.
+    When a phase serves several approaches at once (e.g. North + South), Webster
+    uses the CRITICAL one: the approach with the highest flow ratio q/s. The phase
+    flow is expressed relative to the phase's primary approach, so that
+    flow / saturation(primary) equals the critical flow ratio.
     """
-    flows: dict[str, float] = {phase.id: 0.0 for phase in intersection.phases}
+    flows: dict[str, float] = {}
     for phase in intersection.phases:
-        flows[phase.id] += float(approach_flow_pcu_h.get(phase.approach, 0.0))
+        served = getattr(phase, "all_approaches", (phase.approach,))
+        ratios = []
+        for a in served:
+            appr = intersection.approaches.get(a)
+            if appr is None or appr.saturation_flow <= 0:
+                continue
+            ratios.append(float(approach_flow_pcu_h.get(a, 0.0)) / appr.saturation_flow)
+        s_primary = intersection.approaches[phase.approach].saturation_flow
+        flows[phase.id] = (max(ratios) if ratios else 0.0) * s_primary
     return flows
