@@ -1,7 +1,8 @@
 """Live Reinforcement Learning Signal Policy and NEMA Clearance Actuator.
 
 Executes learned PPO policy weights or classical baselines in real time:
-- Constructs canonical 6D observation vectors from CV PCU queues or TraCI simulation
+- Builds the observation the loaded PPO model expects: 6 basic features (v1) or 12 rich,
+  log-scaled features (v2), from camera PCU queues or TraCI
 - Computes policy probabilities, confidence, and human-readable decision rationales
 - Enforces NEMA clearance intervals (min-green, yellow clearance, all-red)
 - Integrates bi-directionally with TraCI and hardware controller bridges
@@ -18,6 +19,7 @@ from typing import Any, Dict, Optional, Sequence, Tuple, Union
 import numpy as np
 
 from src import config
+from src.decision.clearance import DEFAULT_ALL_RED_S, DEFAULT_YELLOW_S
 from src.analysis.preemption import (
     PreemptionCoordinator,
     PreemptionRequest,
@@ -86,12 +88,13 @@ def assemble_observation(
     [q_N/20, q_S/20, q_E/20, q_W/20, phase, green_elapsed/60]
     """
     if isinstance(queues, dict):
-        raw_q = [
-            float(queues.get("N", queues.get("North", 0.0))),
-            float(queues.get("S", queues.get("South", 0.0))),
-            float(queues.get("E", queues.get("East", 0.0))),
-            float(queues.get("W", queues.get("West", 0.0))),
-        ]
+        # Accept "N"/"North"/"north"/"n" etc.: unknown spellings used to become 0
+        by_dir = {"N": 0.0, "S": 0.0, "E": 0.0, "W": 0.0}
+        for key, val in queues.items():
+            d = str(key).strip()[:1].upper()
+            if d in by_dir:
+                by_dir[d] += float(val)
+        raw_q = [by_dir["N"], by_dir["S"], by_dir["E"], by_dir["W"]]
     else:
         raw_q = [float(q) for q in list(queues)[:4]]
         while len(raw_q) < 4:
@@ -105,8 +108,73 @@ def assemble_observation(
     return np.concatenate([q_norm, [phase_val, elapsed_val]]).astype(np.float32)
 
 
+RICH_OBS_DIM = 12  # obs_mode="rich" in src/sumo/env.py
+_LOG_SCALE = float(np.log1p(500.0))
+
+
+def _logn(x) -> np.ndarray:
+    return np.clip(np.log1p(np.maximum(np.asarray(x, dtype=np.float32), 0.0)) / _LOG_SCALE, 0.0, 1.0)
+
+
+def _by_direction(values: Union[dict[str, float], Sequence[float], None]) -> list[float]:
+    if values is None:
+        return [0.0, 0.0, 0.0, 0.0]
+    if isinstance(values, dict):
+        by_dir = {"N": 0.0, "S": 0.0, "E": 0.0, "W": 0.0}
+        for key, val in values.items():
+            d = str(key).strip()[:1].upper()
+            if d in by_dir:
+                by_dir[d] += float(val)
+        return [by_dir["N"], by_dir["S"], by_dir["E"], by_dir["W"]]
+    out = [float(v) for v in list(values)[:4]]
+    return out + [0.0] * (4 - len(out))
+
+
+def assemble_rich_observation(
+    queues: Union[dict[str, float], Sequence[float]],
+    active_phase: int = 0,
+    elapsed_green: float = 0.0,
+    counts: Union[dict[str, float], Sequence[float], None] = None,
+    pending: float = 0.0,
+    min_green: float = 10.0,
+) -> np.ndarray:
+    """12-feature observation, identical to TrafficSignalEnv(obs_mode="rich").
+
+    [log q_N..q_W, log n_N..n_W, log pending, phase, green_elapsed/60, can_switch]
+    with log x = log1p(x)/log1p(500). counts = all vehicles on the approach
+    (moving too); when a live source only measures queues, the queue is used as
+    a lower bound. pending = vehicles waiting to enter the network (0 for a camera).
+    """
+    q = _by_direction(queues)
+    n = _by_direction(counts) if counts is not None else q
+    n = [max(a, b) for a, b in zip(n, q)]  # a count can never be below the queue
+    return np.concatenate([
+        _logn(q), _logn(n),
+        [float(_logn(pending)), float(active_phase), min(1.0, max(0.0, elapsed_green / 60.0)),
+         float(elapsed_green >= min_green)],
+    ]).astype(np.float32)
+
+
+def basic_to_rich(obs6: np.ndarray, min_green: float = 10.0) -> np.ndarray:
+    """Convert a 6-feature observation (queues/20, phase, elapsed/60) to the rich layout."""
+    o = np.asarray(obs6, dtype=np.float32)
+    elapsed = float(o[5]) * 60.0
+    return assemble_rich_observation(o[:4] * 20.0, int(round(float(o[4]))), elapsed, min_green=min_green)
+
+
+def default_ppo_model_path() -> Path:
+    """Newest deployed policy: v2 (rich observation) if present, else v1."""
+    v2 = config.MODELS_DIR / "ppo_traffic_v2.zip"
+    return v2 if v2.exists() else config.PPO_MODEL.with_suffix(".zip")
+
+
 class LivePPOController:
-    """Real-time inference wrapper around trained Stable-Baselines3 PPO model."""
+    """Real-time inference wrapper around trained Stable-Baselines3 PPO model.
+
+    Works with both deployed policies: v1 (6 basic features) and v2 (12 rich,
+    log-scaled features). obs_dim tells which one is loaded; predict() accepts a
+    6-feature vector for either and converts it when the model is v2.
+    """
 
     def __init__(
         self,
@@ -114,7 +182,7 @@ class LivePPOController:
         deterministic: bool = True,
         device: str = "cpu",
     ) -> None:
-        self.model_path = Path(model_path) if model_path else config.PPO_MODEL.with_suffix(".zip")
+        self.model_path = Path(model_path) if model_path else default_ppo_model_path()
         self.deterministic = deterministic
         self.device = device
         self.model = None
@@ -137,6 +205,26 @@ class LivePPOController:
     def is_available(self) -> bool:
         return self.model is not None
 
+    @property
+    def obs_dim(self) -> int:
+        if self.model is None:
+            return 6
+        return int(self.model.observation_space.shape[0])
+
+    @property
+    def version(self) -> str:
+        if self.model is None:
+            return "none"
+        return "v2 (12 rich features)" if self.obs_dim == RICH_OBS_DIM else "v1 (6 basic features)"
+
+    def _fit_obs(self, obs: np.ndarray) -> np.ndarray:
+        """Return obs in the layout the loaded model expects."""
+        if obs.shape[0] == self.obs_dim:
+            return obs
+        if obs.shape[0] == 6 and self.obs_dim == RICH_OBS_DIM:
+            return basic_to_rich(obs)
+        raise ValueError(f"observation has {obs.shape[0]} features, model expects {self.obs_dim}")
+
     def predict(self, obs: np.ndarray) -> tuple[int, float, np.ndarray]:
         """Predict action, confidence, and class probabilities from 6D observation vector.
 
@@ -145,6 +233,9 @@ class LivePPOController:
         obs = np.asarray(obs, dtype=np.float32)
 
         if self.model is None:
+            if obs.shape[0] == RICH_OBS_DIM:  # the heuristic works on the 6-feature layout
+                q = np.expm1(obs[:4] * _LOG_SCALE) / 20.0
+                obs = np.concatenate([q, obs[9:11]]).astype(np.float32)
             # Fallback heuristic if weights missing
             # If cross-queue > active-queue, switch
             ns = obs[0] + obs[1]
@@ -155,6 +246,7 @@ class LivePPOController:
             probs = np.array([0.2, 0.8] if act == 1 else [0.8, 0.2], dtype=np.float32)
             return act, float(probs[act]), probs
 
+        obs = self._fit_obs(obs)
         try:
             import torch
 
@@ -188,12 +280,19 @@ class LivePolicyActuator:
         controller_type: str = "ppo",
         min_green: float = 10.0,
         max_green: float = 60.0,
-        yellow_time: float = 3.0,
-        all_red_time: float = 1.0,
+        yellow_time: float = DEFAULT_YELLOW_S,
+        all_red_time: float = DEFAULT_ALL_RED_S,
         fixed_green: float = 30.0,
         actuated_margin: float = 2.0,
         ppo_model_path: Optional[Union[Path, str]] = None,
+        decision_interval_s: float = 5.0,
     ) -> None:
+        """decision_interval_s: the PPO agent was trained to decide every 5 s of
+        green (TrafficSignalEnv.delta_time); between decisions it holds, exactly as
+        in training, instead of being queried on every live tick."""
+        self.decision_interval_s = float(decision_interval_s)
+        self._next_ppo_decision_at = self.decision_interval_s
+        self._ppo_green_id = 0
         self.controller_type = controller_type.lower()
         self.min_green = min_green
         self.max_green = max_green
@@ -207,8 +306,8 @@ class LivePolicyActuator:
 
         # Emergency Preemption Coordinator
         self.preemption = PreemptionCoordinator(
-            yellow_clearance_s=2.5,
-            all_red_clearance_s=1.0,
+            yellow_clearance_s=yellow_time,
+            all_red_clearance_s=all_red_time,
             post_passage_hold_s=2.0,
             max_preempt_duration_s=45.0,
         )
@@ -225,7 +324,11 @@ class LivePolicyActuator:
 
     def request_preemption(self, req: PreemptionRequest) -> None:
         """Activate emergency priority green wave for an approaching emergency vehicle."""
-        self.preemption.trigger_preemption(req, self.active_phase)
+        self.preemption.trigger_preemption(
+            req, self.active_phase,
+            current_aspect=self.active_aspect.name,
+            aspect_elapsed_s=self.time_in_state_s,
+        )
 
     def cancel_preemption(self) -> None:
         """Cancel any active emergency preemption."""
@@ -243,8 +346,11 @@ class LivePolicyActuator:
         self.time_in_state_s = 0.0
         self.total_switches = 0
         self.last_decision = None
+        self._next_ppo_decision_at = self.decision_interval_s
+        self._ppo_green_id = 0
 
-    def _evaluate_policy_raw(self, obs: np.ndarray, raw_queues: np.ndarray) -> tuple[int, float, np.ndarray, str, Optional[str]]:
+    def _evaluate_policy_raw(self, obs: np.ndarray, raw_queues: np.ndarray,
+                             rich_obs: Optional[np.ndarray] = None) -> tuple[int, float, np.ndarray, str, Optional[str]]:
         """Compute the unconstrained decision from the selected controller."""
         c_type = self.controller_type
 
@@ -324,8 +430,18 @@ class LivePolicyActuator:
             probs = np.array([0.1, 0.9] if raw_act == 1 else [0.9, 0.1], dtype=np.float32)
             return raw_act, 1.0, probs, rat, None
 
-        # Default: PPO Neural Agent
-        raw_act, conf, probs = self.ppo.predict(obs)
+        # Default: PPO Neural Agent, queried on the training decision grid only
+        if self._ppo_green_id != self.total_switches:  # a new green started
+            self._ppo_green_id = self.total_switches
+            # training env: after a switch the agent next decides after 5 s of green
+            self._next_ppo_decision_at = self.decision_interval_s
+        if self.green_elapsed_s + 1e-9 < self._next_ppo_decision_at:
+            wait = self._next_ppo_decision_at - self.green_elapsed_s
+            probs = np.array([1.0, 0.0], dtype=np.float32)
+            return 0, 1.0, probs, f"PPO holds between decisions (next decision in {wait:.1f}s)", None
+        self._next_ppo_decision_at = self.green_elapsed_s + self.decision_interval_s
+        use = rich_obs if (rich_obs is not None and self.ppo.obs_dim == RICH_OBS_DIM) else obs
+        raw_act, conf, probs = self.ppo.predict(use)
         if raw_act == 1:
             rat = f"PPO Neural Policy predicts switch (confidence {conf*100:.1f}%) based on queue balance"
         else:
@@ -336,10 +452,13 @@ class LivePolicyActuator:
         self,
         queues: Union[dict[str, float], Sequence[float]],
         dt: float = 1.0,
+        counts: Union[dict[str, float], Sequence[float], None] = None,
+        pending: float = 0.0,
     ) -> PolicyDecision:
         """Advance the signal state machine by dt seconds and evaluate control policy.
 
-        Enforces NEMA yellow clearance (3s), all-red interval (1s), and min-green clamping.
+        Enforces the ITE yellow (DEFAULT_YELLOW_S) and all-red (DEFAULT_ALL_RED_S) clearances
+        and min/max green.
         """
         obs = assemble_observation(queues, self.active_phase, self.green_elapsed_s)
         raw_q = np.array([
@@ -357,7 +476,8 @@ class LivePolicyActuator:
             preempt_state, override_phase, p_msg = self.preemption.step(dt=dt)
 
             if preempt_state == PreemptionState.CLEARING:
-                if self.preemption.state_time_s < self.preemption.yellow_clearance_s:
+                # the coordinator owns the clearance timing (full ITE yellow, then all-red)
+                if self.preemption.clearing_aspect == "YELLOW":
                     self.active_aspect = LiveSignalAspect.YELLOW
                 else:
                     self.active_aspect = LiveSignalAspect.ALL_RED
@@ -382,7 +502,9 @@ class LivePolicyActuator:
                 return decision
 
             elif preempt_state == PreemptionState.PREEMPTING and override_phase is not None:
-                switched = (self.active_phase != override_phase)
+                # a green after a clearance is a NEW green even on the same phase
+                switched = (self.active_phase != override_phase
+                            or self.active_aspect != LiveSignalAspect.GREEN)
                 self.active_phase = override_phase
                 self.active_aspect = LiveSignalAspect.GREEN
                 if switched:
@@ -513,7 +635,9 @@ class LivePolicyActuator:
 
         # State 3: In Active Green Phase
         self.green_elapsed_s += dt
-        raw_act, conf, probs, rationale, regime_val = self._evaluate_policy_raw(obs, raw_q)
+        rich = assemble_rich_observation(queues, self.active_phase, self.green_elapsed_s,
+                                         counts=counts, pending=pending, min_green=self.min_green)
+        raw_act, conf, probs, rationale, regime_val = self._evaluate_policy_raw(obs, raw_q, rich)
 
         # Enforce safety guardrails: Minimum Green & Maximum Green
         if raw_act == 1:

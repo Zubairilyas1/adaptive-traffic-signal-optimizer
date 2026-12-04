@@ -6,13 +6,13 @@
     </input>
     <time>
         <begin value="0"/>
-        <end value="1200"/>
+        <end value="15"/>
         <step-length value="1"/>
     </time>
     <processing>
         <time-to-teleport value="-1"/>
     </processing>
     <random_number>
-        <seed value="51"/>
+        <seed value="42"/>
     </random_number>
 </configuration>

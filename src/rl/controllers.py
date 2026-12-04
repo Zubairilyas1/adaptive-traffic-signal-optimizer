@@ -59,9 +59,20 @@ class PPOController:
 
     name = "PPO"
 
-    def __init__(self, model, deterministic: bool = True) -> None:
+    def __init__(
+        self,
+        model,
+        deterministic: bool = True,
+        name: str | None = None,
+        queue_norm: float = 20.0,
+        obs_mode: str = "basic",
+    ) -> None:
         self.model = model
         self.deterministic = deterministic
+        if name:
+            self.name = name
+        # The evaluation env must scale observations exactly as in training.
+        self.env_kwargs = {"queue_norm": queue_norm, "obs_mode": obs_mode}
 
     def reset(self) -> None:
         pass

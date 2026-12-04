@@ -55,7 +55,7 @@ class DigitalTwinSynchronizer:
         duration: float = 3600.0,
         step_size: float = 1.0,
         min_green: float = 10.0,
-        yellow: float = 3.0,
+        yellow: Optional[float] = None,  # None -> ITE value from clearance.py (env rounds up)
         gui: bool = False,
         seed: int = 42,
     ) -> None:
@@ -257,7 +257,7 @@ class SumoSyncWorker(threading.Thread):
         duration: float = 3600.0,
         step_rate_hz: float = 1.0,
         min_green: float = 10.0,
-        yellow: float = 3.0,
+        yellow: Optional[float] = None,  # None -> ITE value from clearance.py (env rounds up)
         seed: int = 42,
     ) -> None:
         super().__init__(daemon=True, name="SumoSyncWorker")
