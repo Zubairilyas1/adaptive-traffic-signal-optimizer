@@ -11,16 +11,21 @@ Synchronizes multiple NEMA TS2 Dual-Ring controllers along an arterial corridor:
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import json
 import logging
-from typing import Any, Dict, Optional
+from pathlib import Path
+from typing import Any, Dict, List, Optional, TYPE_CHECKING
 
+from src.decision.clearance import DEFAULT_ALL_RED_S, DEFAULT_YELLOW_S
 from src.decision.nema_dual_ring import (
     NEMADualRingController,
     NEMAPhase,
     PhaseInterval,
     RingBarrierStage,
 )
-from src.sumo.corridor_network import ArterialCorridorConfig, default_corridor_junctions
+
+if TYPE_CHECKING:
+    from src.sumo.corridor_network import ArterialCorridorConfig
 
 logger = logging.getLogger(__name__)
 
@@ -47,6 +52,41 @@ class RobertsonPlatoonParams:
         """Computes downstream arrival rate q_t(j) given upstream departure rate q_{t-tau}(i)."""
         f = self.smoothing_factor(travel_time_s)
         return f * upstream_flow_vph + (1.0 - f) * previous_downstream_flow_vph
+
+    def downstream_profile(
+        self, upstream_profile: List[float], travel_time_s: float, n_cycles: int = 8
+    ) -> List[float]:
+        """Periodic downstream arrival profile (1 s bins) for a cyclic upstream profile.
+
+        Robertson: q_d(t) = F * q_u(t - T') + (1 - F) * q_d(t - 1), with T' = beta * T.
+        The recursion runs for several cycles so the returned cycle is in
+        periodic steady state.
+        """
+        cycle = len(upstream_profile)
+        lag = int(round(self.beta * travel_time_s))
+        f = self.smoothing_factor(travel_time_s)
+        prev = 0.0
+        out: List[float] = [0.0] * cycle
+        for t in range(n_cycles * cycle):
+            prev = f * upstream_profile[(t - lag) % cycle] + (1.0 - f) * prev
+            out[t % cycle] = prev
+        return out
+
+
+DEFAULT_RESULTS_PATH = Path(__file__).resolve().parents[2] / "reports" / "results_summary.json"
+
+
+def load_measured_corridor_results(path: Path = DEFAULT_RESULTS_PATH) -> Optional[Dict[str, Any]]:
+    """Headline corridor KPIs measured in SUMO by scripts/run_corridor_experiment.py.
+
+    Returns None when the experiment has not been run, so the UI can say
+    "not measured" instead of displaying invented numbers.
+    """
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        return data["corridor"]["headline"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
 
 
 @dataclass
@@ -95,10 +135,12 @@ class CorridorTelemetry:
     common_cycle_s: float = 90.0
     cycle_elapsed_s: float = 0.0
     progression_speed_kmh: float = 45.0
-    bandwidth_efficiency_pct: float = 46.5
-    green_bandwidth_s: float = 41.8
-    stops_avoided_pct: float = 78.4
-    delay_reduction_pct: float = 34.2
+    bandwidth_efficiency_pct: float = 0.0
+    green_bandwidth_s: float = 0.0
+    arrivals_on_green_pct: float = 0.0  # Robertson-predicted, coordinated direction
+    # Measured in SUMO (paired seeds); None when the experiment has not been run.
+    stops_avoided_pct: Optional[float] = None
+    delay_reduction_pct: Optional[float] = None
     corridor_preemption_active: bool = False
     junctions: Dict[str, CorridorJunctionStatus] = field(default_factory=dict)
 
@@ -110,8 +152,9 @@ class CorridorTelemetry:
             "progression_speed_kmh": self.progression_speed_kmh,
             "bandwidth_efficiency_pct": round(self.bandwidth_efficiency_pct, 1),
             "green_bandwidth_s": round(self.green_bandwidth_s, 1),
-            "stops_avoided_pct": round(self.stops_avoided_pct, 1),
-            "delay_reduction_pct": round(self.delay_reduction_pct, 1),
+            "arrivals_on_green_pct": round(self.arrivals_on_green_pct, 1),
+            "stops_avoided_pct": None if self.stops_avoided_pct is None else round(self.stops_avoided_pct, 1),
+            "delay_reduction_pct": None if self.delay_reduction_pct is None else round(self.delay_reduction_pct, 1),
             "corridor_preemption_active": self.corridor_preemption_active,
             "junctions": {k: v.to_dict() for k, v in self.junctions.items()},
         }
@@ -122,9 +165,12 @@ class CorridorCoordinator:
 
     def __init__(
         self,
-        config: Optional[ArterialCorridorConfig] = None,
+        config: Optional["ArterialCorridorConfig"] = None,
         platoon_params: Optional[RobertsonPlatoonParams] = None,
+        arterial_green_s: float = 33.0,
+        measured_results: Optional[Dict[str, Any]] = None,
     ) -> None:
+        from src.sumo.corridor_network import ArterialCorridorConfig, default_corridor_junctions
         self.config = config or ArterialCorridorConfig()
         self.platoon_params = platoon_params or RobertsonPlatoonParams()
         self.junction_specs = default_corridor_junctions(self.config)
@@ -137,6 +183,10 @@ class CorridorCoordinator:
         # Progression speed in m/s (45 km/h = 12.5 m/s)
         self.prog_speed_mps = (self.config.progression_speed_kmh * 1000.0) / 3600.0
         self.common_cycle_s = self.config.common_cycle_s
+        # Coordinated through green per cycle. 33 s matches the 90 s plan that
+        # netconvert compiles for the SUMO corridor (33+3+6+3 per stage).
+        self.arterial_green_s = arterial_green_s
+        self.measured = measured_results if measured_results is not None else load_measured_corridor_results()
 
         # Calculate theoretical ideal offsets
         self.theoretical_offsets: Dict[str, float] = self._calculate_ideal_offsets()
@@ -146,6 +196,8 @@ class CorridorCoordinator:
         self.corridor_time_s = 0.0
         self._corridor_preemption = False
         self._preemption_target_phase = NEMAPhase.P6_SB_THROUGH
+        self._preempt_synced: set = set()
+        self.ambulance_speed_mps: float = 20.0  # assumed emergency-vehicle speed (72 km/h)
         self._preemption_countdown: Dict[str, float] = {}
 
     def _calculate_ideal_offsets(self) -> Dict[str, float]:
@@ -163,6 +215,54 @@ class CorridorCoordinator:
                 offsets[j.junction_id] = travel_time % self.common_cycle_s
 
         return offsets
+
+    def _travel_times_s(self) -> Dict[str, float]:
+        """Cumulative design-speed travel time from J1 to each junction."""
+        out: Dict[str, float] = {}
+        cum = 0.0
+        for i, j in enumerate(self.junction_specs):
+            if i > 0:
+                cum += self.junction_specs[i - 1].distance_to_next_m
+            out[j.junction_id] = cum / self.prog_speed_mps
+        return out
+
+    def progression_bandwidth_s(self, offsets: Optional[Dict[str, float]] = None, resolution_s: float = 0.1) -> float:
+        """Through-band width (s) for the coordinated direction.
+
+        A vehicle passing J1 at cycle time t reaches junction j at t + tt_j. It
+        rides the band iff it meets green at every junction:
+            ((t + tt_j - theta_j) mod C) < g   for all j.
+        The bandwidth is the measure of such t over one cycle.
+        """
+        offs = offsets or self.effective_offsets
+        tts = self._travel_times_s()
+        c, g = self.common_cycle_s, self.arterial_green_s
+        steps = int(round(c / resolution_s))
+        inside = 0
+        for k in range(steps):
+            t = k * resolution_s
+            if all(((t + tts[jid] - offs[jid]) % c) < g for jid in tts):
+                inside += 1
+        return inside * resolution_s
+
+    def predicted_arrivals_on_green_pct(self, offsets: Optional[Dict[str, float]] = None) -> float:
+        """Robertson-predicted share of platoon arrivals that meet green, averaged over links.
+
+        Each link (j-1 -> j) receives a rectangular platoon discharged during the
+        upstream green, dispersed by Robertson's model over the link travel time.
+        """
+        offs = offsets or self.effective_offsets
+        c = int(round(self.common_cycle_s))
+        g = self.arterial_green_s
+        shares: List[float] = []
+        for up, down in zip(self.junction_specs[:-1], self.junction_specs[1:]):
+            tt = up.distance_to_next_m / self.prog_speed_mps
+            upstream = [1.0 if ((t - offs[up.junction_id]) % c) < g else 0.0 for t in range(c)]
+            arrivals = self.platoon_params.downstream_profile(upstream, tt)
+            on_green = sum(a for t, a in enumerate(arrivals) if ((t - offs[down.junction_id]) % c) < g)
+            total = sum(arrivals)
+            shares.append(100.0 * on_green / total if total > 0 else 0.0)
+        return sum(shares) / len(shares) if shares else 0.0
 
     def compute_queue_clearance_adjustment(self, junction_id: str, queue_m: float) -> float:
         """Calculates offset decrement (seconds) required to flush stopped residual queues.
@@ -185,7 +285,7 @@ class CorridorCoordinator:
 
         # Calculate expected arrival time at each junction to trigger preemption dynamically
         cum_dist = 0.0
-        amb_speed_mps = 20.0  # Ambulance traveling at 72 km/h (20 m/s)
+        amb_speed_mps = self.ambulance_speed_mps
         for i, j in enumerate(self.junction_specs):
             if i == 0:
                 self._preemption_countdown[j.junction_id] = 0.0
@@ -203,6 +303,53 @@ class CorridorCoordinator:
         for ctrl in self.controllers.values():
             ctrl.preemption_target = None
         logger.info("CorridorCoordinator: Corridor preemption cleared.")
+
+    # ---------------- coordinated pre-timed plan ----------------
+    def _plan_intervals(self) -> list[tuple[float, NEMAPhase, NEMAPhase, PhaseInterval, str]]:
+        """(end time in cycle, ring-1 phase, ring-2 phase, interval, stage) for one cycle.
+
+        Arterial (P2/P6) green for arterial_green_s from the offset, then ITE
+        yellow and all-red, cross street (P4/P8) green, yellow and all-red.
+        """
+        y, r = DEFAULT_YELLOW_S, DEFAULT_ALL_RED_S
+        g_a = self.arterial_green_s
+        g_c = max(0.0, self.common_cycle_s - g_a - 2 * (y + r))
+        s1, s2 = RingBarrierStage.STAGE_1_MAJOR_NS.value, RingBarrierStage.STAGE_2_MINOR_EW.value
+        art, cross = (NEMAPhase.P2_NB_THROUGH, NEMAPhase.P6_SB_THROUGH), (NEMAPhase.P4_EB_THROUGH, NEMAPhase.P8_WB_THROUGH)
+        t, out = 0.0, []
+        for dur, (p1, p2), interval, stage in (
+            (g_a, art, PhaseInterval.GREEN, s1), (y, art, PhaseInterval.YELLOW_CHANGE, s1),
+            (r, art, PhaseInterval.ALL_RED_CLEARANCE, s1), (g_c, cross, PhaseInterval.GREEN, s2),
+            (y, cross, PhaseInterval.YELLOW_CHANGE, s2), (r, cross, PhaseInterval.ALL_RED_CLEARANCE, s2),
+        ):
+            t += dur
+            out.append((t, p1, p2, interval, stage))
+        return out
+
+    def _plan_state(self, cycle_pos: float):
+        """Signal state of the coordinated plan at a position in the cycle."""
+        start = 0.0
+        for end, p1, p2, interval, stage in self._plan_intervals():
+            if cycle_pos < end - 1e-9:
+                el = cycle_pos - start
+                is_art_green = p1 == NEMAPhase.P2_NB_THROUGH and interval == PhaseInterval.GREEN
+                return (p1.value, interval.value, el), (p2.value, interval.value, el), stage, is_art_green
+            start = end
+        end, p1, p2, interval, stage = self._plan_intervals()[-1]
+        return (p1.value, interval.value, 0.0), (p2.value, interval.value, 0.0), stage, False
+
+    def _sync_controller_to_plan(self, ctrl: NEMADualRingController, cycle_pos: float) -> None:
+        """Put the junction's NEMA controller in the plan's current state so that an
+        emergency preemption starts from what the signal is really showing."""
+        start = 0.0
+        for end, p1, p2, interval, stage in self._plan_intervals():
+            if cycle_pos < end - 1e-9:
+                break
+            start = end
+        ctrl.ring1_phase, ctrl.ring2_phase = p1, p2
+        ctrl.ring1_interval = ctrl.ring2_interval = interval
+        ctrl.ring1_elapsed_s = ctrl.ring2_elapsed_s = cycle_pos - start
+        ctrl.current_stage = RingBarrierStage(stage)
 
     def step(
         self,
@@ -232,7 +379,10 @@ class CorridorCoordinator:
                 if self._preemption_countdown[jid] <= 4.0:  # 4s lead time for clearance
                     self.controllers[jid].preemption_target = self._preemption_target_phase
 
-        # 3. Step individual NEMA controllers
+        # 3. Signal state per junction. Normal operation runs the coordinated
+        #    pre-timed plan defined by the offsets (the same plan the SUMO corridor
+        #    experiment measured); during an emergency preemption the junction's NEMA
+        #    controller takes over, starting from the plan's current state.
         junction_statuses: Dict[str, CorridorJunctionStatus] = {}
 
         for j in self.junction_specs:
@@ -241,51 +391,48 @@ class CorridorCoordinator:
             j_calls = demands.get(jid, {p: True for p in range(1, 9)})
             headways = {p: 2.5 for p in range(1, 9)}
 
-            # Coordinated green phase is Phase 2 (NB Through) and Phase 6 (SB Through)
-            # Check if junction is currently aligned with its offset window
             loc_cycle_pos = (self.corridor_time_s - self.effective_offsets[jid]) % self.common_cycle_s
-            in_progression_window = loc_cycle_pos < (self.common_cycle_s * 0.45)  # 45% split for arterial green
-
-            # If within progression window and controller is in minor stage, encourage stage 1
-            if in_progression_window and ctrl.current_stage == RingBarrierStage.STAGE_2_MINOR_EW:
-                # Force gap out on minor movements if min green reached
-                pass
-
             preempt_call = (
                 self._preemption_target_phase.value
                 if self._corridor_preemption and self._preemption_countdown.get(jid, 99.0) <= 4.0
                 else None
             )
 
-            ctrl.step(dt=dt, vehicle_calls=j_calls, headways=headways, preemption_call=preempt_call)
-
-            # Check if coordinated arterial through phases are active green
-            is_coord_green = (
-                ctrl.ring1_phase == NEMAPhase.P2_NB_THROUGH and ctrl.ring1_interval == PhaseInterval.GREEN
-            ) or (
-                ctrl.ring2_phase == NEMAPhase.P6_SB_THROUGH and ctrl.ring2_interval == PhaseInterval.GREEN
-            )
+            if preempt_call is not None or ctrl.preemption_target is not None:
+                if jid not in self._preempt_synced:
+                    self._sync_controller_to_plan(ctrl, loc_cycle_pos)
+                    self._preempt_synced.add(jid)
+                d = ctrl.step(dt=dt, vehicle_calls=j_calls, headways=headways, preemption_call=preempt_call)
+                r1_p, r1_int, r1_el = d.ring1_phase.value, d.ring1_interval.value, d.ring1_elapsed_s
+                r2_p, r2_int, r2_el = d.ring2_phase.value, d.ring2_interval.value, d.ring2_elapsed_s
+                stage_val = d.current_stage.value
+                is_coord_green = (d.ring1_phase == NEMAPhase.P2_NB_THROUGH and d.ring1_interval == PhaseInterval.GREEN
+                                  and d.ring2_phase == NEMAPhase.P6_SB_THROUGH and d.ring2_interval == PhaseInterval.GREEN)
+            else:
+                self._preempt_synced.discard(jid)
+                (r1_p, r1_int, r1_el), (r2_p, r2_int, r2_el), stage_val, is_coord_green = self._plan_state(loc_cycle_pos)
 
             junction_statuses[jid] = CorridorJunctionStatus(
                 junction_id=jid,
                 name=j.name,
                 offset_s=self.theoretical_offsets[jid],
                 effective_offset_s=self.effective_offsets[jid],
-                ring1_phase=ctrl.ring1_phase.value,
-                ring1_interval=ctrl.ring1_interval.value,
-                ring1_elapsed_s=ctrl.ring1_elapsed_s,
-                ring2_phase=ctrl.ring2_phase.value,
-                ring2_interval=ctrl.ring2_interval.value,
-                ring2_elapsed_s=ctrl.ring2_elapsed_s,
-                current_stage=ctrl.current_stage.value,
+                ring1_phase=r1_p,
+                ring1_interval=r1_int,
+                ring1_elapsed_s=r1_el,
+                ring2_phase=r2_p,
+                ring2_interval=r2_int,
+                ring2_elapsed_s=r2_el,
+                current_stage=stage_val,
                 is_coordinated_green=is_coord_green,
                 queue_m=queues.get(jid, 0.0),
                 preemption_active=(ctrl.preemption_target is not None),
             )
 
         cycle_pos = self.corridor_time_s % self.common_cycle_s
-        green_bw_s = self.common_cycle_s * (self.config.progression_speed_kmh / 100.0)
+        green_bw_s = self.progression_bandwidth_s()
         bw_efficiency = (green_bw_s / self.common_cycle_s) * 100.0
+        measured = self.measured or {}
 
         return CorridorTelemetry(
             corridor_time_s=self.corridor_time_s,
@@ -294,8 +441,9 @@ class CorridorCoordinator:
             progression_speed_kmh=self.config.progression_speed_kmh,
             bandwidth_efficiency_pct=bw_efficiency,
             green_bandwidth_s=green_bw_s,
-            stops_avoided_pct=78.4,
-            delay_reduction_pct=34.2,
+            arrivals_on_green_pct=self.predicted_arrivals_on_green_pct(),
+            stops_avoided_pct=measured.get("stops_reduction_pct"),
+            delay_reduction_pct=measured.get("travel_time_reduction_pct"),
             corridor_preemption_active=self._corridor_preemption,
             junctions=junction_statuses,
         )

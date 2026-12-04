@@ -1,0 +1,324 @@
+{
+  "experiment": "SUMO 4-approach intersection, naive vs PCU-weighted Webster plan, paired seeds",
+  "metric": "SUMO tripinfo timeLoss + departDelay, all generated vehicles incl. unfinished",
+  "pcu_factors_literature": {
+    "car": 1.0,
+    "motorcycle": 0.5,
+    "autorickshaw": 1.5,
+    "bus": 3.5,
+    "truck": 3.5
+  },
+  "pcu_factors_calibrated": {
+    "car": 1.0,
+    "motorcycle": 0.8588235294117751,
+    "autorickshaw": 0.9000000000000067,
+    "bus": 1.8235294117647147,
+    "truck": 1.2352941176470638
+  },
+  "saturation_flow_literature_pcu_h_lane": 1900.0,
+  "saturation_flow_calibrated_veh_h_lane": 2117.6470588235434,
+  "duration_s": 1800,
+  "seeds": [
+    42,
+    43,
+    44,
+    45,
+    46,
+    47,
+    48,
+    49,
+    50,
+    51
+  ],
+  "scenarios": {
+    "mixed": {
+      "demand_veh_h": {
+        "N": {
+          "car": 280,
+          "bus": 60,
+          "truck": 60
+        },
+        "S": {
+          "car": 260,
+          "bus": 50,
+          "truck": 50
+        },
+        "E": {
+          "car": 150,
+          "motorcycle": 330,
+          "autorickshaw": 60
+        },
+        "W": {
+          "car": 140,
+          "motorcycle": 300,
+          "autorickshaw": 50
+        }
+      },
+      "plans": {
+        "naive": {
+          "flow_ratio": {
+            "P1": 0.10526315789473684,
+            "P2": 0.14210526315789473
+          },
+          "Y": 0.24736842105263157,
+          "cycle_s": 40.0,
+          "green_s": {
+            "P1": 13.617021276595745,
+            "P2": 18.382978723404257
+          },
+          "oversaturated": false
+        },
+        "pcu_literature": {
+          "flow_ratio": {
+            "P1": 0.18421052631578946,
+            "P2": 0.10657894736842105
+          },
+          "Y": 0.2907894736842105,
+          "cycle_s": 40.0,
+          "green_s": {
+            "P1": 20.271493212669686,
+            "P2": 11.728506787330318
+          },
+          "oversaturated": false
+        },
+        "pcu_calibrated": {
+          "flow_ratio": {
+            "P1": 0.10944444444444391,
+            "P2": 0.11508333333333348
+          },
+          "Y": 0.22452777777777738,
+          "cycle_s": 40.0,
+          "green_s": {
+            "P1": 15.598168996659608,
+            "P2": 16.401831003340394
+          },
+          "oversaturated": false
+        }
+      },
+      "delay_vs_naive": {
+        "pcu_literature": {
+          "naive_mean_s": 16.157777942271156,
+          "treatment_mean_s": 20.125154846783698,
+          "abs_reduction_s": -3.9673769045125424,
+          "ci95_abs": [
+            -5.725493525727491,
+            -2.209260283297594
+          ],
+          "pct_reduction": -24.55397591604037,
+          "n_seeds": 10
+        },
+        "pcu_calibrated": {
+          "naive_mean_s": 16.157777942271156,
+          "treatment_mean_s": 16.15150549331658,
+          "abs_reduction_s": 0.006272448954574195,
+          "ci95_abs": [
+            -0.5661165773723937,
+            0.5786614752815422
+          ],
+          "pct_reduction": 0.03881999726066623,
+          "n_seeds": 10
+        }
+      },
+      "unfinished_mean": {
+        "naive": 0.0,
+        "pcu_literature": 0.0,
+        "pcu_calibrated": 0.0
+      },
+      "generated_mean": {
+        "naive": 885.5,
+        "pcu_literature": 885.5,
+        "pcu_calibrated": 885.5
+      }
+    },
+    "mixed_high": {
+      "demand_veh_h": {
+        "N": {
+          "car": 448,
+          "bus": 96,
+          "truck": 96
+        },
+        "S": {
+          "car": 416,
+          "bus": 80,
+          "truck": 80
+        },
+        "E": {
+          "car": 240,
+          "motorcycle": 528,
+          "autorickshaw": 96
+        },
+        "W": {
+          "car": 224,
+          "motorcycle": 480,
+          "autorickshaw": 80
+        }
+      },
+      "plans": {
+        "naive": {
+          "flow_ratio": {
+            "P1": 0.16842105263157894,
+            "P2": 0.22736842105263158
+          },
+          "Y": 0.3957894736842105,
+          "cycle_s": 40.0,
+          "green_s": {
+            "P1": 13.617021276595745,
+            "P2": 18.382978723404257
+          },
+          "oversaturated": false
+        },
+        "pcu_literature": {
+          "flow_ratio": {
+            "P1": 0.29473684210526313,
+            "P2": 0.1705263157894737
+          },
+          "Y": 0.4652631578947368,
+          "cycle_s": 40.0,
+          "green_s": {
+            "P1": 20.271493212669682,
+            "P2": 11.728506787330318
+          },
+          "oversaturated": false
+        },
+        "pcu_calibrated": {
+          "flow_ratio": {
+            "P1": 0.17511111111111027,
+            "P2": 0.18413333333333357
+          },
+          "Y": 0.3592444444444438,
+          "cycle_s": 40.0,
+          "green_s": {
+            "P1": 15.59816899665961,
+            "P2": 16.401831003340394
+          },
+          "oversaturated": false
+        }
+      },
+      "delay_vs_naive": {
+        "pcu_literature": {
+          "naive_mean_s": 57.16233197701132,
+          "treatment_mean_s": 150.33995840574082,
+          "abs_reduction_s": -93.17762642872952,
+          "ci95_abs": [
+            -112.78689361829099,
+            -73.56835923916806
+          ],
+          "pct_reduction": -163.00529248212317,
+          "n_seeds": 10
+        },
+        "pcu_calibrated": {
+          "naive_mean_s": 57.16233197701132,
+          "treatment_mean_s": 52.87493196719688,
+          "abs_reduction_s": 4.287400009814435,
+          "ci95_abs": [
+            -5.702997590641436,
+            14.277797610270307
+          ],
+          "pct_reduction": 7.500393810977965,
+          "n_seeds": 10
+        }
+      },
+      "unfinished_mean": {
+        "naive": 0.0,
+        "pcu_literature": 14.4,
+        "pcu_calibrated": 0.0
+      },
+      "generated_mean": {
+        "naive": 1412.3,
+        "pcu_literature": 1412.3,
+        "pcu_calibrated": 1412.3
+      }
+    },
+    "homogeneous": {
+      "demand_veh_h": {
+        "N": {
+          "car": 520
+        },
+        "S": {
+          "car": 480
+        },
+        "E": {
+          "car": 420
+        },
+        "W": {
+          "car": 380
+        }
+      },
+      "plans": {
+        "naive": {
+          "flow_ratio": {
+            "P1": 0.1368421052631579,
+            "P2": 0.11052631578947368
+          },
+          "Y": 0.24736842105263157,
+          "cycle_s": 40.0,
+          "green_s": {
+            "P1": 17.70212765957447,
+            "P2": 14.297872340425531
+          },
+          "oversaturated": false
+        },
+        "pcu_literature": {
+          "flow_ratio": {
+            "P1": 0.1368421052631579,
+            "P2": 0.11052631578947368
+          },
+          "Y": 0.24736842105263157,
+          "cycle_s": 40.0,
+          "green_s": {
+            "P1": 17.70212765957447,
+            "P2": 14.297872340425531
+          },
+          "oversaturated": false
+        },
+        "pcu_calibrated": {
+          "flow_ratio": {
+            "P1": 0.12277777777777697,
+            "P2": 0.09916666666666601
+          },
+          "Y": 0.221944444444443,
+          "cycle_s": 40.0,
+          "green_s": {
+            "P1": 17.70212765957447,
+            "P2": 14.297872340425531
+          },
+          "oversaturated": false
+        }
+      },
+      "delay_vs_naive": {
+        "pcu_literature": {
+          "naive_mean_s": 14.597661430428952,
+          "treatment_mean_s": 14.597661430428952,
+          "abs_reduction_s": 0.0,
+          "ci95_abs": [
+            0.0,
+            0.0
+          ],
+          "pct_reduction": 0.0,
+          "n_seeds": 10
+        },
+        "pcu_calibrated": {
+          "naive_mean_s": 14.597661430428952,
+          "treatment_mean_s": 14.597661430428952,
+          "abs_reduction_s": 0.0,
+          "ci95_abs": [
+            0.0,
+            0.0
+          ],
+          "pct_reduction": 0.0,
+          "n_seeds": 10
+        }
+      },
+      "unfinished_mean": {
+        "naive": 0.0,
+        "pcu_literature": 0.0,
+        "pcu_calibrated": 0.0
+      },
+      "generated_mean": {
+        "naive": 897.1,
+        "pcu_literature": 897.1,
+        "pcu_calibrated": 897.1
+      }
+    }
+  }
+}

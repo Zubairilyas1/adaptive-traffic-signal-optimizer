@@ -1,5 +1,7 @@
 """Unit and Integration Tests for Corridor Green-Wave Coordination and Offset Optimization."""
 
+import pytest
+
 from src.decision.corridor_coordinator import (
     CorridorCoordinator,
     CorridorTelemetry,
@@ -110,3 +112,76 @@ def test_corridor_emergency_preemption_wave():
 
     telem_cleared = coordinator.step(dt=0.5)
     assert telem_cleared.corridor_preemption_active is False
+
+
+def test_ideal_offsets_give_full_green_bandwidth():
+    """With offsets = travel time mod C, the band equals the whole arterial green."""
+    c = CorridorCoordinator(measured_results={})
+    assert c.progression_bandwidth_s(c.theoretical_offsets) == pytest.approx(c.arterial_green_s, abs=0.2)
+    simultaneous = {j: 0.0 for j in c.theoretical_offsets}
+    assert c.progression_bandwidth_s(simultaneous) < c.progression_bandwidth_s(c.theoretical_offsets)
+
+
+def test_robertson_profile_conserves_volume_and_predicts_green_wave_benefit():
+    params = RobertsonPlatoonParams()
+    upstream = [1.0 if t < 33 else 0.0 for t in range(90)]
+    downstream = params.downstream_profile(upstream, travel_time_s=32.0)
+    assert sum(downstream) == pytest.approx(sum(upstream), rel=1e-3)  # dispersion keeps vehicles
+    assert max(downstream) < 1.0  # platoon peak is flattened
+
+    c = CorridorCoordinator(measured_results={})
+    simultaneous = {j: 0.0 for j in c.theoretical_offsets}
+    assert c.predicted_arrivals_on_green_pct(c.theoretical_offsets) > c.predicted_arrivals_on_green_pct(simultaneous)
+
+
+def test_telemetry_never_reports_unmeasured_kpis():
+    """No hardcoded stops/travel-time KPIs: None unless a measured result is supplied."""
+    telem = CorridorCoordinator(measured_results={}).step(dt=1.0)
+    assert telem.stops_avoided_pct is None and telem.delay_reduction_pct is None
+
+    measured = {"stops_reduction_pct": 12.3, "travel_time_reduction_pct": 4.5}
+    telem = CorridorCoordinator(measured_results=measured).step(dt=1.0)
+    assert telem.stops_avoided_pct == 12.3 and telem.delay_reduction_pct == 4.5
+
+
+def _legal_sequence(states):
+    """green -> (same green | yellow); yellow -> (yellow | all-red); never green -> other green."""
+    for (p0, i0), (p1, i1) in zip(states, states[1:]):
+        if i0 == "GREEN" and i1 == "GREEN":
+            assert p0 == p1, (p0, p1)
+        if i0 == "YELLOW_CHANGE":
+            assert i1 in ("YELLOW_CHANGE", "ALL_RED_CLEARANCE", "RED_HOLD"), (i0, i1)
+
+
+def test_reported_signal_follows_the_coordinated_plan_with_clearances():
+    """M5: telemetry used to flip arterial/cross green with no yellow or all-red."""
+    c = CorridorCoordinator()
+    seq = {j: [] for j in ("J1", "J2", "J3")}
+    first_green = {}
+    for k in range(int(2 * c.common_cycle_s / 0.5)):
+        tel = c.step(dt=0.5)
+        for jid, st in tel.junctions.items():
+            seq[jid].append((st.ring1_phase, st.ring1_interval))
+            if st.is_coordinated_green and jid not in first_green:
+                first_green[jid] = tel.corridor_time_s
+    for jid, s in seq.items():
+        _legal_sequence(s)
+        assert any(i == "YELLOW_CHANGE" for _, i in s) and any(i == "ALL_RED_CLEARANCE" for _, i in s)
+    # arterial green opens at each junction's offset (within one step)
+    for jid in ("J2", "J3"):
+        expected = c.effective_offsets[jid] % c.common_cycle_s
+        assert abs(first_green[jid] - expected) <= 1.0 or first_green[jid] <= 1.0
+
+
+def test_preemption_reports_the_controllers_real_state():
+    c = CorridorCoordinator()
+    for _ in range(40):
+        c.step(dt=0.5)
+    c.trigger_corridor_preemption(target_phase=NEMAPhase.P6_SB_THROUGH)
+    seq = []
+    for _ in range(120):
+        tel = c.step(dt=0.5)
+        st, ctrl = tel.junctions["J1"], c.controllers["J1"]
+        assert (st.ring1_phase, st.ring1_interval) == (ctrl.ring1_phase.value, ctrl.ring1_interval.value)
+        seq.append((st.ring1_phase, st.ring1_interval))
+    _legal_sequence(seq)

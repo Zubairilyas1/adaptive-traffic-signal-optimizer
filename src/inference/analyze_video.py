@@ -16,6 +16,7 @@ from src.analysis.roi import LaneROI
 from src.decision.baseline import evaluate
 from src.decision.delay import DelayComparison
 from src.decision.intersection import Intersection, SignalPlan
+from src import config
 
 
 @dataclass
@@ -112,8 +113,12 @@ def count_clip(
     stride: int = 1,
     fps: Optional[float] = None,
     intersection: Optional[Intersection] = None,
+    ipm=None,
 ) -> ClipCounts:
-    """Run detection + ByteTrack over a video and count vehicles per lane."""
+    """Run detection + ByteTrack over a video and count vehicles per lane.
+
+    ipm: surveyed IPM calibration; otherwise a default ground plane sized to the frame.
+    """
     if fps is None:
         cap = cv2.VideoCapture(str(source))
         fps = float(cap.get(cv2.CAP_PROP_FPS) or 25.0)
@@ -125,7 +130,7 @@ def count_clip(
     from src.decision.actuator import AdaptiveActuator
 
     counter = LaneCounter(rois)
-    kinematic_counter = KinematicLaneCounter(rois)
+    kinematic_counter = KinematicLaneCounter(rois, ipm_transformer=ipm)
     actuator = AdaptiveActuator(intersection) if intersection is not None else None
 
     n = 0
@@ -134,13 +139,18 @@ def count_clip(
         dets = detector.result_to_dicts(result)
         ts = (idx / fps) if fps > 0 else float(idx)
         counter.update(dets, timestamp=ts)
-        snap = kinematic_counter.update(dets, timestamp=ts)
+        oh, ow = (getattr(result, "orig_shape", None) or (None, None))[:2]
+        snap = kinematic_counter.update(dets, timestamp=ts, frame_size=(ow, oh) if ow else None)
         if actuator is not None:
             actuator.step(ts, snapshot=snap)
         n += 1
         last_idx = idx
 
-    duration_s = (last_idx / fps) if (fps and fps > 0) else float(n * stride)
+    if n == 0:
+        raise ValueError(f"No frames were analysed: the clip is shorter than the stride ({stride}).")
+    # frames 0..last_idx span (last_idx + 1) frame intervals: last_idx / fps
+    # was zero for a 1-frame clip and overstated flow by 25 % on a 5-frame clip
+    duration_s = ((last_idx + 1) / fps) if (fps and fps > 0) else float(n * stride)
     return _finalise(
         counter,
         n,
@@ -150,15 +160,43 @@ def count_clip(
     )
 
 
-def counts_from_frames(frames: Iterable[list[dict]], rois: Iterable[LaneROI],
-                       fps: float = 1.0) -> ClipCounts:
+def counts_from_frames(
+    frames: Iterable[list[dict]],
+    rois: Iterable[LaneROI],
+    fps: float = 1.0,
+    intersection: Optional[Intersection] = None,
+) -> ClipCounts:
     """Build counts from pre-computed detection frames (synthetic or cached)."""
+    from src.analysis.kinematics import KinematicLaneCounter
+    from src.decision.actuator import AdaptiveActuator
+    from src.decision.intersection import load_intersection
+
     counter = LaneCounter(rois)
+    kinematic_counter = KinematicLaneCounter(rois)
+
+    if intersection is None:
+        intersections_dir = config.ROOT / "configs" / "intersections"
+        default_cfg = intersections_dir / "fourway_crossroad.json"
+        if not default_cfg.exists():
+            default_cfg = intersections_dir / "default.json"
+        intersection = load_intersection(default_cfg)
+
+    actuator = AdaptiveActuator(intersection=intersection)  # config MIN_GREEN / MAX_GREEN (was a stray 60 s)
+
     n = 0
     for t, dets in enumerate(frames):
-        counter.update(dets, timestamp=t / fps)
+        ts = (t / fps) if fps else float(t)
+        counter.update(dets, timestamp=ts)
+        snap = kinematic_counter.update(dets, timestamp=ts)
+        actuator.step(ts, snapshot=snap)
         n += 1
-    return _finalise(counter, n, n / fps if fps else float(n))
+    return _finalise(
+        counter,
+        n,
+        n / fps if fps else float(n),
+        kinematic_counter=kinematic_counter,
+        actuator=actuator,
+    )
 
 
 def plan_from_counts(
@@ -204,12 +242,15 @@ def synthetic_frames(
     """
     rois = list(rois)
     by_lane = {r.lane_id: r for r in rois}
+    lane_keys = list(by_lane.keys())
     frames: list[list[dict]] = []
     track_id = 1
 
     # order vehicles lane by lane; each occupies a run of frames
-    for lane_id, classes in spec.items():
-        roi = by_lane[lane_id]
+    for s_idx, (lane_id, classes) in enumerate(spec.items()):
+        roi = by_lane.get(lane_id) or (by_lane[lane_keys[s_idx % len(lane_keys)]] if lane_keys else None)
+        if roi is None:
+            continue
         cx, cy = _polygon_centroid(roi.polygon)
         box = (cx - 20, cy - 30, cx + 20, cy)
         for class_name, n in classes.items():
@@ -252,6 +293,7 @@ def render_annotated_video(
     fps: Optional[float] = None,
     progress: Optional[Callable[[int], None]] = None,
     intersection: Optional[Intersection] = None,
+    ipm=None,
 ) -> Path:
     """Write an annotated MP4 (boxes + class labels + track IDs + Live HUD) in H.264.
 
@@ -287,8 +329,11 @@ def render_annotated_video(
     rois_list = list(rois) if rois else None
     hud = HUDOverlayRenderer(rois_list, intersection=intersection) if rois_list else None
     actuator = AdaptiveActuator(intersection) if intersection is not None else None
-    kinematic_counter = KinematicLaneCounter(rois_list) if rois_list else None
+    kinematic_counter = (KinematicLaneCounter(rois_list, ipm_transformer=ipm, frame_size=(width, height))
+                         if rois_list else None)
 
+    if hasattr(detector, "reset_tracking"):
+        detector.reset_tracking()  # do not inherit tracks from the counting pass / previous video
     for result in detector.model.track(
         source=str(src),
         stream=True,
@@ -300,6 +345,7 @@ def render_annotated_video(
         imgsz=detector.imgsz,
         classes=detector.class_ids,
         max_det=detector.max_det,
+        agnostic_nms=getattr(detector, "agnostic_nms", True),
         tracker="bytetrack.yaml",
         verbose=False,
     ):

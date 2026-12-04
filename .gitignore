@@ -26,6 +26,7 @@ models/*.pt
 models/*.onnx
 models/*.engine
 reports/figures/*.jpg
+reports/annotated/
 *.zip
 kaggle/*.zip
 *.webm
@@ -42,3 +43,7 @@ kaggle.json
 Thumbs.db
 .vscode/
 .idea/
+
+# Downloaded test videos (CC BY, re-downloadable; see docs/manual)
+data/youtube/*.mp4
+docs/manual/.edge_profile/

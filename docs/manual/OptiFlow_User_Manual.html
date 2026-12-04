@@ -1,0 +1,1782 @@
+<!DOCTYPE html><html><head><meta charset='utf-8'><title>OptiFlow User Manual</title><style>
+@page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+body { font-family: "Segoe UI", Calibri, Arial, sans-serif; font-size: 10.5pt; line-height: 1.45; color: #111827; }
+h1 { font-size: 20pt; border-bottom: 2px solid #1d4ed8; padding-bottom: 4px; margin-top: 28px; page-break-before: always; }
+h1:first-of-type { page-break-before: avoid; }
+h2 { font-size: 14.5pt; color: #1d4ed8; margin-top: 22px; page-break-after: avoid; }
+h3 { font-size: 12pt; margin-top: 16px; page-break-after: avoid; }
+h4 { font-size: 11pt; }
+p, li { orphans: 3; widows: 3; }
+img { max-width: 100%; max-height: 225mm; width: auto; height: auto; border: 1px solid #d1d5db; border-radius: 4px; margin: 6px 0; page-break-inside: avoid; }
+table { border-collapse: collapse; margin: 8px 0; font-size: 9.5pt; page-break-inside: avoid; }
+th, td { border: 1px solid #d1d5db; padding: 4px 7px; vertical-align: top; }
+th { background: #eff6ff; }
+code { font-family: Consolas, "Courier New", monospace; font-size: 9pt; background: #f3f4f6; padding: 0 3px; border-radius: 3px; }
+pre { background: #f3f4f6; padding: 8px 10px; border-radius: 4px; font-size: 8.8pt; white-space: pre-wrap; page-break-inside: avoid; }
+pre code { background: none; padding: 0; }
+blockquote { border-left: 4px solid #1d4ed8; background: #eff6ff; margin: 10px 0; padding: 6px 12px; page-break-inside: avoid; }
+blockquote p { margin: 4px 0; }
+.cover { text-align: center; margin-top: 60px; }
+</style></head><body><h1>OptiFlow: User Manual and Test Report</h1>
+<p><strong>Analysing a real YouTube traffic video, step by step, and how every part works</strong></p>
+<p><em>Prepared 4 December 2026. Every screenshot in this manual was taken from the running app (Streamlit 1.64, CPU
+only) while it processed the videos below. Nothing was staged or edited.</em></p>
+<h2>How to read this manual</h2>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th>What it gives you</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>A. Walkthrough</strong></td>
+<td>You upload a YouTube video and follow it through every screen. After each step, a box <strong>"Behind the scenes"</strong> explains what the code does at that moment and points to the concept in Part B.</td>
+</tr>
+<tr>
+<td><strong>B. How it works</strong></td>
+<td>Every concept used: YOLO, ByteTrack and its 8-state Kalman filter, lane ROIs, hysteresis, PCU, the 4-point DLT homography, the ground Kalman filter, Webster, the delay model, ITE clearance, NEMA dual ring, fail-safe, preemption, SUMO, PPO, the corridor green wave and the statistics. Each one has its formula, the real parameter values from the code, a worked example, and its limits.</td>
+</tr>
+<tr>
+<td><strong>C. Test report</strong></td>
+<td>What was tested, what worked, the bugs that the test exposed (and that were fixed), the measurements, and what is still open.</td>
+</tr>
+</tbody>
+</table>
+<h2>The videos used</h2>
+<p>Both videos are published on YouTube under the <strong>Creative Commons Attribution (CC BY)</strong> licence (reuse allowed with
+credit).</p>
+<table>
+<thead>
+<tr>
+<th>Video</th>
+<th>Source</th>
+<th>Used for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><em>"4K Road traffic video for object detection and tracking – free download now!"</em> by <strong>Karol Majek</strong></td>
+<td>youtube.com/watch?v=MNn9qKG2UFI (CC BY)</td>
+<td>Main walkthrough. A fixed, elevated camera over a dual carriageway. A 60 s cut (1:00 to 2:00) at 1280x720, 30 fps, 1,800 frames: <code>data/youtube/road_majek_60s.mp4</code>.</td>
+</tr>
+<tr>
+<td><em>"Monitoring CCTV Street Traffic"</em> (channel "MotoGp Crash")</td>
+<td>youtube.com/watch?v=9iz9N4aKgrU (CC BY)</td>
+<td>Tests the app's own <strong>YouTube URL</strong> ingest mode. It is a telephoto street view with buses, trams and heavy occlusion.</td>
+</tr>
+</tbody>
+</table>
+<p>The road video was cut from the copy already in the project (<code>data/samples/test_mnn3.webm</code>), because YouTube refused a
+fresh download of it with HTTP 403 on the test day (see step A14).</p>
+<hr />
+<h1>Part A. Walkthrough</h1>
+<h2>A0. Start the app</h2>
+<pre><code>cd &quot;D:\5th Semester\2.AI\Project&quot;
+.venv\Scripts\python.exe -m streamlit run app\streamlit_app.py
+</code></pre>
+<p>The browser opens at <code>http://localhost:8501</code>. The sidebar lists the studios in the order you use them:</p>
+<ul>
+<li><strong>Phase 1:</strong> perception (01 to 03).</li>
+<li><strong>Phase 2:</strong> signal optimisation (04 to 06).</li>
+<li><strong>Phase 3:</strong> the arterial corridor (07).</li>
+</ul>
+<h2>A1. Operations Hub</h2>
+<p><img alt="Operations Hub" src="img/01_hub.png" /></p>
+<p>The hub summarises the project. Each KPI card is read from <code>reports/results_summary.json</code>:</p>
+<ul>
+<li>the 7-class detector, and its +0.204 mAP@0.5 gain over COCO on the 4 classes both models share;</li>
+<li>the ITE clearance times (3.28 s yellow, 1.88 s all-red);</li>
+<li>the three timing regimes;</li>
+<li>the measured corridor result (−38 % travel time).</li>
+</ul>
+<p>The interactive simulator in the middle is a teaching aid that runs in your browser (JavaScript). It is not connected
+to the Python pipeline.</p>
+<blockquote>
+<p><strong>Behind the scenes.</strong> <code>app/streamlit_app.py</code> builds the navigation with <code>st.navigation</code>. The KPIs come from
+<code>src/reports/verified_results.py</code>, the single source for every number shown in the app and the reports. The
+studios live in <code>app/studios/</code>. That folder used to be called <code>app/pages/</code>, which made Streamlit fall back to its
+old page system for the first visitor after each start; see Part C.</p>
+</blockquote>
+<h2>A2. Open Studio 01 (Video Analysis)</h2>
+<p><img alt="Studio 01 at start" src="img/02_studio01_start.png" /></p>
+<p>The page has two columns:</p>
+<ul>
+<li><strong>1. Topology &amp; Geometry</strong> (left). You choose the intersection type and draw the lanes.</li>
+<li><strong>2. Video Feed Ingestion</strong> (right). You choose where the video comes from.</li>
+</ul>
+<p>The header chips state the configuration honestly: fine-tuned detector, a 2.5 s fail-safe watchdog, an SQLite log,
+and a <strong>virtual</strong> controller bridge, because no real signal hardware is attached.</p>
+<h2>A3. Step 1: tell the app where the lanes are (lane ROIs)</h2>
+<p>The counter needs to know which pixels belong to which lane. For this road I drew three lanes on a frame of the video:</p>
+<ul>
+<li><strong>A1, A2:</strong> the two lanes coming <em>towards</em> the camera. Approach A.</li>
+<li><strong>B1:</strong> the lane going <em>away</em>. Approach B.</li>
+</ul>
+<p>I saved them as <code>data/youtube/road_majek_rois.json</code> and loaded the file under <strong>Load a custom ROI JSON</strong>.</p>
+<p><img alt="Lane table after loading the JSON" src="img/03_roi_table.png" /></p>
+<p>The table now shows the uploaded lanes. Each lane is a 4-corner polygon in frame pixels. You can also edit the
+numbers directly in the table.</p>
+<p>To check the polygons, I uploaded a still frame of the video as the <strong>Background image</strong>:</p>
+<p><img alt="ROI preview" src="img/04_roi_preview.png" /></p>
+<blockquote>
+<p><strong>Behind the scenes</strong> (Part B §4–5).
+- A vehicle belongs to a lane when the <strong>bottom-centre of its box</strong> lies inside the polygon. That point is where the
+  tyres touch the road; the box centre would be at roof height and land in the wrong lane for tall vehicles.
+- The test is the classic <em>ray-casting</em> point-in-polygon test, run against a polygon shrunk by 3 px to stop
+  flicker on shared lane edges.
+- A JSON records the resolution it was drawn at (<code>frame_width</code>, <code>frame_height</code>). If the video differs,
+  <code>fit_rois_to_frame</code> scales the polygons.</p>
+<p><strong>Bug found here and fixed:</strong> the uploaded JSON <em>was</em> used, but the app kept the <strong>preset's</strong> path. So these
+1280x720 lanes were rescaled as if they had been drawn at 768x432 (×1.67), and the table kept showing the preset.</p>
+</blockquote>
+<h2>A4. Step 2: upload the video</h2>
+<p>Choose <strong>Ingest Mode → Upload Local Video</strong> and drop the MP4 file:</p>
+<p><img alt="Video uploaded" src="img/05_video_uploaded.png" /></p>
+<p>The other ingest modes are: a bundled sample clip, a laptop/USB camera, a phone or IP camera (RTSP), a
+<strong>YouTube URL</strong> (step A14), and a synthetic scenario. <strong>Sampling stride</strong> processes every N-th frame. Stride 1 is the
+most accurate; above 2 the tracker starts losing short tracks, and the app warns about this.</p>
+<blockquote>
+<p><strong>Behind the scenes.</strong> The upload is written to the app's temp folder. Its frame rate is read with OpenCV
+(<code>CAP_PROP_FPS</code>, here 30). Duration is computed as <code>(last frame index + 1) / fps</code> = 1800 / 30 = 60.0 s, and is
+later used to turn counts into hourly flows.</p>
+<p><strong>Bug found here and fixed:</strong> for uploaded videos the calibration panel (next step) never appeared. It was only
+offered for the bundled clips, so uploaded footage always used the uncalibrated ground plane.</p>
+</blockquote>
+<h2>A5. Step 3: calibrate the ground plane (the 4-point DLT)</h2>
+<p>The camera sees the road in perspective: one pixel near the top of the image covers far more road than one pixel at
+the bottom. To measure speeds in km/h and queues in metres, the app needs the mapping from image pixels to metres on
+the road. That mapping is a <strong>homography</strong>, and it is fixed by <strong>4 points</strong>.</p>
+<p>Open <strong>Camera ground-plane calibration</strong>, choose <strong>Surveyed 4-point calibration</strong>, and enter:</p>
+<ul>
+<li><strong>Rectangle width = 7.0 m.</strong> The inbound carriageway, two lanes of 3.5 m. <em>Assumed</em> standard lane width.</li>
+<li><strong>Stop line to far edge = 35.4 m.</strong> Derived below.</li>
+</ul>
+<p>Then click the four corners on the frame. Choose a corner name with the radio buttons, then click the image:</p>
+<p><img alt="Calibration panel" src="img/06_calibration_panel.png" /></p>
+<p><img alt="Four points placed" src="img/07_calibration_points.png" /></p>
+<p><strong>Where 35.4 m comes from, and how I checked the points.</strong> I placed the four corners at the kerb and the median at
+image rows 250 and 560. Then I computed the homography and projected the <strong>centre-line dashes</strong> onto the ground:</p>
+<ul>
+<li>If the four points form a true rectangle, consecutive dashes must land at equal spacing, and on the lane line
+  (x = 3.5 m).</li>
+<li>They landed at x = 3.3–3.8 m. Their spacings agreed to <strong>±11 %</strong> (the points are hand-picked and the road curves
+  slightly).</li>
+<li>Taking the Polish standard dash pattern P-1a (4 m line + 8 m gap = 12 m period, again an <em>assumption</em>), the
+  rectangle is 2.9 periods long, which gives <strong>35.4 m</strong>.</li>
+</ul>
+<p>The app then shows two checks:</p>
+<p><img alt="Calibration preview and bird's-eye view" src="img/08_calibration_preview.png" /></p>
+<ul>
+<li><strong>Left:</strong> 5 m distance lines projected back onto the camera image.</li>
+<li><strong>Right:</strong> the <strong>bird's-eye view</strong>, the road re-drawn from above using the inverse mapping. Lane lines should come out
+  straight and parallel, and cars should keep a constant size along the road.</li>
+</ul>
+<p>Press <strong>Save calibration for this source</strong>. It is stored in <code>data/calibrations/</code> and reloaded the next time you open
+the same video.</p>
+<blockquote>
+<p><strong>Behind the scenes</strong> (Part B §7). A point (u, v) is written as (u, v, 1), multiplied by a 3x3 matrix H, and divided
+by the third component. That division is what creates perspective. H has 9 numbers but only 8 matter (scaling H
+changes nothing), and each point pair gives 2 equations, so <strong>4 points give the 8 equations</strong>. That is the 4-point
+<em>Direct Linear Transform</em>; the app solves it with <code>cv2.getPerspectiveTransform</code>
+(<code>IPMTransformer.from_survey</code>, <code>src/analysis/ipm.py</code>). It rejects point orders that cross over (a "bow-tie"). It
+clips anything beyond 10 % past the far edge, because near the horizon one pixel can span more than half a metre and
+once produced 400 km/h.</p>
+<p><strong>Bug found here and fixed:</strong> the click picker placed the points in the wrong place, by up to 160 px:
+- Streamlit shrank the chart's plot area to about 197 px wide while still drawing the 640-px image over it, so
+  picture and click grid did not line up.
+- Its theme also took 20 px off the height.</p>
+<p>After the fix, a test clicking four known pixels got all four back within the 6-px click grid.</p>
+</blockquote>
+<h2>A6. Step 4: run the analysis</h2>
+<p>Press <strong>Execute Video Analysis &amp; Generate Plan</strong>. A progress bar follows the frames:</p>
+<p><img alt="Running" src="img/10_running.png" /></p>
+<p>On this laptop's CPU the 1,800 frames took about <strong>62 s</strong>, roughly 29 frames per second.</p>
+<blockquote>
+<p><strong>Behind the scenes: what happens to every frame</strong> (<code>src/inference/analyze_video.py</code>).
+1. <strong>Decode</strong> the frame (OpenCV / FFmpeg).
+2. <strong>Detect</strong> vehicles with the fine-tuned <strong>YOLOv8n</strong>, 7 classes: car, motorcycle, autorickshaw, van, tractor, bus,
+   truck (§2).
+   - Confidence threshold 0.10, NMS IoU 0.45.
+   - NMS is now <strong>class-agnostic</strong>: one box per vehicle whatever its class. See C3.
+3. <strong>Track</strong> with <strong>ByteTrack</strong> (§3). Each track has an <strong>8-number Kalman state</strong>: box centre x, y, aspect ratio,
+   height, and the velocity of each. Each frame it predicts where every box should be, then matches predictions to
+   new boxes by overlap (IoU), in two rounds:
+   - first with confident boxes;
+   - then with weak ones (0.1–0.25), to keep half-hidden cars tracked.</p>
+<p>The tracker is reset before every video. This was a bug: a new video inherited the old video's tracks (C3).
+4. <strong>Assign to a lane:</strong> the bottom-centre point is tested against the lane polygons, with <strong>hysteresis</strong>: a track
+   must stay in a lane for 3 observations or 0.2 s before it is confirmed (§5).
+5. <strong>Count each track once</strong>, on its first confirmed lane. Its <strong>class is decided by a vote over the whole track,
+   weighted by box area</strong>. This is new; see C3.
+6. <strong>Convert to PCU</strong> (passenger car units): car 1.0, motorcycle 0.5, bus and truck 3.5, and so on (§6).
+7. <strong>Project to the ground</strong> with the homography from step 3. A second, per-vehicle <strong>Kalman filter</strong> in metres
+   turns positions into a smooth speed. A speed below the halted threshold marks the vehicle as <em>queued</em>; above it,
+   as <em>flowing</em> (§8).
+8. <strong>Run the actuated signal controller</strong> on the measured queues: minimum green, gap-out, max-out from the first
+   conflicting call, and phase skipping (§9).
+9. <strong>Draw the HUD</strong> onto a copy of the frame and write the annotated MP4 (H.264).</p>
+<p>At the end the session is written to the SQLite telemetry database.</p>
+</blockquote>
+<h2>A7. Step 5: read the results</h2>
+<p><img alt="Result KPIs" src="img/11_results_kpis.png" /></p>
+<table>
+<thead>
+<tr>
+<th>KPI</th>
+<th>Value</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Total vehicles</td>
+<td><strong>64</strong></td>
+<td>Unique vehicle tracks counted in the lanes (approach A 46, B 18).</td>
+</tr>
+<tr>
+<td>PCU demand</td>
+<td><strong>78.0</strong></td>
+<td>A: 38 cars + 5 trucks + 1 bus + 2 motorcycles = 38 + 17.5 + 3.5 + 1.0 = 60.0. B: 18 cars = 18.0.</td>
+</tr>
+<tr>
+<td>Max queue</td>
+<td><strong>0.0 m</strong></td>
+<td>Correct: this road has no signal, so traffic never stops.</td>
+</tr>
+<tr>
+<td>Empty green avoided</td>
+<td><strong>0.0 s</strong></td>
+<td>No gap-out happened, because traffic never paused (see the actuation log).</td>
+</tr>
+</tbody>
+</table>
+<p><img alt="Annotated video and queue timeline" src="img/12_results_video_and_timeline.png" /></p>
+<p>The <strong>annotated video</strong> shows:</p>
+<ul>
+<li>every tracked box, with its ID, class and confidence;</li>
+<li>the lane polygons;</li>
+<li>the controller's current phase and decision ("Resting in green on A: zero conflicting demand");</li>
+<li>a 3-aspect signal head for each approach.</li>
+</ul>
+<p>The <strong>queue timeline</strong> stays near zero because the traffic flows freely.</p>
+<p><img alt="3D queue view" src="img/13_queue_3d.png" /></p>
+<p>The <strong>3D queue view</strong> draws one column per approach. Its height is the queue in metres and its colour the waiting
+PCU; both are zero here.</p>
+<p>The result tabs:</p>
+<p><img alt="Spatial queue tab" src="img/14_tab_spatial.png" /></p>
+<p><strong>Spatial Queue &amp; Backlog.</strong></p>
+<ul>
+<li>Per approach: vehicles, PCU, halted vs flowing PCU, and the physical queue in metres.</li>
+<li>A chart by class.</li>
+<li>A chart of PCU per lane: A1 and A2 split the inbound traffic, B1 carries the outbound traffic.</li>
+</ul>
+<p><img alt="Actuation log" src="img/15_tab_secondbysecond.png" /></p>
+<p><strong>Second-by-Second Actuation Log.</strong> Every phase change with its reason (gap-out, max-out, skip). Here there is none:
+vehicles kept arriving on A, so its green kept being extended, and the 90 s max green (counted from the first
+conflicting call) was not reached within 60 s.</p>
+<p><img alt="Dual-regime signal plan" src="img/16_tab_dualregime.png" /></p>
+<p><strong>Dual-Regime Signal Plan.</strong> The optimised plan for these counts (explained in A8). The red banner is intentional:
+the demand is <strong>oversaturated</strong>.</p>
+<p><img alt="Red-light tab" src="img/17_tab_redlight.png" /></p>
+<p><strong>Red-Light Enforcement.</strong> No violations. The virtual signal gave A a continuous green, so no car could cross on red.</p>
+<p><img alt="Data export" src="img/18_tab_data.png" /></p>
+<p><strong>Data Export.</strong> Download the counts as CSV.</p>
+<h2>A8. The signal timing plan (Studio 04)</h2>
+<p>The counts measured in step 5 flow straight into <strong>04 · Signal Timing Plan</strong>:</p>
+<p><img alt="Signal plan" src="img/20_signal_plan.png" /></p>
+<p><img alt="The calculation with this video's numbers" src="img/21_signal_plan_math.png" /></p>
+<p><strong>Reading the maths with these numbers</strong> (Part B §11–13):</p>
+<ol>
+<li><strong>Flow per phase.</strong> Approach A carried 60 PCU in 60 s, i.e. 3,600 PCU/h. The saturation flow is 1,900 PCU/h per
+   lane × 2 lanes = 3,800 PCU/h. So the <strong>flow ratio</strong> is y₁ = 3,600 / 3,800 = <strong>0.947</strong>. Likewise
+   y₂ = 1,080 / 3,800 = <strong>0.284</strong>.</li>
+<li><strong>Critical flow ratio.</strong> Y = y₁ + y₂ = <strong>1.232</strong>. Above 1, the intersection cannot serve the demand however the
+   green is split. This is the "oversaturated" regime.</li>
+<li><strong>Cycle.</strong> Webster's optimum C₀ = (1.5 L + 5) / (1 − Y) has no meaning for Y ≥ 1, so the cycle is held at the
+   maximum, <strong>C = 120 s</strong>. With lost time L = 8 s (4 s per phase), C − L = 112 s of green.</li>
+<li><strong>Split.</strong> Greens proportional to the flow ratios, which equalises the degree of saturation on both phases:
+   - g₁ = 0.947 / 1.232 × 112 ≈ <strong>86.2 s</strong>;
+   - g₂ = 0.284 / 1.232 × 112 ≈ <strong>25.8 s</strong>.</li>
+</ol>
+<p>The bounded allocation then keeps them within the minimum and maximum green.
+5. <strong>Delay</strong> (Webster's three-term formula with a time-dependent overflow term, because X &gt; 1):
+   - the intersection's configured fixed plan (41 s / 41 s in 90 s) gives <strong>424.10 s/veh</strong>;
+   - the optimised plan gives <strong>204.43 s/veh</strong>, <strong>−51.8 %</strong>.</p>
+<p><strong>An honest caveat.</strong> This road actually has no signal; the two directions flow at the same time. The <code>default.json</code>
+topology makes A and B <em>take turns</em>, which is why the demand looks "oversaturated". To study a real junction, choose a
+topology that matches it (four-way, T-junction, ...) and film its approaches.</p>
+<blockquote>
+<p><strong>Bug found here and fixed:</strong> for the same counts, Studio 01 and this page showed different "fixed baseline"
+delays (677.59 vs 703.21 s/veh in an earlier run). Studio 01 used the configured fixed plan, this page an even
+split. That configured plan was also <em>infeasible</em>: 42 + 42 s of green + 8 s lost time in a 90 s cycle. Both pages
+now use the same, feasible plan, and the loader rejects impossible plans.</p>
+</blockquote>
+<h2>A9. Model evaluation (Studio 02)</h2>
+<p><img alt="Model evaluation" src="img/22_model_evaluation.png" /></p>
+<p>The detector's accuracy on its held-out test split (805 images):</p>
+<ul>
+<li><strong>mAP@0.5 = 0.944</strong> over 7 classes.</li>
+<li>On the 4 classes COCO also has, the fine-tuned model reaches 0.931 versus COCO's 0.727 (<strong>+0.204</strong>). Comparing the
+  7-class mean with the 4-class COCO mean would not be like-for-like, and the page says so.</li>
+<li>Per-class AP table and chart, count accuracy (MAE <strong>0.371</strong> vehicles per image, R² <strong>0.801</strong>), the PCU ablation, the
+  domain-gap check and the training curves.</li>
+</ul>
+<blockquote>
+<p>The count-accuracy figures were re-measured during this test with the app's new class-agnostic NMS. They were MAE
+0.395 and R² 0.785 with per-class NMS.</p>
+</blockquote>
+<h2>A10. Live CCTV (Studio 03) with the same video as a "camera"</h2>
+<p>The live studio accepts any OpenCV source. I typed the video's file path into <strong>Custom Network RTSP / IP Camera</strong>
+and pressed <strong>Start Stream</strong>:</p>
+<p><img alt="Live CCTV streaming the video" src="img/23_live_cctv_streaming.png" /></p>
+<p>The KPIs are measured live:</p>
+<ul>
+<li>capture rate about 27 fps (the file's own 30 fps);</li>
+<li>inference about 12 fps on this CPU;</li>
+<li>buffer drop rate;</li>
+<li>watchdog health.</li>
+</ul>
+<p>The viewport shows the NEMA ring status and each vehicle's speed.</p>
+<blockquote>
+<p><strong>Behind the scenes.</strong> A reader thread keeps only the <strong>newest</strong> frame (a queue of size 1). When inference is slower
+than the camera, older frames are dropped, which keeps the delay low. That is the high drop rate, and it is
+intended. The <strong>watchdog</strong> expects a fresh frame every 2.5 s, and also catches a <em>frozen</em> picture (identical frames
+for 3 s). If either fails, it hands control to a fixed-time fallback through a proper yellow/all-red clearance (§15).</p>
+<p><strong>Bug found here and fixed:</strong> a video <em>file</em> has no camera clock, so OpenCV read it as fast as it could decode:
+71 fps for a 30 fps clip. 94 % of frames were dropped, and speeds came out 2.4× too high (165 km/h). Files are now
+replayed at their native frame rate.</p>
+<p><strong>Limit:</strong> this studio uses the <em>uncalibrated</em> default ground plane, so its km/h values are approximate. Distant
+cars read too slow.</p>
+</blockquote>
+<p><img alt="Preemption dispatcher" src="img/24_live_cctv_preemption.png" /></p>
+<p><img alt="8-phase telemetry" src="img/25_live_cctv_telemetry.png" /></p>
+<p>The <strong>Emergency Vehicle Preemption Dispatcher</strong> forces the signal to clear and serve one movement (§16).</p>
+<p><strong>Automatic</strong> preemption cannot trigger from this video, because none of the detector's 7 classes is an emergency
+vehicle. Preemption is manual until such a class is trained.</p>
+<h2>A11. RL digital twin (Studio 05)</h2>
+<p><img alt="Digital twin" src="img/26_rl_twin.png" /></p>
+<p>The digital twin runs the SUMO micro-simulation step by step, with the chosen controller (PPO, rule-based or fixed)
+switching a real SUMO signal. Its injected traffic is a demonstration schedule, not the camera.</p>
+<p><img alt="Policy playground" src="img/27_rl_playground.png" /></p>
+<p>The <strong>policy playground</strong> puts the same queue state to three controllers:</p>
+<ul>
+<li><strong>fixed-time:</strong> switch after its fixed green;</li>
+<li><strong>rule-based:</strong> switch when the other road's queue is 2 vehicles longer;</li>
+<li><strong>PPO:</strong> the trained neural network.</li>
+</ul>
+<p>It shows each decision with its reason, and the exact vectors the network sees:</p>
+<ul>
+<li>6 features for v1;</li>
+<li>12 log-scaled features for v2, the deployed model.</li>
+</ul>
+<p><img alt="Benchmarks" src="img/28_rl_benchmarks.png" /></p>
+<p>The <strong>benchmarks</strong> come from 10 paired SUMO runs on test seeds never used in training. Each card states whether the
+difference from fixed-time is significant (95 % confidence interval):</p>
+<ul>
+<li>PPO v2 is no different under normal demand (+0.4 %);</li>
+<li>PPO v2 is 6.0 % better under unbalanced stress demand;</li>
+<li>the rule-based controller is 10.6 % better under stress.</li>
+</ul>
+<p><img alt="Side-by-side replay" src="img/29_rl_replay.png" /></p>
+<p>The <strong>side-by-side replay</strong> plays back recorded SUMO runs: the same traffic and seed under each controller, with
+real vehicle positions. Blue cars are moving and red cars are halted.</p>
+<h2>A12. NEMA dual-ring controller (Studio 06)</h2>
+<p><img alt="NEMA dual ring" src="img/30_nema.png" /></p>
+<p>The standard 8-phase controller used in North America (§18):</p>
+<ul>
+<li>Two rings run side by side: ring 1 has phases 1–4, ring 2 has phases 5–8.</li>
+<li>A <strong>barrier</strong> separates the north-south stage from the east-west stage. Both rings must reach it before either
+  crosses, so conflicting movements can never be green together.</li>
+</ul>
+<p>You can step it, fast-forward it or auto-play it.</p>
+<p><img alt="Demand and preemption" src="img/31_nema_demand.png" /></p>
+<h2>A13. Arterial green wave (Studio 07)</h2>
+<p><img alt="Time-space diagram" src="img/32_corridor_tsd.png" /></p>
+<p>A 3-junction corridor with a 90 s common cycle, timed for 45 km/h progression:</p>
+<ul>
+<li>Each junction's offset = distance ÷ speed.</li>
+<li>The green bands on the <strong>time-space diagram</strong> show a platoon passing all three junctions without stopping.</li>
+</ul>
+<p><img alt="Corridor audit" src="img/33_corridor_audit.png" /></p>
+<p>The <strong>audit</strong> tab shows the measured SUMO result over 10 paired seeds: green-wave offsets versus simultaneous offsets
+give −38.1 % travel time and −65.8 % stops in the progressed direction.</p>
+<h2>A14. The YouTube URL mode, tested directly</h2>
+<p>Choose <strong>Ingest Mode → YouTube Video URL</strong>, paste the link and press <strong>Fetch YouTube Clip</strong>:</p>
+<p><img alt="YouTube clip fetched" src="img/40_youtube_fetched.png" /></p>
+<p>The app downloads the video with <strong>yt-dlp</strong> and cuts it to the chosen maximum duration with FFmpeg. Here that took
+10 s. The clip then goes through exactly the same pipeline:</p>
+<p><img alt="YouTube clip analysed" src="img/41_youtube_results.png" /></p>
+<p>On this telephoto street scene the detector finds the buses with high confidence (0.91), even with heavy occlusion.
+But the default lane preset does not match this street, so the counts are not meaningful until you load lanes drawn for
+this view (as in A3).</p>
+<p>Two observations:</p>
+<ul>
+<li>YouTube answers the same request differently from minute to minute. During the test, one fetch failed with
+  "Requested format is not available" while the identical call worked from the command line, and downloads were
+  capped at 640x360. The downloader now tries three configurations, best quality first, so clips arrive at
+  1280x720 (Part C, Y17).</li>
+<li>The road video that YouTube refused earlier in the day (HTTP 403) now downloads in the app, through the fallback
+  configurations. If every configuration fails, the app shows yt-dlp's error message instead of crashing.</li>
+</ul>
+<p><img alt="The previously refused video, now fetched" src="img/42_youtube_blocked.png" /></p>
+<h1>Part B. How it works</h1>
+<p>This part explains every concept OptiFlow uses, in the order data flows through the system:</p>
+<p><code>video -&gt; detection -&gt; tracking -&gt; lanes/counting -&gt; ground plane -&gt; speed/queue -&gt; signal timing -&gt; control -&gt; simulation/evaluation</code></p>
+<p>Each section has five parts: what the concept is, why OptiFlow needs it, how this code does it (file:line, formula, real parameter values), a small worked example, and its limits. File references look like <code>src/analysis/ipm.py:123</code>. Measured results are quoted only from <code>reports/results_summary.json</code> or <code>reports/figures/*.json</code>, and the file is named each time. Every other number is arithmetic on code defaults. Those are examples, not measurements.</p>
+<h3>Table of contents</h3>
+<p><strong>A. Perception (camera to counts)</strong>
+1. Video ingest: stride, fps, duration
+2. YOLOv8 detection and mAP
+3. ByteTrack multi-object tracking (8-D Kalman filter, two-stage association)
+4. Lane ROIs and point-in-polygon
+5. Counting once per track, with hysteresis
+6. Passenger Car Units (PCU) and the SUMO-calibrated PCU experiment</p>
+<p><strong>B. Geometry and motion (pixels to metres)</strong>
+7. Inverse perspective mapping (IPM) and the 4-point homography
+8. Kinematics: per-vehicle ground Kalman filter, halted vs flowing, queue length</p>
+<p><strong>C. Signal timing and control</strong>
+9. Actuated control (min green, gap-out, max-out, phase skipping)
+10. ITE clearance intervals (yellow and all-red)
+11. Webster optimal cycle and green split
+12. Delay model (Webster plus time-dependent overflow)
+13. Three-regime optimiser
+14. Critical flow for phases serving several approaches
+15. Fail-safe watchdog
+16. Emergency-vehicle preemption
+17. Red-light violation detection
+18. NEMA TS2 dual-ring 8-phase controller</p>
+<p><strong>D. Simulation, learning and evaluation</strong>
+19. SUMO micro-simulation environment
+20. PPO reinforcement learning
+21. Live policy deployment
+22. Digital-twin co-simulation
+23. Arterial green wave (corridor coordination)
+24. Evaluation statistics
+25. Persistence and telemetry database
+26. <em>(added)</em> The SUMO baseline controllers: Fixed-Time and Rule-Based</p>
+<p><strong>Glossary</strong></p>
+<hr />
+<h2>A. Perception</h2>
+<h3>1. Video ingest: frame sampling stride, fps probing, duration</h3>
+<p><strong>What it is.</strong> A video is a sequence of still frames shown at a fixed rate, measured in frames per second (fps). <em>Probing</em> the fps means reading that rate from the file header. The <em>stride</em> is how many frames you skip: stride 1 analyses every frame, and stride 3 analyses frames 0, 3, 6, and so on. The duration is the length of real time the analysed frames cover.</p>
+<p><strong>Why OptiFlow needs it.</strong> Ingest is the first stage. Every later time-based quantity (vehicle speed, flow in PCU per hour, hysteresis dwell time, actuator timers) depends on converting a frame index into seconds. A wrong fps makes every flow and speed wrong.</p>
+<p><strong>How this code does it.</strong>
+- <code>src/inference/analyze_video.py:109</code> <code>count_clip(...)</code> and <code>app/components/video.py:87</code> <code>run_on_video(...)</code> are the two analysis drivers. Studio 01 uses the second one.
+- fps probe: <code>cv2.VideoCapture(...).get(cv2.CAP_PROP_FPS)</code>. If the file reports 0 or nothing, the code falls back to <strong>25.0 fps</strong> (<code>analyze_video.py:122-127</code>, <code>app/components/video.py:42</code> <code>probe_fps</code>). A code comment records the old bug: when fps was not probed, frame numbers were treated as seconds and flows came out about 12x too low (<code>video.py:105</code>).
+- Stride: <code>VehicleDetector.track_video(source, stride)</code> passes <code>vid_stride=stride</code> to Ultralytics and yields <code>(i * stride, result)</code>. The yielded index is therefore the true frame index (<code>src/models/detector.py:167-190</code>). The default is <code>config.FRAME_STRIDE = 1</code> (<code>src/config.py:96</code>). The Studio 01 slider allows 1 to 8 (<code>app/studios/1_Intersection_Analysis.py:108</code>).
+- Timestamp of a frame: <code>ts = idx / fps</code> (<code>analyze_video.py:140</code>).
+- Duration: <code>duration_s = (last_idx + 1) / fps</code> (<code>analyze_video.py:153</code>). The <code>+1</code> is deliberate. Frames 0 to last_idx span last_idx + 1 frame intervals. The comment notes that the older <code>last_idx / fps</code> gave zero for a 1-frame clip and overstated flow by 25 % on a 5-frame clip.
+- Keyframes for the UI are captured every <code>max(4, stride*4)</code> processed frames (<code>video.py:115</code>).</p>
+<p><strong>Worked example.</strong> A 30 fps clip with 900 frames, analysed at stride 3:
+- Analysed frame indices are 0, 3, ..., 897, which is 300 frames. <code>last_idx = 897</code>.
+- <code>duration_s = (897 + 1) / 30 = 29.93 s</code>.
+- Frame 450 has the timestamp <code>450 / 30 = 15.0 s</code>.</p>
+<p><strong>Limits.</strong>
+- Strides above 2 can lose short-lived vehicles. The UI caption cites a measured case (4 cars at stride 1 versus 2 at stride 3).
+- Variable-frame-rate files (common from phones) report one nominal fps, so timestamps can drift.</p>
+<hr />
+<h3>2. YOLOv8 detection: the fine-tuned 7-class model, confidence, NMS, mAP@0.5</h3>
+<p><strong>What it is.</strong> YOLOv8 is a single-pass convolutional neural network. It takes an image and outputs bounding boxes, each with a class label and a confidence score between 0 and 1. Overlapping duplicate boxes are removed by <em>non-maximum suppression (NMS)</em>: keep the highest-scoring box, then delete any box whose overlap with it (IoU) exceeds a threshold. <em>mAP@0.5</em> (mean Average Precision at IoU 0.5) is the standard accuracy score:
+- A prediction counts as correct if its box overlaps a ground-truth box of the same class with IoU of at least 0.5.
+- For each class, average precision is the area under that class's precision-recall curve.
+- mAP is the mean over all classes.</p>
+<p><strong>Why OptiFlow needs it.</strong> Detection is the only learned perception step. Lane assignment, counting and PCU weighting are geometry and bookkeeping applied to its output (<code>src/models/detector.py:1-6</code>).</p>
+<p><strong>How this code does it.</strong>
+- Wrapper class: <code>VehicleDetector</code> (<code>src/models/detector.py:59</code>).
+- Weights: <code>models/yolov8n_traffic_best.pt</code> if present, otherwise the COCO <code>yolov8n.pt</code> (<code>src/config.py:21-26</code>).
+- Classes, in order (<code>src/config.py:43-51</code>): car, motorcycle, autorickshaw, van, tractor, bus, truck. Alternative spellings are mapped by <code>CLASS_ALIASES</code>, for example "rickshaw" becomes autorickshaw and "lorry" becomes truck (<code>config.py:54-70</code>).
+- Inference settings (<code>src/config.py:36-39</code>): <code>IMGSZ = 640</code>, <code>CONF_THRESHOLD = 0.10</code>, <code>IOU_THRESHOLD = 0.45</code> (the NMS overlap threshold), <code>MAX_DET = 300</code>.
+- The low 0.10 confidence threshold is deliberate. It lets weak boxes reach ByteTrack's second association stage (section 3).
+- NMS is <strong>class-agnostic</strong> (<code>agnostic_nms=True</code>, added on 2026-12-04): overlapping boxes are merged whatever their class. With per-class NMS, one truck could keep a "bus" box <em>and</em> a "truck" box, become two tracks, and be counted twice (Part C).
+- Output is plain dicts <code>{track_id, bbox (x1,y1,x2,y2), class_id, class_name, confidence}</code> (<code>detector.py:192</code>).</p>
+<p><strong>Measured results</strong> (all from <code>reports/results_summary.json</code>):
+- Fine-tuned model on its own test split: mAP@0.5 = <strong>0.944</strong>, mAP@0.5:0.95 = <strong>0.782</strong>. Per-class AP50 ranges from 0.902 (motorcycle) to 0.976 (autorickshaw).
+- Fair comparison (<code>detection_fair</code>), same test split restricted to the 4 COCO-compatible classes (car, motorcycle, bus, truck): COCO baseline mAP@0.5 = 0.727, fine-tuned = 0.931, an improvement of +0.204.
+- Counting accuracy (<code>count</code>, 805 test images, class-agnostic NMS, confidence 0.25): count MAE = 0.371 vehicles per image, bias = +0.26 (slight over-count), exact-match rate 76.0 %, R² = 0.801, Pearson r = 0.941.</p>
+<p><strong>Worked example (IoU).</strong>
+- A predicted box (100,100)-(200,200) and a ground-truth box (120,100)-(220,200).
+- Intersection = 80 x 100 = 8000. Union = 10000 + 10000 - 8000 = 12000. IoU = 8000 / 12000 = 0.667.
+- 0.667 is at least 0.5, so it counts as a true positive for mAP@0.5. It survives NMS against the other box only if the two are different predictions with IoU at most 0.45. Here the IoU is 0.667, so the lower-scoring box would be suppressed.</p>
+<p><strong>Limits.</strong>
+- Measured accuracy is on the merged dataset's test split. The external Pakistani-traffic check in <code>results_summary.json</code> (<code>domain_gap</code>) is explicitly "qualitative only: no mAP".
+- <code>scripts/count_accuracy.py</code> measures counts at <code>conf=0.25</code>, but the live pipeline runs at 0.10. At 0.10 the same test set gives MAE 0.609 and R² 0.535 (measured during the Part C test, not in <code>results_summary.json</code>). Which threshold to publish is an open decision.
+- None of the 7 classes is an emergency vehicle. This matters for section 16.</p>
+<hr />
+<h3>3. ByteTrack multi-object tracking</h3>
+<p><strong>What it is.</strong> A tracker gives each vehicle a persistent ID across frames, so the same car is not counted 50 times. ByteTrack does this with three pieces:
+- A motion model (a Kalman filter) that predicts where each known track's box will be in the next frame.
+- An association step that matches predicted boxes to new detections by overlap.
+- A key trick: it also uses <em>low-confidence</em> detections to rescue tracks that are partly occluded.</p>
+<p><strong>Why OptiFlow needs it.</strong> Counting (section 5), speed (section 8), preemption confirmation (section 16) and violation detection (section 17) all key on <code>track_id</code>. Detections without an ID are skipped by the counter (<code>src/analysis/counting.py:41-42</code>).</p>
+<p><strong>How this code does it.</strong> OptiFlow calls <code>model.track(..., tracker="bytetrack.yaml", persist=True)</code> (<code>src/models/detector.py</code>). <code>persist=True</code> keeps tracks from frame to frame; because Ultralytics then never resets the tracker when the video changes, <code>VehicleDetector.reset_tracking()</code> clears it before every new video or live session (added 2026-12-04, Part C). It uses the stock Ultralytics config. There is no project copy of the YAML. The installed package is <code>ultralytics 8.4.171</code> (the <code>.dist-info</code> folder name).</p>
+<p><em>Configuration</em> (<code>.venv/Lib/site-packages/ultralytics/cfg/trackers/bytetrack.yaml</code>):</p>
+<table>
+<thead>
+<tr>
+<th>key</th>
+<th>value</th>
+<th>meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>track_high_thresh</code></td>
+<td>0.25</td>
+<td>detections at or above this go to stage-1 matching</td>
+</tr>
+<tr>
+<td><code>track_low_thresh</code></td>
+<td>0.1</td>
+<td>detections strictly between 0.1 and 0.25 go to stage-2 matching</td>
+</tr>
+<tr>
+<td><code>new_track_thresh</code></td>
+<td>0.25</td>
+<td>an unmatched detection starts a new track only if its score is at least this</td>
+</tr>
+<tr>
+<td><code>track_buffer</code></td>
+<td>30</td>
+<td>a lost track is kept for 30 <em>processed</em> frames before deletion</td>
+</tr>
+<tr>
+<td><code>match_thresh</code></td>
+<td>0.8</td>
+<td>maximum cost (1 - similarity) accepted in stage 1</td>
+</tr>
+<tr>
+<td><code>fuse_score</code></td>
+<td>True</td>
+<td>stage-1 cost multiplies IoU by the detection score</td>
+</tr>
+</tbody>
+</table>
+<p><em>The 8-dimensional Kalman filter</em> (<code>ultralytics/trackers/utils/kalman_filter.py</code>, class <code>KalmanFilterXYAH</code>).</p>
+<p>The state of each track is <code>[x, y, a, h, vx, vy, va, vh]</code>:
+- <code>x, y</code> is the box centre in pixels.
+- <code>a</code> is the aspect ratio (width / height).
+- <code>h</code> is the height in pixels.
+- <code>vx, vy, va, vh</code> are the rates of change of those four numbers per frame.</p>
+<p>Why 8 numbers? A box needs 4 numbers to describe it. A constant-velocity model needs each of those 4 numbers plus its velocity, which gives 4 x 2 = 8. Aspect ratio plus height is used instead of width plus height because the aspect ratio of a vehicle changes little, so it can be given very low noise.</p>
+<ul>
+<li><strong>Predict:</strong> <code>mean_new = F * mean</code> and <code>P_new = F P F^T + Q</code>.</li>
+<li><code>F</code> is the 8x8 identity with <code>dt = 1</code> frame placed in the upper-right block. So each position gains its velocity: <code>x &lt;- x + vx</code>.</li>
+<li><code>Q</code> (motion noise) scales with box height. The position standard deviation is <code>h/20</code> and the velocity standard deviation is <code>h/160</code>. Aspect-ratio noise is tiny (<code>1e-2</code> and <code>1e-5</code>).</li>
+<li>Effect: big, near boxes are allowed to move more pixels than small, far ones.</li>
+<li><strong>Update:</strong> project the state to measurement space, <code>H = [I4 | 0]</code>, so only <code>(x, y, a, h)</code> are observed. Then compute the Kalman gain by solving with the projected covariance (<code>np.linalg.solve</code>), and correct: <code>mean += K * (z - H mean)</code>, <code>P -= K S K^T</code>.</li>
+<li><strong>Initiate:</strong> velocities start at zero. Position standard deviation is <code>2*h/20</code>, velocity standard deviation is <code>10*h/160</code>.</li>
+</ul>
+<p><em>Two-stage association</em> (<code>ultralytics/trackers/byte_tracker.py</code>):
+1. Split the detections. High: score at least 0.25. Low: score between 0.1 and 0.25 (<code>byte_tracker.py:331-332</code>).
+2. <strong>Stage 1:</strong> match all active and lost tracks against high-score detections.
+   - Cost = <code>1 - IoU x score</code>, because <code>fuse_score</code> is on: <code>fuse_sim = iou_sim * det_scores</code>, <code>cost = 1 - fuse_sim</code>.
+   - Solve the assignment with threshold 0.8 (<code>byte_tracker.py:391</code>).
+3. <strong>Stage 2:</strong> match the tracks still unmatched against the <em>low-score</em> detections using <strong>IoU only</strong>, with threshold 0.5 (<code>byte_tracker.py:443-446</code>). This is the ByteTrack idea: a half-occluded car scored 0.15 still continues its track instead of being dropped.
+4. Unconfirmed (one-frame-old) tracks are matched with leftover high detections at threshold 0.7 (<code>byte_tracker.py:475</code>).
+5. Leftover detections with score at least 0.25 start new tracks. Lost tracks older than <code>track_buffer</code> frames are removed (<code>byte_tracker.py:495, 504</code>).</p>
+<p><em>Hungarian matching.</em> "Hungarian" is the textbook name for solving the linear assignment problem: pair tracks and detections so the total cost is minimal and each is used at most once. The code actually calls <code>lap.lapjv</code> (the Jonker-Volgenant algorithm) with <code>cost_limit = thresh</code> (<code>ultralytics/trackers/utils/matching.py:41-43</code>), or SciPy's <code>linear_sum_assignment</code> as a fallback. JV solves the same problem faster. The result is the same optimal matching.</p>
+<p><strong>Worked example.</strong>
+- A track's predicted box overlaps a new detection with IoU 0.70, and the detection score is 0.9. Stage-1 cost = 1 - 0.70 x 0.9 = 0.37. That is at most 0.8, so they can match.
+- If that car is half hidden and scores 0.18, it is a low detection. In stage 2 the cost is 1 - IoU = 0.30. That is at most 0.5, so the track continues.
+- Track buffer: at 30 fps and stride 1, 30 frames = 1.0 s. At stride 3, 30 processed frames = 90 raw frames = 3.0 s.</p>
+<p><strong>Limits.</strong>
+- Pure IoU association fails when a box moves more than its own width between processed frames. This happens at high stride or with fast vehicles near the camera, and it causes ID switches. Section 8's glitch gate exists because of this.
+- <code>track_buffer</code> counts processed frames, not seconds, so occlusion tolerance changes with stride.
+- Kalman noise is in pixels and scaled by box height. It is not physical. Real metric motion is modelled separately in section 8.</p>
+<hr />
+<h3>4. Lane ROIs: polygons, anchor point, point-in-polygon, scaling</h3>
+<p><strong>What it is.</strong> An ROI (region of interest) is a polygon drawn on the image around one lane. A vehicle belongs to a lane if a chosen point of its box lies inside the polygon. The <em>point-in-polygon</em> test answers that with <em>ray casting</em>: shoot a horizontal ray from the point. If it crosses the polygon's edges an odd number of times, the point is inside.</p>
+<p><strong>Why OptiFlow needs it.</strong> Lanes map to approaches (North, South, ...), approaches map to signal phases, and phases get green time. Lane assignment is "a geometric operation, not a learned task" (<code>src/analysis/roi.py:1-5</code>).</p>
+<p><strong>How this code does it.</strong>
+- <code>LaneROI</code> (<code>roi.py:34</code>) holds <code>lane_id</code>, <code>approach</code>, <code>polygon</code>, <code>buffer_px = 3.0</code>, <code>hysteresis_frames = 3</code>.
+- <strong>Anchor point = bottom-centre of the box</strong>, <code>((x1 + x2)/2, y2)</code> (<code>roi.py:42-45</code>). This is the point where the tyres touch the road. The box centre would sit at roof height and fall into the wrong lane for tall vehicles.
+- <code>point_in_polygon</code> (<code>roi.py:48-66</code>) is the even-odd ray-casting test.
+- <code>buffer_polygon</code> (<code>roi.py:69-80</code>) shrinks each polygon 3 px toward its centroid before testing. This reduces flicker at shared lane edges. <code>ZoneTracker</code> uses the buffered polygons (<code>roi.py:91-93</code>).
+- Scaling: ROIs are stored in pixels with the resolution they were drawn at (<code>frame_width</code>/<code>frame_height</code>, default 1280x720).
+  - <code>fit_rois_to_frame</code> (<code>roi.py:214</code>) calls <code>scale_rois_to_resolution</code> (<code>roi.py:143</code>), which multiplies x by <code>sx = W_video / W_roi</code> and y by <code>sy = H_video / H_roi</code>.
+  - The buffer is scaled too: <code>buffer_px = max(1, buffer_px * min(sx, sy))</code>.
+  - Studio 01 calls this on the first frame (<code>app/studios/1_Intersection_Analysis.py:432-437</code>).</p>
+<p><strong>Worked example.</strong>
+- A preset drawn at 1280x720 is used on a 768x432 clip. <code>sx = 768/1280 = 0.6</code> and <code>sy = 432/720 = 0.6</code>.
+- The vertex (640, 500) becomes (384, 300). The buffer becomes <code>max(1, 3 x 0.6) = 1.8 px</code>.
+- A car box (350, 250)-(420, 310) has anchor (385, 310). That anchor is tested against the scaled polygon.</p>
+<p><strong>Limits.</strong>
+- Overlapping lane polygons put a vehicle into several lanes for the kinematic queue (section 8), because that path tests the <strong>unbuffered</strong> polygon and appends the vehicle to every lane it is in (<code>src/analysis/kinematics.py:237, 252-254</code>). The counter avoids double counting (section 5); the halted-PCU queue does not.
+- Lane order matters: <code>_lane_at</code> returns the <em>first</em> matching ROI (<code>roi.py:99-101</code>).
+- <code>buffer_polygon</code> moves vertices toward the centroid. It is not a true polygon offset, so very thin or concave lanes can deform.</p>
+<hr />
+<h3>5. Counting: once per track, with time-based hysteresis</h3>
+<p><strong>What it is.</strong> <em>Hysteresis</em> means a state change needs persistent evidence, not one sample. Here, a vehicle is "in lane L" only after its anchor has been inside L for several consecutive observations or for a minimum dwell time. Counting <em>once per track</em> means each track ID adds at most 1 to the totals, however many lanes it visits.</p>
+<p><strong>Why OptiFlow needs it.</strong> Counts become PCU, then flow (PCU/h), then Webster greens. Double counts inflate demand. The code comment says that counting once per lane double-counted <strong>35 % of tracks</strong> on a real clip (<code>src/analysis/counting.py:20-25</code>, a code comment, not in a results file).</p>
+<p><strong>How this code does it.</strong>
+- <code>ZoneTracker.update</code> (<code>src/analysis/roi.py:104-137</code>) keeps per-track state <code>{confirmed, candidate, count, hyst, since}</code>.
+- If the raw lane equals the candidate, <code>count += 1</code>. Otherwise the candidate resets with <code>count = 1</code> and <code>since = now</code>.
+- A lane is confirmed when either condition holds:
+  - <code>count &gt;= hysteresis_frames</code> (3 consecutive observations), <strong>or</strong>
+  - <code>count &gt;= 2 and (now - since) &gt;= hysteresis_frames / HYSTERESIS_REFERENCE_FPS</code>, where <code>HYSTERESIS_REFERENCE_FPS = 15.0</code> (<code>roi.py:84</code>). That is a dwell of <code>3/15 = 0.2 s</code>.
+- The time rule was added because at stride 3, needing 3 processed frames meant 9 raw frames, and vehicles were missed (<code>roi.py:105-108</code>).
+- On confirmation the tracker emits EXIT (old lane) and ENTER (new lane) events.
+- <code>LaneCounter.update</code> (<code>src/analysis/counting.py</code>) counts only ENTER events, and only if the track is not already in <code>_counted_tracks</code>. So the vehicle is credited to the <strong>first</strong> lane it is confirmed in.
+- The vehicle's <strong>class</strong> is decided by a vote over every detection of the track, each vote weighted by box area (<code>LaneCounter.class_of</code>, added 2026-12-04). The label flickers from frame to frame (a truck reads car / truck / bus), and far-away views are small and unreliable: on the test video one skip truck was read as "car" in 270 frames and "truck" in 129, but the near, large views make it a truck.
+- <code>counts_by_approach</code> sums lanes into approaches.</p>
+<p><strong>Worked example.</strong>
+- <strong>30 fps, stride 1:</strong> observations are 0.033 s apart. On the 3rd consecutive frame <code>count = 3</code>, so the lane is confirmed 0.067 s after first entry. (The time rule would need 0.2 s, so the frame rule wins.)
+- <strong>30 fps, stride 3:</strong> observations are 0.1 s apart. 2nd observation: count = 2, dwell 0.1 s, which is less than 0.2, so not yet confirmed. 3rd observation: count = 3, confirmed.
+- <strong>30 fps, stride 8:</strong> observations are 0.267 s apart. 2nd observation: count = 2, dwell 0.267 s, which is at least 0.2, so it is confirmed on the 2nd observation.
+- Car #17 is confirmed in North_L1 and later drifts into North_L2. North_L1 gets +1 car. The ENTER into L2 is recorded in <code>_visited</code> but not counted again.</p>
+<p><strong>Limits.</strong>
+- A vehicle seen in only one processed frame is never counted.
+- The credited lane is the first confirmed lane, not necessarily the lane it used at the stop line.
+- An ID switch (new track ID for the same car) produces a second count.</p>
+<hr />
+<h3>6. PCU (passenger car units) and the SUMO-calibrated PCU experiment</h3>
+<p><strong>What it is.</strong> A PCU factor expresses a vehicle as an equivalent number of cars, by how much road capacity it uses. A bus "is worth" more than a car; a motorcycle less.</p>
+<p><strong>Why OptiFlow needs it.</strong> Mixed South-Asian traffic makes raw vehicle counts a poor demand measure. Flows q in Webster's method are in PCU/h, and halted queues are reported in PCU (section 8).</p>
+<p><strong>How this code does it.</strong>
+- Factors (<code>src/config.py:74-83</code>): motorcycle 0.5, car 1.0, autorickshaw 1.5, van 1.5, bicycle 0.3, tractor 3.0, bus 3.5, truck 3.5. Anything unknown gets <code>DEFAULT_PCU = 1.0</code>.
+- The config honestly marks every value "NOT VERIFIED against IRC:106-1990 document text".
+- <code>counts_to_pcu = sum(count x pcu_for(class))</code> (<code>src/analysis/pcu.py:16</code>). Then <code>pcu_per_hour = pcu x 3600 / window_s</code> (<code>src/analysis/flow.py:8</code>).</p>
+<p><em>SUMO calibration</em> (<code>scripts/calibrate_sumo_pcu.py</code>):
+- For each class alone, a queue builds on one lane behind a <strong>120 s red</strong>, then the light turns green.
+- An induction loop at the stop line records crossings. Simulation step 0.1 s, seeds 1-3.
+- Saturation headway = <strong>median headway from the 5th queued vehicle onward</strong> (HCM practice: start-up lost time excluded; <code>FIRST_COUNTED = 5</code>, line 41).
+- <code>effective PCU = h_class / h_car</code>, and <code>saturation flow = 3600 / h_car</code>.</p>
+<p>Results (from <code>reports/results_summary.json</code>, <code>pcu_sumo.calibration</code>):</p>
+<table>
+<thead>
+<tr>
+<th>Class</th>
+<th>Saturation headway (s)</th>
+<th>Effective PCU in SUMO</th>
+<th>Literature PCU (config)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>car</td>
+<td>1.70</td>
+<td>1.00</td>
+<td>1.0</td>
+</tr>
+<tr>
+<td>motorcycle</td>
+<td>1.46</td>
+<td>0.86</td>
+<td>0.5</td>
+</tr>
+<tr>
+<td>autorickshaw</td>
+<td>1.53</td>
+<td>0.90</td>
+<td>1.5</td>
+</tr>
+<tr>
+<td>bus</td>
+<td>3.10</td>
+<td>1.82</td>
+<td>3.5</td>
+</tr>
+<tr>
+<td>truck</td>
+<td>2.10</td>
+<td>1.24</td>
+<td>3.5</td>
+</tr>
+</tbody>
+</table>
+<p>The calibrated saturation flow is 2117.6 veh/h/lane.</p>
+<p>The paired-seed experiment in the same file (scenario <code>mixed</code>, 10 seeds) compares Webster plans built from different weightings:
+- Literature PCU vs naive counts: delay <strong>worse</strong> by 3.97 s/veh (95 % CI of the reduction: [-5.73, -2.21] s).
+- Calibrated PCU vs naive counts: +0.006 s (CI [-0.57, +0.58] s), meaning no detectable difference.
+- In <code>mixed_high</code>, literature PCU raised mean delay from 57.2 s to 150.3 s.</p>
+<p><strong>Worked example.</strong>
+- One minute of North approach traffic: 10 cars, 20 motorcycles, 2 buses.
+- Raw count = 32 vehicles. PCU = 10x1.0 + 20x0.5 + 2x3.5 = 10 + 10 + 7 = <strong>27 PCU</strong>.
+- Flow = 27 x 3600 / 60 = <strong>1620 PCU/h</strong>.
+- With the SUMO-calibrated factors: 10 + 20x0.86 + 2x1.82 = 30.8 PCU, which is 1849 PCU/h.</p>
+<p><strong>Limits.</strong>
+- The literature factors are unverified, and in SUMO they made plans worse (above). Say this openly at a viva.
+- The calibrated factors describe SUMO's car-following models, not real Pakistani traffic. The script says so itself (lines 8-10).
+- PCU depends on context (lane discipline, grade, speed). One number per class is a simplification.</p>
+<hr />
+<h2>B. Geometry and motion</h2>
+<h3>7. Inverse perspective mapping (IPM) and the 4-point homography</h3>
+<p><strong>What it is.</strong> A camera sees the road in perspective: far things look small, and one pixel near the horizon covers many metres. <em>Inverse perspective mapping</em> undoes this for points on the flat road. It maps pixel (u, v) to ground (X, Y) in metres. For a flat plane this mapping is exactly a <em>homography</em>, a 3x3 matrix H used in <em>homogeneous coordinates</em>:</p>
+<ul>
+<li>A 2-D point (u, v) is written as the 3-vector (u, v, 1).</li>
+<li>Multiplying gives <code>[X', Y', W]^T = H [u, v, 1]^T</code>.</li>
+<li>The real coordinates are <code>X = X'/W</code> and <code>Y = Y'/W</code>. Dividing by W is what creates the perspective "shrinking". A plain linear map cannot do that.</li>
+</ul>
+<p>H has 9 entries, but multiplying H by any nonzero constant gives the same mapping (the W division cancels it). So only <strong>8 unknowns</strong> remain, and <code>h33 = 1</code> is fixed by convention.</p>
+<p>Each point pair (u, v) -&gt; (X, Y) gives <strong>2 equations</strong>:</p>
+<pre><code>X = (h11 u + h12 v + h13) / (h31 u + h32 v + 1)
+Y = (h21 u + h22 v + h23) / (h31 u + h32 v + 1)
+</code></pre>
+<p>Multiply out the denominators and both become <em>linear</em> in the h's. So <strong>4 point pairs give 8 linear equations for 8 unknowns</strong>. This is the Direct Linear Transform (DLT). No three of the four points may be collinear, otherwise the system is singular.</p>
+<p><strong>Why OptiFlow needs it.</strong> Speed in km/h, queue length in metres, and distance to the stop line (used by preemption) all need metres, not pixels. Without IPM a car far away would appear slower than a near car at the same real speed.</p>
+<p><strong>How this code does it</strong> (<code>src/analysis/ipm.py</code>).
+- <code>_compute_matrices</code> (<code>ipm.py:115-121</code>) calls <code>cv2.getPerspectiveTransform(src, dst)</code>. It builds exactly the 8x8 linear system above from 4 correspondences and solves it directly. The inverse <code>np.linalg.inv(H)</code> is kept for ground-to-pixel conversion.
+- <code>pixel_to_ground</code> (<code>ipm.py:123</code>) uses <code>cv2.perspectiveTransform</code>, which applies H and the W-division.
+- <strong>Default plane</strong> (<code>_default_calibration</code>, <code>ipm.py:46-66</code>, used when nobody has surveyed):
+  - Image trapezoid: (0.35w, 0.25h), (0.65w, 0.25h), (0.85w, 0.95h), (0.15w, 0.95h).
+  - It maps to a road rectangle <strong>7 m wide x 30 m long</strong>: far edge Y = 30, stop line Y = 0.
+  - The docstring calls this a heuristic and "UNCALIBRATED". An earlier 50 m depth made speeds about 1.7x too high.
+- <strong>Surveyed calibration:</strong> <code>IPMTransformer.from_survey(image_points, road_width_m, length_m, img_shape)</code> (<code>ipm.py:69-100</code>).
+  - Points are given in the order far-left, far-right, near-right, near-left, with the near edge on the stop line.
+  - It rejects non-convex or self-intersecting quads with a cross-product sign test (<code>ipm.py:88-95</code>), because those give a singular or folded H.
+  - Ground points are <code>(0, L), (W, L), (W, 0), (0, 0)</code>.
+  - The UI is <code>app/components/ipm_editor.py:72</code> <code>render_ipm_calibrator</code>. Defaults are 7.0 m and 30.0 m (line 113), and it calls <code>from_survey</code> at line 144.
+- <strong>Far-edge clipping</strong> (<code>ipm.py:135-138</code>): any Y beyond <code>far = maxY + 0.1 x (maxY - minY)</code> is clipped to <code>far</code>.
+  - Reason: near the horizon one pixel can span about 0.62 m, which once produced 400 km/h speeds.
+  - The near side is not clipped. Cars legitimately cross the stop line, and extrapolation toward the camera behaves well.
+- Bird's-eye view: <code>warp_perspective</code> (<code>ipm.py:168</code>) builds a second homography from the 4 image points to an output rectangle and warps the frame with <code>cv2.warpPerspective</code>. The editor draws a 5 m grid at 12 px/m (<code>ipm_editor.py:56-69</code>). If the calibration is right, lane lines come out parallel.
+- Distance to the stop line: <code>|Y(bottom-centre) - 0|</code> (<code>ipm.py:148-155</code>). Queue length is the maximum of that over halted vehicles (<code>ipm.py:157-166</code>).</p>
+<p><strong>Worked example</strong> (the default plane on a 768x432 frame; values computed with the code).
+- Image corners: far-left (268.8, 108), far-right (499.2, 108), near-right (652.8, 410.4), near-left (115.2, 410.4).
+- The resulting H, as computed by the code:</p>
+<p><code>[[ 0.05800,  0.02946, -18.77 ]
+   [ 0.00000, -0.18939,  77.73 ]
+   [ 0.00000,  0.00842,   1.00 ]]</code></p>
+<ul>
+<li>Take the centre column u = 384:</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Image row v</th>
+<th>Ground Y (m)</th>
+<th>Note</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>410.4 (bottom edge)</td>
+<td>0.00</td>
+<td>the stop line</td>
+</tr>
+<tr>
+<td>300</td>
+<td>5.93</td>
+<td></td>
+</tr>
+<tr>
+<td>200</td>
+<td>14.85</td>
+<td></td>
+</tr>
+<tr>
+<td>108 (far edge)</td>
+<td>30.00</td>
+<td></td>
+</tr>
+<tr>
+<td>60 (beyond the far edge)</td>
+<td>33.0</td>
+<td>raw value is larger; clipped to 30 + 0.1 x 30</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>Metres per pixel near the camera: (5.93 - 0) / (410.4 - 300) = 0.054 m/px. Near the far edge: (30 - 14.85) / (200 - 108) = 0.165 m/px. That is 3x the perspective stretch, which IPM removes.</li>
+<li>Check of the W-division at the bottom-centre pixel (384, 410.4):</li>
+<li><code>W = 0.00842 x 410.4 + 1 = 4.456</code>.</li>
+<li><code>Y' = -0.18939 x 410.4 + 77.73 = 0.0</code>.</li>
+<li>So <code>Y = 0 / 4.456 = 0 m</code>.</li>
+</ul>
+<p><strong>Limits.</strong>
+- It is valid only for points on the flat road plane. The bottom-centre anchor is on the road; anything elevated is not.
+- The default plane is a guess. Until four real points are surveyed, every metre and km/h is approximate.
+- A single homography assumes one flat plane. <code>MultiApproachIPM</code> (<code>src/analysis/ipm_calibration.py:76</code>) allows one homography per approach.</p>
+<hr />
+<h3>8. Kinematics: per-vehicle ground Kalman filter, glitch gate, halted vs flowing, queue length</h3>
+<p><strong>What it is.</strong> A <em>Kalman filter</em> estimates a hidden state (here, position and velocity on the road) from noisy measurements (the projected anchor point). It alternates two steps:
+- <strong>predict:</strong> where the vehicle should be now, given its previous velocity;
+- <strong>update:</strong> blend that prediction with the new measurement, weighted by how uncertain each one is.</p>
+<p>The weight is the <em>Kalman gain</em>.</p>
+<p><strong>Why OptiFlow needs it.</strong> The adaptive actuator and HUD need to know which vehicles are <em>waiting</em> (the queue) and which are <em>moving</em> (discharging). Differentiating raw positions frame-to-frame amplifies box jitter into absurd speeds. A filter gives smooth speeds in m/s.</p>
+<p><strong>How this code does it.</strong></p>
+<p><em>Filter</em> (<code>src/analysis/kalman.py</code>, <code>ConstantVelocityKalman</code>):
+- State <code>x = [X, Y, Vx, Vy]</code> in metres and m/s. Measurement <code>z = [X, Y]</code>, with <code>H = [[1,0,0,0],[0,1,0,0]]</code>.
+- <code>F(dt)</code> is the identity with <code>dt</code> at positions (0,2) and (1,3) (<code>kalman.py:58-61</code>). So <code>X &lt;- X + Vx dt</code>.
+- Process noise is the white-noise-acceleration model, per axis: <code>Q = sigma_a^2 [[dt^4/4, dt^3/2],[dt^3/2, dt^2]]</code> (<code>kalman.py:63-71</code>).
+- <code>R = sigma_meas^2 I</code>.
+- Initialisation: velocity 0, <code>P = diag(R, 10^2, 10^2)</code> (<code>initial_speed_std = 10 m/s</code>).
+- Update (<code>kalman.py:78-83</code>): innovation <code>y = z - Hx</code>, <code>S = HPH^T + R</code>, <code>K = P H^T S^-1</code>, <code>x += K y</code>, <code>P = (I - KH) P</code>.</p>
+<p><em>Parameters</em> (<code>src/analysis/kinematics.py:46-73</code>, <code>VehicleKinematics</code>):
+- <code>sigma_accel = 3.0 m/s^2</code>, <code>sigma_meas_m = 0.5 m</code>. <code>_kf_params</code> stores this pair so the filter can be rebuilt after a glitch.
+- Note the difference from section 3: ByteTrack's filter is 8-D, in pixels, with a fixed dt of 1 frame. This one is 4-D, in metres, with the true variable <code>dt</code> between processed frames.</p>
+<p><em>Pipeline in <code>VehicleKinematics.update</code></em> (<code>kinematics.py:91-127</code>):
+1. Project the anchor (bottom-centre) to ground with the IPM <code>pixel_to_ground</code>.
+2. <strong>Glitch gate:</strong> if <code>jump / dt &gt; MAX_PLAUSIBLE_MPS = 60 m/s</code> (216 km/h), treat it as an ID switch or box jump. Restart the filter at the new point instead of producing a huge speed (<code>kinematics.py:104-108</code>).
+3. Otherwise <code>kf.step(ground, dt)</code> and <code>speed_km_h = |V| x 3.6</code>.
+4. Classify with hysteresis (<code>kinematics.py:40-43, 114-123</code>):
+   - speed &lt; <code>HALTED_KMH = 5</code> km/h for at least <code>HALT_HOLD_S = 0.5 s</code> gives <strong>HALTED</strong>;
+   - speed of at least <code>FLOWING_KMH = 15</code> km/h gives <strong>FLOWING</strong>;
+   - between those, <strong>CREEPING</strong>.
+   - A new vehicle starts as FLOWING.</p>
+<p><em>Per-frame snapshot</em> (<code>KinematicLaneCounter._build_snapshot</code>, <code>kinematics.py:269-320</code>):
+- Per lane: halted count and PCU, flowing count and PCU, mean speed, and <code>queue_length_m = max distance-to-stop-line over halted vehicles</code>.
+- Per approach: halted PCU summed over lanes, and queue = maximum over its lanes. <code>total_queue_m</code> sums the approaches.
+- If no surveyed IPM is supplied, the default 7x30 m plane is rebuilt at the real frame size on the first frame (<code>set_frame_size</code>, <code>kinematics.py:193-206</code>).</p>
+<p><strong>Worked example</strong> (computed with the code). A car stopped in a queue moves slowly forward. Its projected Y readings are 20.0, 19.6, 19.2, 18.8 m, taken 0.4 s apart (for example 15 fps at stride 6):</p>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Estimated Y (m)</th>
+<th>Estimated Vy (m/s)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>init</td>
+<td>20.0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>1</td>
+<td>19.606</td>
+<td>-0.973</td>
+</tr>
+<tr>
+<td>2</td>
+<td>19.203</td>
+<td>-0.997</td>
+</tr>
+<tr>
+<td>3</td>
+<td>18.801</td>
+<td>-1.002</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>The speed converges to about 1.0 m/s, which is 3.6 km/h. That is below 5 km/h.</li>
+<li>After 0.4 + 0.4 = 0.8 s (at least 0.5 s) the car becomes HALTED and its PCU joins the queue.</li>
+<li>If it is the furthest halted car at Y = 18.8 m, the lane queue length is 18.8 m.</li>
+<li>Glitch gate: a track that jumps 30 m in 0.4 s implies 75 m/s, which is above 60, so the filter is reset.</li>
+</ul>
+<p><strong>Limits.</strong>
+- Queue length is measured to the <em>anchor</em> of the last halted vehicle. It does not include that vehicle's length, and it is clipped at the far edge plus 10 % (33 m on the default plane).
+- Halted PCU can double count across overlapping lane polygons (section 4 limits).
+- Speeds are only as good as the IPM. On the default plane they are approximate.</p>
+<hr />
+<h2>C. Signal timing and control</h2>
+<h3>9. Actuated control (<code>AdaptiveActuator</code>)</h3>
+<p><strong>What it is.</strong> An <em>actuated</em> signal reacts to detector demand instead of running fixed times:
+- <strong>Minimum green</strong>: a safety floor.
+- <strong>Gap-out</strong>: end the green early once the stream of vehicles has a gap longer than a threshold.
+- <strong>Max-out</strong>: force the green to end after a ceiling, so waiting traffic is not starved.
+- <strong>Phase skipping</strong>: do not give green to a phase nobody is waiting for.
+- <strong>Rest in green</strong>: stay green if nobody else is waiting.</p>
+<p><strong>Why OptiFlow needs it.</strong> It is the second-by-second controller behind the Studio 01 HUD. It consumes the kinematic snapshot (section 8) every frame.</p>
+<p><strong>How this code does it</strong> (<code>src/decision/actuator.py</code>).
+- Defaults (<code>actuator.py:76-90</code>): <code>min_green = config.MIN_GREEN = 7 s</code>, <code>max_green = config.MAX_GREEN = 90 s</code>, <code>yellow = 3.28 s</code>, <code>all_red = 1.88 s</code> (section 10), <code>gap_threshold_s = 3.0 s</code>.
+- Demand signals:
+  - <code>conflicting_queue</code> = halted PCU on approaches <em>not</em> served by the active phase.
+  - Activity on the green = any lane of a served approach with <code>flowing_count &gt; 0</code>, which refreshes <code>last_vehicle_seen_time</code>.
+  - <code>headway_gap = now - last_vehicle_seen_time</code>.
+- GREEN rules, evaluated in order (<code>actuator.py:199-228</code>):
+  1. <code>elapsed &lt; min_green</code> gives MIN_GREEN (hold).
+  2. <code>conflicting_queue &lt;= 0</code> gives REST_IN_GREEN.
+  3. <code>max_timer &gt;= max_green</code> gives MAX_OUT, which goes to yellow. The <strong>max timer starts at the first conflicting call</strong>, not at the start of green (<code>actuator.py:101-103, 192-197</code>). This is NEMA practice, because resting in green can last indefinitely.
+  4. <code>active speed &gt; 30 km/h and headway_gap &lt; 2.5 s</code> gives DILEMMA_ZONE (extend).
+  5. <code>headway_gap &gt;= 3.0 s</code> gives GAP_OUT, which goes to yellow.
+- YELLOW lasts <code>yellow_time</code>, then RED (all-red) lasts <code>all_red_time</code>. After that, the <strong>next phase with a call</strong> gets green (<code>_next_phase_with_call</code>, <code>actuator.py:133-142</code>). This is phase skipping. A phase has a call if a served approach has halted PCU or a flowing vehicle. With no snapshot, or no calls anywhere, it simply takes the next phase.
+- <code>adopt_state</code> (<code>actuator.py:112-122</code>) lets it continue from a state set by the fail-safe (section 15), so the handover never skips yellow.</p>
+<p><strong>Worked example</strong> (4-way preset: P1 = North+South, P2 = East+West).
+- t = 0: P1 turns green.
+- At t = 4 s, 3 PCU halt on East, which is a conflicting call. The max timer starts at 4 s.
+- Until t = 7 s: MIN_GREEN.
+- North cars keep flowing until t = 20 s, then nothing moves on P1. At t = 23 s the headway gap is 3.0 s, so GAP-OUT and yellow starts.
+- Yellow runs from 23 to 26.28 s, all-red from 26.28 to 28.16 s. P2 is green from about 28.2 s (the exact switch time depends on the frame times).
+- If North traffic had never stopped, max-out would fire at 4 + 90 = 94 s.</p>
+<p><strong>Limits.</strong>
+- The dilemma-zone rule (headway &lt; 2.5 s) can never pre-empt the gap-out rule (gap of at least 3.0 s), because the two conditions cannot both hold. It only changes the <em>reason label</em>, not behaviour.
+- The display's <code>time_remaining_s = max_green - elapsed</code> counts from the start of green, while the real max timer counts from the first conflicting call (<code>actuator.py:258</code>). The countdown shown can be wrong.
+- Calls come from camera queues. A missed detection means a missed call, until the vehicle is seen.</p>
+<hr />
+<h3>10. ITE clearance intervals (yellow and all-red)</h3>
+<p><strong>What it is.</strong>
+- The <strong>yellow change interval</strong> is long enough that a driver at the critical distance can either stop comfortably or continue through legally. This removes the "dilemma zone".
+- The <strong>all-red clearance</strong> gives a vehicle that entered on the last instant of yellow time to clear the conflict area before cross traffic gets green.</p>
+<p><strong>Why OptiFlow needs it.</strong> It is the safety layer between any two greens. The actuator, the fail-safe, preemption, NEMA, the SUMO env (rounded up) and the live policy all use these constants.</p>
+<p><strong>How this code does it</strong> (<code>src/decision/clearance.py</code>).
+- Yellow: <code>Y = t_r + v / (2a + 2 g G)</code>, bounded to [3, 6] s (<code>ite_yellow_s</code>, line 36). Constants: <code>t_r = 1.0 s</code>, <code>a = 3.05 m/s^2</code> (10 ft/s^2), <code>g = 9.81</code>, grade <code>G = 0</code>.
+- All-red: <code>R = (W + L) / v</code>, capped at 6 s (<code>ite_all_red_s</code>, line 53). <code>L = 6.1 m</code> design vehicle.
+- Design defaults (lines 73-76): through speed 50 km/h with crossing width W = 20 m; left turn 30 km/h with path 15 m.</p>
+<p><strong>Worked example.</strong>
+- Through movement, v = 50 / 3.6 = 13.889 m/s:
+  - Yellow: <code>1.0 + 13.889 / (2 x 3.05) = 1.0 + 13.889 / 6.1 = 1.0 + 2.277 = 3.277</code>, so <strong>3.28 s</strong>.
+  - All-red: <code>(20 + 6.1) / 13.889 = 26.1 / 13.889 = 1.879</code>, so <strong>1.88 s</strong>.
+- Left turn, v = 30 / 3.6 = 8.333 m/s:
+  - Yellow: <code>1.0 + 8.333 / 6.1 = 2.366</code>, which is below the 3 s minimum, so <strong>3.0 s</strong>.
+  - All-red: <code>(15 + 6.1) / 8.333 = 2.53 s</code>.
+- The SUMO env runs in 1 s steps, so it uses <code>ceil(3.28) = 4 s</code> yellow and <code>ceil(1.88) = 2 s</code> all-red (section 19).</p>
+<p><strong>Limits.</strong>
+- These are design values for a level 50 km/h approach. Real 85th-percentile speeds and grades must be measured per site.
+- The cap of 6 s for all-red is a practical bound, not part of the ITE formula.</p>
+<hr />
+<h3>11. Webster optimal cycle and green split</h3>
+<p><strong>What it is.</strong> Webster (1958) derived the cycle length that approximately minimises average delay at a fixed-time signal:</p>
+<p><code>C0 = (1.5 L + 5) / (1 - Y)</code></p>
+<ul>
+<li><code>L</code> = total lost time per cycle (start-up plus clearance) in seconds.</li>
+<li><code>y_i = q_i / s_i</code> is the <em>flow ratio</em> of phase i: arrival flow divided by saturation flow (the discharge rate of a queue during green).</li>
+<li><code>Y = sum of the critical y_i</code>.</li>
+</ul>
+<p>Effective green is then shared in proportion to y: <code>g_i = (y_i / Y)(C0 - L)</code>. The <em>degree of saturation</em> <code>x_i = y_i C / g_i</code> says how full the green is. Above 1, the queue grows without bound.</p>
+<p><strong>Why OptiFlow needs it.</strong> It turns measured PCU flows into a recommended cycle and green split (Studio 02, <code>plan_from_counts</code>, <code>src/inference/analyze_video.py:202</code>).</p>
+<p><strong>How this code does it</strong> (<code>src/decision/webster.py</code>, constants from <code>src/config.py:88-93</code>).
+- <code>s = lanes x 1900 PCU/h</code> (<code>Approach.saturation_flow</code>, <code>src/decision/intersection.py:22-25</code>).
+- <code>L = 4.0 s x number of phases</code> (<code>Intersection.total_lost_time</code>).
+- <code>MIN_GREEN = 7</code>, <code>MAX_GREEN = 90</code>, <code>MIN_CYCLE = 40</code>, <code>MAX_CYCLE = 120</code>.
+- <code>webster_cycle</code> (<code>webster.py:22-42</code>): if <code>Y &gt;= 1</code>, return <code>MAX_CYCLE</code> and set the oversaturated flag. Otherwise compute <code>C0</code> and clamp it to [40, 120].
+- <code>feasible_cycle</code> (<code>webster.py:91-98</code>): <code>C = max(min(C, L + n x 90), L + n x 7)</code>. Minimum green wins over the maximum cycle.
+- <code>allocate_greens</code> (<code>webster.py:45-88</code>) is <strong>bounded water-filling</strong>. It finds a scale k such that <code>sum_i clamp(k x y_i, 7, 90) = C - L</code>, using bisection (200 iterations).
+  - Phases that would fall below 7 s are pinned at 7, phases above 90 are pinned at 90, and the rest share the remainder in proportion to y.
+  - The docstring explains that the older one-shot clamp broke the limits.
+  - Textbook versus code: the textbook <code>g_i = (y_i/Y)(C - L)</code> is what you get whenever no bound binds.
+- <code>degrees_of_saturation</code>: <code>x_i = y_i x C / g_i</code> (<code>webster.py:101-104</code>).
+- In the app, these are called by the three-regime optimiser (section 13), not by <code>optimize</code> directly.</p>
+<p><strong>Worked example</strong> (4-way preset: 2 lanes per approach, so s = 3800 PCU/h; 2 phases, so L = 8 s). Flows: N 600, S 400, E 300, W 500 PCU/h.
+- Critical flows (section 14): P1 = max(600, 400) = 600, so y1 = 600/3800 = 0.1579. P2 = max(300, 500) = 500, so y2 = 0.1316.
+- Y = 0.2895.
+- <code>C0 = (1.5 x 8 + 5) / (1 - 0.2895) = 17 / 0.7105 = 23.9 s</code>. Clamped to <strong>C = 40 s</strong>. Feasibility check: 8 + 2x7 = 22 is at most 40, which is at most 8 + 2x90 = 188, so 40 stands.
+- Available green = 40 - 8 = 32 s. g1 = 32 x 0.1579/0.2895 = <strong>17.45 s</strong>, g2 = <strong>14.55 s</strong>. These match the code output.
+- x1 = 0.1579 x 40 / 17.45 = 0.362 and x2 = 0.1316 x 40 / 14.55 = 0.362. A proportional split equalises x.</p>
+<p><strong>Limits.</strong>
+- 1900 PCU/h/lane is a textbook value. <code>config.py:87</code> itself notes that SUMO measures roughly 868-953 veh/h/lane for its intersection, and the SUMO single-lane discharge calibration gave 2118 (section 6).
+- Webster assumes random arrivals and an undersaturated, isolated junction. Near Y = 1 the formula blows up (hence section 13).
+- The greens are <em>effective</em> greens. Displayed green differs by lost time and yellow conventions.</p>
+<hr />
+<h3>12. Delay model (Webster three-term with time-dependent overflow)</h3>
+<p><strong>What it is.</strong> A formula for the average delay per vehicle at a signal approach. Webster's version has three terms:
+- <strong>Uniform delay</strong> <code>d1</code>: waiting caused by the red with perfectly even arrivals.
+- <strong>Overflow (random) delay</strong> <code>d2</code>: extra waiting because arrivals are random.
+- An empirical <strong>correction</strong> <code>d3</code>.</p>
+<p>Webster's <code>d2 = x^2 / (2q(1 - x))</code> goes to infinity at x = 1. The <em>time-dependent</em> form (Kimber-Hollis, used in the HCM) stays finite for any x over a stated analysis period T.</p>
+<p><strong>Why OptiFlow needs it.</strong> Studio 02 reports a predicted delay for the fixed plan versus the optimised plan (<code>DelayComparison</code>).</p>
+<p><strong>How this code does it</strong> (<code>src/decision/delay.py:66-102</code>, <code>webster_delay</code>). Definitions: <code>lambda = g/C</code>, <code>q</code> and <code>s</code> in PCU/s, <code>x = q / (lambda s)</code>.
+- <code>d1 = C (1 - lambda)^2 / (2 (1 - min(1, xc) lambda))</code>, with <code>xc = min(x, X_CAP)</code> and <code>X_CAP = 0.98</code>.
+- <code>d2 = xc^2 / (2 q (1 - xc))</code> while x is at most 0.98.
+- If <code>x &gt; 0.98</code> (<code>delay.py:89-95</code>):
+  - <code>d2</code> is evaluated at the cap, using the flow <code>q_cap = 0.98 lambda s</code> that gives x = 0.98. The comment notes that using the real q made delay <em>fall</em> as x grew.
+  - It then adds <code>d2_td(x) - d2_td(0.98)</code>, where <code>d2_td(x) = 900 T [(x - 1) + sqrt((x - 1)^2 + 4x/(cT))]</code>, with <code>T = 0.25 h</code> and <code>c = lambda x saturation</code> in veh/h.
+  - So delay is continuous at the cap and keeps rising.
+- <code>d3 = -0.65 (C/q^2)^(1/3) x^(2 + 5 lambda)</code>, applied only when not oversaturated.
+- Result: <code>max(0, d1 + d2 + d3)</code>.
+- Intersection average: a flow-weighted mean over phases (<code>_average_delay</code>, <code>delay.py:105-136</code>). Reduction % = <code>(fixed - opt) / fixed x 100</code>.</p>
+<p><strong>Worked example</strong> (phase P1 from section 11: C = 40, g = 17.45, q = 600 PCU/h, s = 3800).
+- lambda = 0.4364. q = 0.1667/s. s = 1.0556/s. x = 0.1667 / (0.4364 x 1.0556) = 0.362.
+- <code>d1 = 40 x (0.5636)^2 / (2 x (1 - 0.362 x 0.4364)) = 12.71 / 1.684 = 7.55 s</code>.
+- <code>d2 = 0.131 / (2 x 0.1667 x 0.638) = 0.62 s</code>.
+- <code>d3 = -0.65 x (40 / 0.02778)^(1/3) x 0.362^4.18 = -0.65 x 11.29 x 0.0143 = -0.10 s</code>.
+- <strong>d = 8.06 s/veh</strong>. This matches the code output.
+- Under the preset's fixed plan (C = 100, g = 46) the same flow gives 17.75 s.
+- The whole 4-way example's model-predicted average falls from 17.48 s to 8.89 s (49 %). That is a <em>model calculation</em> on example flows, not a measured result.</p>
+<p><strong>Limits.</strong>
+- It is a deterministic model estimate, not a measurement. The SUMO results (section 24) are the real test.
+- Pinning <code>d1</code> at <code>xc</code> and splicing two overflow forms is a project choice, not standard Webster. It is reasonable, but say so.</p>
+<hr />
+<h3>13. Three-regime optimiser</h3>
+<p><strong>What it is.</strong> A wrapper around Webster that changes behaviour as the junction nears capacity. Plain Webster gives huge or negative cycles as Y approaches 1.</p>
+<p><strong>Why OptiFlow needs it.</strong> <code>baseline.evaluate</code> (<code>src/decision/baseline.py:23</code>) calls <code>DualRegimeOptimizer().optimize(...)</code>, so every Studio 02 plan comes from here.</p>
+<p><strong>How this code does it</strong> (<code>src/decision/dual_regime.py</code>). Thresholds: <code>regime1_threshold = 0.85</code>, <code>regime2_threshold = 0.95</code> (lines 63-64).
+1. <strong>Y &lt; 0.85 (Undersaturated):</strong> Webster cycle <code>C0</code>, clamped to [40, 120].
+2. <strong>0.85 &lt;= Y &lt; 0.95 (Near-capacity):</strong> the same Webster cycle computation, clamped to the maximum cycle.
+3. <strong>Y &gt;= 0.95 (Oversaturated):</strong> cycle fixed at <code>MAX_CYCLE = 120 s</code>, which gives the smallest lost-time fraction and the highest capacity.</p>
+<p>In all three regimes the code then applies <code>feasible_cycle</code>, then bounded <code>allocate_greens</code> with weights y (proportional split, which equalises x as shown in section 11), then computes the oversaturation flag and x. The result is a <code>DualRegimePlan</code> with <code>regime</code>, <code>bottleneck_phase</code> (largest y) and a text rationale. <code>metered_phases</code> is always <code>[]</code>.</p>
+<p><strong>Worked example.</strong>
+- Flows N 1800, S 1500, E 1700, W 1600 PCU/h. y1 = 1800/3800 = 0.474, y2 = 1700/3800 = 0.447. Y = 0.921, which is the near-capacity regime.
+- <code>C0 = 17 / (1 - 0.921) = 215 s</code>, clamped to <strong>120 s</strong>.
+- Greens: (120 - 8) = 112 s split 57.6 / 54.4 s.
+- x1 = 0.474 x 120 / 57.6 = 0.987. Not oversaturated, but very close.</p>
+<p><strong>Limits / inconsistencies.</strong>
+- Regimes 1 and 2 run identical code. Only the label differs.
+- The class is named "Dual Regime" but has three regimes. The regime-3 label "Anti-Spillback Bottleneck Gating" describes metering that the docstring says was <strong>removed</strong> (an 18 s metering of non-bottleneck phases made plans worse than fixed time).
+- The regime-2 comment says the cycle is "clamped to C_max". That is true only when <code>C0 &gt; 120</code>. For 2 phases at Y = 0.85, <code>C0 = 17 / 0.15 = 113 s</code>, which is not clamped.</p>
+<hr />
+<h3>14. Critical flow for phases that serve several approaches</h3>
+<p><strong>What it is.</strong> When one phase gives green to two approaches at once (North and South), the phase must be long enough for the <em>busier</em> one relative to its capacity. Webster uses that <strong>critical</strong> flow ratio, not the sum.</p>
+<p><strong>Why OptiFlow needs it.</strong> The presets have phases like P1 = North + South (<code>configs/intersections/fourway_crossroad.json</code>).</p>
+<p><strong>How this code does it.</strong>
+- <code>Phase.all_approaches = (approach, *also)</code> (<code>src/decision/intersection.py:29-39</code>). The JSON field <code>"approaches": [...]</code> is loaded at <code>intersection.py:92-100</code>.
+- <code>flows_by_phase</code> (<code>src/analysis/flow.py:22-44</code>): for each served approach a, compute <code>q_a / s_a</code>. The phase flow is <code>max(ratio) x s_primary</code>, so that <code>flow / s(primary)</code> equals the critical ratio. The rest of the code can then keep using one saturation flow per phase.</p>
+<p><strong>Worked example.</strong> North 600 PCU/h with 2 lanes (s = 3800); South 400 PCU/h with 1 lane (s = 1900).
+- Ratios: 0.158 and 0.211. <strong>South is critical</strong>, even though North carries more traffic.
+- Phase flow = 0.211 x 3800 (North is primary) = 800 PCU/h. So y = 800 / 3800 = 0.211.</p>
+<p><strong>Limits.</strong>
+- Delay (section 12) is then computed for the primary approach with the critical flow. It is a phase-level, not approach-level, delay.
+- Turning movements and lane-by-lane criticality are not modelled.</p>
+<hr />
+<h3>15. Fail-safe watchdog</h3>
+<p><strong>What it is.</strong> A supervisor that detects a broken camera feed (no frames, a frozen picture, a covered lens, a corrupt frame). It switches the signal to a safe <em>pre-timed</em> plan. When the feed is healthy again it hands control back, always through yellow and all-red.</p>
+<p><strong>Why OptiFlow needs it.</strong> An adaptive controller fed garbage can starve an approach or hold a green forever. Real controllers must fail to a known safe plan.</p>
+<p><strong>How this code does it</strong> (<code>src/decision/fail_safe.py</code>, <code>NEMAFailSafeWatchdog</code>, line 63). Defaults (lines 66-74): <code>timeout_s = 2.0</code>, <code>min_variance = 5.0</code>, <code>recovery_window_s = 3.0</code>, <code>fallback_green_s = 25.0</code>, yellow 3.28, all-red 1.88, <code>frozen_after_s = 3.0</code>.
+- <code>feed_heartbeat(t, frame)</code> (line 99):
+  - An empty or zero-sized frame gives FRAME_CORRUPT.
+  - <strong>Frozen-frame detection:</strong> a signature is taken from every 8th pixel (<code>frame[::8, ::8]</code>). If it is byte-identical for at least 3 s, that gives FRAME_FROZEN. Real video always has sensor noise, so identical bytes mean a stalled decoder (lines 111-126).
+  - Pixel variance below 5 gives LENS_OCCLUDED (a black or covered lens).
+  - Otherwise the heartbeat is recorded as healthy.
+- <code>evaluate(t)</code> (line 159):
+  - In NORMAL, more than 2.0 s since the last heartbeat gives FEED_TIMEOUT, which activates the fail-safe.
+  - In FAILSAFE, it returns to NORMAL only after at least 3.0 s of continuous healthy frames. Silence resets the healthy timer, which stops "flapping" (lines 163-166).
+- <code>step_fallback</code> (line 208): a fixed cycle of green 25 s, yellow, all-red, then the next phase.
+  - <strong>Safe handover:</strong> at the start of an episode it continues from the adaptive controller's phase, aspect and elapsed time (lines 223-232). A green is never replaced by a different green without clearance.
+- <code>FailSafeSupervisor</code> (line 306) routes each tick to the actuator or the fallback. On recovery it calls <code>actuator.adopt_state(...)</code> so the actuator continues from the fallback's state.</p>
+<p><strong>Worked example.</strong>
+- P1 turned green at t = 38 s. At t = 50.0 s the last good frame arrives. At t = 52.1 s, 2.1 s have passed (more than 2.0): FEED_TIMEOUT.
+- The fallback continues P1 green from the actuator's last elapsed time (about 14 s by then). It does not restart the green. P1 ends at 25 s of green, which is t of about 63.
+- Yellow until about 66.3 s, all-red until about 68.2 s, then P2 green for 25 s.
+- Frames resume at t = 70 s. At t = 73 s (3 s healthy) the state is NORMAL again, and the actuator adopts the fallback's current state.</p>
+<p><strong>Limits.</strong>
+- The <code>DEGRADED</code> health state is defined (line 39) but never set.
+- Variance below 5 catches black or uniform frames, but not a partly blocked lens or heavy rain.
+- The fallback ignores the configured fixed plan (<code>fixed_plan</code> in the JSON). It always uses 25 s greens.</p>
+<hr />
+<h3>16. Emergency-vehicle preemption</h3>
+<p><strong>What it is.</strong> When an ambulance, fire engine or police car approaches, the controller safely ends the conflicting green and gives the emergency vehicle's corridor green. It holds that green until the vehicle has passed, then returns to normal control.</p>
+<p><strong>Why OptiFlow needs it.</strong> It is a standard feature of real signal controllers. It is used by the live policy (section 21), the NEMA studio and corridor coordination.</p>
+<p><strong>How this code does it</strong> (<code>src/analysis/preemption.py</code>).</p>
+<p><em>Detection gating</em> (<code>EmergencyPreemptionDetector</code>, line 67; defaults lines 70-75):
+- The class must be an emergency class (<code>EMERGENCY_CLASSES</code>, line 21), matched on whole words (<code>is_emergency_class</code>, line 94). For example "fire hydrant" does not match.
+- A frame <em>qualifies</em> if distance to the stop line is at most <strong>80 m</strong> and, when speed is known, speed is at least <strong>12 km/h</strong> (line 156).
+- Confirmation needs <strong>3 consecutive qualifying frames</strong> (line 172).
+- Distance comes from IPM (<code>distance_to_stopline_meters</code>). The default is 30 m if there is no IPM.
+- ETA = <code>dist / max(1, v)</code>. If speed is unknown, 8.33 m/s (30 km/h) is assumed (line 153).
+- A track missing for at least <code>lost_grace_s = 1.0 s</code> is purged. If it had an active request, the request moves to <code>cleared_requests</code>, meaning the vehicle passed (lines 192-198).</p>
+<p><em>Coordinator state machine</em> (<code>PreemptionCoordinator</code>, line 203):
+- Defaults: yellow 3.28 (never below 3.0, the MUTCD rule; line 214), all-red 1.88, <code>post_passage_hold_s = 2.0</code>, <code>max_preempt_duration_s = 45</code>.
+- <code>trigger_preemption</code> (line 231): the approach maps to the target phase (N/S = 0, E/W = 1).
+  - If the target is already GREEN, go to <strong>PREEMPTING</strong> (hold it).
+  - Otherwise go to <strong>CLEARING</strong>. If a yellow or all-red is already running, it continues from where it is (lines 259-268).
+- <code>step(dt)</code> (line 285):
+  - CLEARING shows YELLOW while time served is below 3.28 s, then ALL_RED while below 3.28 + 1.88 = 5.16 s, then switches to PREEMPTING.
+  - PREEMPTING times out to RECOVERING after 45 s. <code>vehicle_passed()</code> ends it early.
+  - RECOVERING holds for 2 s, then returns to IDLE.
+  - Comparing the time served <em>before</em> the tick (line 294) ensures the whole 3.28 s yellow is shown.</p>
+<p><strong>Worked example</strong> (1 s ticks).
+- An ambulance is seen on East at 60 m and 40 km/h in frames 1, 2 and 3, so it is confirmed. ETA = 60 / 11.1 = 5.4 s.
+- At that moment N-S is green, so the state becomes CLEARING:
+  - ticks 1-4 (served 0, 1, 2, 3 s, all below 3.28): YELLOW;
+  - ticks 5-6 (served 4 and 5 s, below 5.16): ALL_RED;
+  - tick 7: E-W green (PREEMPTING).
+- The ambulance disappears for 1 s. The request is cleared, <code>vehicle_passed()</code> is called, and the state is RECOVERING. After 2 s it is IDLE.</p>
+<p><strong>Limits.</strong>
+- <strong>The deployed detector cannot see emergency vehicles.</strong> Its 7 classes contain no ambulance, fire or police class (<code>src/config.py:43-51</code>), and <code>master_thesis_pdf.py:713</code> admits this. Preemption fires only from injected or simulated detections or a manual trigger.
+- If speed is unknown, the 12 km/h gate is skipped, so a parked "ambulance" box within 80 m would still confirm.
+- The 2-phase mapping (N/S or E/W) ignores turning movements.</p>
+<hr />
+<h3>17. Red-light violation detection</h3>
+<p><strong>What it is.</strong> A violation is recorded when a tracked vehicle's ground-contact point crosses the stop line while its approach shows RED.</p>
+<p><strong>Why OptiFlow needs it.</strong> Enforcement and audit evidence (Studio 06). Each event is saved with a stamped photo and logged in SQLite.</p>
+<p><strong>How this code does it</strong> (<code>src/analysis/violations.py</code>).
+- Stop lines: <code>stoplines_from_rois</code> (line 63) takes, for each lane polygon with 4 or more points, the two vertices with the <strong>largest y</strong> (lowest on screen) as the stop line. This assumes traffic moves <em>down</em> the image toward the camera.
+- <code>RedLightViolationDetector.update</code> (line 115):
+  - For each track, form a segment from the previous anchor (bottom-centre) to the current one.
+  - If the approach aspect is <code>"RED"</code> and that segment intersects the stop-line segment (<code>line_segments_intersect</code>, the classic counter-clockwise orientation test, lines 28-34), record a violation.
+  - Each track is cited at most once (<code>_violated_tracks</code>).
+  - The evidence JPEG is saved to <code>data/violations/</code> (<code>_capture_evidence</code>, line 216).
+  - The violation is logged through <code>log_violation</code> (section 25).
+- Approaches missing from the aspect map default to <code>"GREEN"</code>, so no violation is recorded for them.</p>
+<p><strong>Worked example.</strong>
+- The stop line runs from (300, 400) to (500, 400). A car's anchor moves from (410, 395) to (412, 408) between frames, and the approach is RED.
+- Orientation test: the two anchor points lie on opposite sides of the stop line, and the stop-line endpoints lie on opposite sides of the motion segment. So the segments intersect, and it is a violation.</p>
+<p><strong>Limits.</strong>
+- No direction check: crossing the line in either direction counts.
+- <code>speed_tolerance_km_h = 5.0</code> (line 95) is stored but never used. The docstring says "speed enforcement", but no speed rule exists.
+- The auto stop line is wrong for approaches that move up or sideways in the image. Draw stop lines manually for those.</p>
+<hr />
+<h3>18. NEMA TS2 dual-ring 8-phase controller</h3>
+<p><strong>What it is.</strong> NEMA (US National Electrical Manufacturers Association) TS2 is the standard North American controller logic.
+- Eight vehicle phases: 4 protected left turns and 4 throughs.
+- The phases are arranged in <strong>two rings</strong>. Each ring is a sequence that runs one phase at a time. The two rings run in parallel.
+- A <strong>barrier</strong> splits the cycle into a major-street stage and a minor-street stage. Neither ring may cross the barrier until <em>both</em> rings have finished their clearances. That guarantees no north-south movement ever runs with an east-west movement.</p>
+<p><strong>Why OptiFlow needs it.</strong> Studio 05 (NEMA 8-phase) and the corridor (section 23) use it. It is the realistic model for junctions with protected lefts.</p>
+<p><strong>How this code does it</strong> (<code>src/decision/nema_dual_ring.py</code>).
+- Phases (line 44): 1 SB-left, 2 NB-through, 3 WB-left, 4 EB-through, 5 NB-left, 6 SB-through, 7 EB-left, 8 WB-through.
+- Ring 1 = {1, 2 | 3, 4}. Ring 2 = {5, 6 | 7, 8}. The barrier falls after 2/6 and after 4/8 (lines 71-89). This follows the usual convention that the "even = through, odd = left" pair across the rings is compatible.
+- Legal concurrent pairs (line 92): stage 1 {(1,5), (1,6), (2,5), (2,6)} and stage 2 {(3,7), (3,8), (4,7), (4,8)}.
+- <code>step()</code> asserts that two simultaneous greens are compatible (lines 279-283). That is a hard safety check.
+- Default timings (line 125):
+  - Lefts: min 5 s, max 25 s (phases 1 and 5) or 20 s (phases 3 and 7); yellow 3.0 s, all-red 2.53 s.
+  - Throughs: min 7 s, max 60 s (phases 2 and 6) or 45 s (phases 4 and 8); yellow 3.28 s, all-red 1.88 s.
+  - Vehicle extension (gap) is 2.5 s.
+- Per ring (<code>_update_ring1</code>, line 310): from GREEN, go to YELLOW_CHANGE if <code>(headway &gt; 2.5 s and elapsed &gt;= min green and the next phase in this ring has a call)</code> or <code>elapsed &gt;= max green</code>. Then go to ALL_RED_CLEARANCE, then:
+  - if the phase is a barrier phase (2, 4, 6, 8), go to <strong>RED_HOLD</strong> and wait for the partner ring;
+  - otherwise go to the next phase's GREEN.
+- <strong>RED_HOLD</strong> (line 61) means "this ring is red and parked at the barrier (or at a preemption target), waiting".
+- When both rings are in RED_HOLD at barrier phases, <code>_cross_barrier</code> (line 411) starts the other stage with its left turns (3 and 7, or 1 and 5).
+- Preemption (<code>_handle_preemption_step</code>, line 427): both rings are driven through yellow and all-red to the target phase and its partner (for example 6 with 2), then both turn green together. <code>_rehome_parked_rings</code> (line 395) frees a ring left parked after preemption, preventing a permanent all-red.</p>
+<p><strong>Worked example</strong> (stage 1, start at phases 2 and 6 green).
+- Phase 2 gaps out at 18 s and phase 3 has a call. Ring 1 goes: yellow 3.28 s, then all-red 1.88 s, then RED_HOLD (phase 2 is a barrier phase) at about 23.2 s.
+- Phase 6 is still busy and maxes out at 60 s, then yellow and all-red. Ring 2 reaches RED_HOLD at about 65.2 s.
+- Both are at the barrier, so the controller crosses: phases 3 and 7 (EB/WB lefts) go green.
+- Ring 1 waited about 42 s at red. That is the price of the barrier.</p>
+<p><strong>Limits / differences from the textbook.</strong>
+- Gap-out requires a call on <em>the next phase in the same ring</em> only. A real controller considers any conflicting call.
+- There is no phase skipping: an idle left-turn phase still gets its minimum green.
+- Max-out is timed from the start of green, not from the first conflicting call. This differs from section 9's actuator.
+- Max green 60 s here versus <code>config.MAX_GREEN = 90 s</code> elsewhere.</p>
+<hr />
+<h2>D. Simulation, learning and evaluation</h2>
+<h3>19. SUMO micro-simulation environment</h3>
+<p><strong>What it is.</strong> SUMO is an open-source <em>microscopic</em> traffic simulator. Every vehicle is modelled individually with a car-following model. <em>TraCI</em> is its control API: Python can step the simulation and set signal states. OptiFlow wraps it as a <em>Gymnasium environment</em>, the standard reinforcement-learning interface (<code>reset</code>, <code>step(action) -&gt; observation, reward, done</code>).</p>
+<p><strong>Why OptiFlow needs it.</strong> Real signals cannot be experimented on. SUMO is the test bed for all controller comparisons (section 24) and for PPO training (section 20).</p>
+<p><strong>How this code does it.</strong></p>
+<p><em>Network</em> (<code>src/sumo/network.py</code>):
+- A 4-arm junction with arms 200 m long. Each arm has 2 lanes at 13.89 m/s (50 km/h).
+- Lane 0 goes straight, lane 1 turns left.
+- A single static traffic light.</p>
+<p><em>Demand</em> (<code>_routes_xml</code>, <code>network.py:81-99</code>): each approach's hourly volume is split 50/50 into straight and left. Each half is a <strong>Bernoulli</strong> flow: one trial per simulated second with <code>p = (veh/h / 2) / 3600</code> (line 94). The SUMO <code>--seed</code> then gives a genuinely different arrival pattern for every seed. Default demand is N 1600, S 1400, E 900, W 800 veh/h (line 30).</p>
+<p><em>Environment</em> (<code>src/sumo/env.py</code>, <code>SumoIntersectionEnv</code>):
+- Defaults: <code>duration = 1200 s</code>, decision step <code>delta_time = 5 s</code>, <code>min_green = 10 s</code>.
+- Clearance (<code>env.py:99-105</code>): <strong>yellow = ceil(3.28) = 4 s</strong>, <strong>all-red = ceil(1.88) = 2 s</strong>. They are rounded up because SUMO runs in 1 s steps and the intervals must never be shorter than required.
+- Actions: 0 = keep, 1 = switch. A switch is honoured only if <code>green_elapsed &gt;= min_green</code> (<code>env.py:276</code>).
+- A switch runs 4 s yellow + 2 s all-red, then 5 s of the new green. <strong>A switching step is therefore 11 s long.</strong>
+- Left turns use permissive <code>g</code> (must yield), and throughs use priority <code>G</code> (<code>env.py:152-158</code>).
+- Observation (<code>env.py:173-190</code>):
+  - <strong>basic (6 features):</strong> 4 halting queues divided by <code>queue_norm</code> and clipped to [0, 1], then phase (0 or 1), then <code>min(1, green_elapsed / 60)</code>.
+  - <strong>rich (12 features):</strong> <code>log1p(halting) / log1p(500)</code> for 4 approaches; the same for 4 vehicle counts (moving vehicles too); the same for vehicles waiting to be inserted; phase; elapsed/60; and a can-switch flag (<code>green_elapsed &gt;= min_green</code>). Log scaling keeps 60 and 300 waiting vehicles distinguishable, where clipping would show both as 1.
+- Rewards (<code>env.py:206-214</code>):
+  - <code>queue</code>: minus the total halting vehicles at step end.
+  - <code>delay</code>: minus (sum over every simulated second of halting vehicles plus vehicles waiting to enter) / 100. This is the integrand of the evaluation metric.
+  - <code>diff_wait</code>: the drop in accumulated waiting time / 100.
+- Evaluation runs write SUMO <code>tripinfo</code> with unfinished and undeparted vehicles included (<code>env.py:239-242</code>).</p>
+<p><strong>Worked example.</strong>
+- North demand 1600 veh/h gives two flows with p = 800/3600 = <strong>0.2222</strong> each. Expected arrivals per second = 0.444, so 533 vehicles over 1200 s.
+- Rich observation: 60 halting vehicles gives log1p(60)/log1p(500) = 4.111 / 6.217 = <strong>0.661</strong>, and 300 gives 5.707 / 6.217 = <strong>0.918</strong>. Under basic mode with <code>queue_norm = 20</code>, both would be <strong>1.0</strong>.</p>
+<p><strong>Limits.</strong>
+- One stylised junction, cars only, no pedestrians. Results are relative comparisons, not real-world predictions.
+- The docstrings say "5 s step", but switch steps last 11 s. Any per-step quantity (reward, <code>steps</code>) mixes 5 s and 11 s steps.
+- The left turn is permissive. Heavy opposing flow can block it, which affects capacity.</p>
+<hr />
+<h3>20. PPO reinforcement learning</h3>
+<p><strong>What it is.</strong> Reinforcement learning (RL) trains an <em>agent</em> by trial and error to choose actions that maximise future reward. <strong>PPO</strong> (Proximal Policy Optimisation) is an <em>actor-critic</em> method:
+- The <strong>actor</strong> is a neural network giving action probabilities.
+- The <strong>critic</strong> is a network estimating how good a state is (the <em>value</em>).</p>
+<p>PPO improves the actor using <em>advantages</em> (how much better an action did than the critic expected). It <strong>clips</strong> the update so the new policy cannot move too far from the old one in one step:</p>
+<p><code>L = E[ min( r A, clip(r, 1 - eps, 1 + eps) A ) ]</code>, where <code>r = pi_new(a|s) / pi_old(a|s)</code>.</p>
+<p><strong>Why OptiFlow needs it.</strong> PPO is the learned controller compared against fixed-time and rule-based control (sections 24, 26), and deployed live (section 21).</p>
+<p><strong>How this code does it</strong> (<code>src/rl/train.py</code>, <code>train_ppo</code>, line 94; stable-baselines3).
+- Hyper-parameters (lines 137-152):</p>
+<table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>Value</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>MlpPolicy</code></td>
+<td>default</td>
+<td>small fully-connected actor and critic</td>
+</tr>
+<tr>
+<td><code>n_steps</code></td>
+<td>512 per env</td>
+<td>rollout length per environment</td>
+</tr>
+<tr>
+<td><code>n_envs</code></td>
+<td>8</td>
+<td>parallel environments, so 4096 transitions per update</td>
+</tr>
+<tr>
+<td><code>batch_size</code></td>
+<td>256</td>
+<td>minibatch size, so 16 minibatches</td>
+</tr>
+<tr>
+<td><code>n_epochs</code></td>
+<td>10</td>
+<td>passes over each rollout, so 160 gradient steps per update</td>
+</tr>
+<tr>
+<td><code>learning_rate</code></td>
+<td>3e-4</td>
+<td></td>
+</tr>
+<tr>
+<td><code>gamma</code></td>
+<td>0.99</td>
+<td>discount; horizon about 1/(1 - 0.99) = 100 steps x 5 s, roughly 8 min, as the code comment says</td>
+</tr>
+<tr>
+<td><code>gae_lambda</code></td>
+<td>0.95</td>
+<td>Generalised Advantage Estimation smoothing</td>
+</tr>
+<tr>
+<td><code>ent_coef</code></td>
+<td>0.01</td>
+<td>entropy bonus, which keeps exploring</td>
+</tr>
+<tr>
+<td><code>clip_range</code></td>
+<td>0.2</td>
+<td>the ratio r is kept in [0.8, 1.2]</td>
+</tr>
+</tbody>
+</table>
+<p><code>timesteps</code> default 500,000; the reward default is <code>"delay"</code>.
+- <strong>Domain randomisation</strong> (<code>sample_demand</code>, lines 36-45): every episode draws a new seed in [10,000, 2^31) and a new demand:
+  - 40 %: the default pattern scaled by U(0.5, 1.2);
+  - 30 %: each approach U(200, 1800);
+  - 30 %: one dominant approach U(1600, 2600), others U(200, 900).
+  - Test seeds 42-51 are never seen in training.
+- <strong>VecNormalize</strong> (lines 126-131): optional (<code>--norm-reward</code>). It scales <em>rewards</em> only, by a running estimate of the return's standard deviation. Observations are already in [0, 1] and are not normalised, so the saved policy needs no statistics at run time.
+- <code>EvalCallback</code> keeps the best checkpoint on validation seeds 1000-1003, alternating normal and stress demand, always scored with the delay reward.
+- <strong>Model selection</strong> (<code>reports/figures/ppo_selection.json</code>): after the all-red interval was added to the env, three candidates were scored on validation seeds 1000-1009 (mean delay, normal and stress):</p>
+<table>
+<thead>
+<tr>
+<th>Candidate</th>
+<th>Normal vs fixed</th>
+<th>Stress vs fixed</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>v3_best</td>
+<td>+18.5 % worse</td>
+<td>24.3 % better</td>
+</tr>
+<tr>
+<td>v3_final</td>
+<td>3.4 % better</td>
+<td>0.2 % worse</td>
+</tr>
+<tr>
+<td>v2_current</td>
+<td>0.5 % better</td>
+<td>5.7 % better</td>
+</tr>
+</tbody>
+</table>
+<p>In that file, positive <code>change_vs_fixed_pct</code> means more delay. The rule was "lowest mean change over both scenarios, not worse than Fixed-Time in either". <strong>v2_current was selected.</strong> It is the <code>PPO v2</code> with the 12-feature rich observation, evaluated with <code>queue_norm = 50</code> (<code>scripts/evaluate_controllers.py:66-67</code>).</p>
+<p><strong>Worked example.</strong>
+- Suppose the old policy chose "switch" with probability 0.40 and the new one would give 0.60. Then r = 1.5.
+- With a positive advantage A = 2, the unclipped term is 1.5 x 2 = 3.0 and the clipped term is 1.2 x 2 = 2.4. The minimum, <strong>2.4</strong>, is used, so the update cannot exploit a large probability jump.</p>
+<p><strong>Limits.</strong>
+- On the held-out test seeds, PPO v2 is not better than fixed time under normal demand (section 24).
+- The v1 <code>PPO</code> model is clearly worse. Present PPO as an honest experiment, not a win.
+- The training docstring mentions validation seeds 1000-1003 (EvalCallback). The final choice used 1000-1009 in a separate selection step. Keep the two apart when explaining.</p>
+<hr />
+<h3>21. Live policy deployment</h3>
+<p><strong>What it is.</strong> Running a policy trained in SUMO on live camera data. The camera must produce the same observation format the network was trained on, and decisions must be made on the same time grid.</p>
+<p><strong>Why OptiFlow needs it.</strong> Studios 04 and 06 run PPO, rule-based, fixed or "dual-regime" control on live or replayed queues.</p>
+<p><strong>How this code does it</strong> (<code>src/rl/live_policy.py</code>).
+- <code>assemble_rich_observation</code> (line 132) rebuilds the <strong>12-feature</strong> vector exactly as <code>obs_mode = "rich"</code>:
+  - <code>[log q_N..q_W, log n_N..n_W, log pending, phase, elapsed/60, can_switch]</code> with <code>log x = log1p(x)/log1p(500)</code> (<code>_LOG_SCALE</code>, line 111).
+  - <code>pending</code> is 0 for a camera.
+  - Approach keys are matched by first letter (N, S, E, W).
+- <code>_fit_obs</code> converts a 6-feature vector to 12 if the loaded model needs it (<code>basic_to_rich</code>).
+- <code>LivePolicyActuator</code> (line 277): defaults min green 10 s, max green 60 s, yellow 3.28 s, all-red 1.88 s, <code>decision_interval_s = 5.0</code>.
+- <strong>5 s decision grid</strong>: PPO is queried after 5, 10, 15 ... s of green, the same grid as the training environment (<code>delta_time = 5</code>). Between decisions it holds, as in training, instead of being asked every tick.
+- Safety wrapper around every controller (lines 640-667):
+  - a switch request before min green is clamped to "hold";
+  - a hold past max green is forced to switch;
+  - every switch goes through yellow then all-red.
+- Preemption (section 16) overrides everything while active.</p>
+<p><strong>Worked example.</strong>
+- Camera halted queues: N 6, S 2, E 14, W 3 PCU, with 20 vehicles visible in total.
+- Rich features: log1p(6)/6.217 = 0.313, log1p(14)/6.217 = 0.436, and so on.
+- At green elapsed 5 s, PPO decides "hold". The next query is at elapsed 10 s.
+- At 10 s it says "switch" (min green 10 is met), so yellow 3.28 s, then all-red 1.88 s, then E-W green.</p>
+<p><strong>Limits (training/deployment mismatch).</strong>
+- Training used 4 s / 2 s clearances (rounded up), with no maximum green. Live uses 3.28 s / 1.88 s plus a 60 s maximum green.
+- Training counted halting <em>vehicles</em>. Live feeds halted <em>PCU</em>.
+- <em>(Fixed on 2026-12-04 after this review: the live grid used to decide at 1, 6, 11 s of green instead of training's 5, 10, 15 s, and two docstrings still said "3 s / 1 s" and "6D".)</em>
+- The live <code>"dual_regime"</code> controller (lines 367-410) is a different heuristic from section 13:
+  - total queue of at least 25 means gating;
+  - non-bottleneck green is capped at 15 s ("anti-spillback metering");
+  - otherwise it switches at 40 s ("Webster cycle boundary").
+  - That is the metering idea that <code>dual_regime.py</code>'s docstring says was removed for making plans worse.</p>
+<hr />
+<h3>22. Digital-twin co-simulation</h3>
+<p><strong>What it is.</strong> A <em>digital twin</em> is a simulation kept in step with the real system. Here, SUMO is advanced in lockstep with video time. Vehicles seen by the camera are <em>injected</em> into SUMO, and the simulated queues are compared with the camera's.</p>
+<p><strong>Why OptiFlow needs it.</strong> Studio 04 shows a policy acting on a simulated copy of the junction. It also gives a quantitative "how far apart are camera and simulation" index.</p>
+<p><strong>How this code does it</strong> (<code>src/sumo/co_simulation.py</code>, <code>DigitalTwinSynchronizer</code>).
+- <code>start()</code> builds a <code>SumoIntersectionEnv</code> with <code>delta_time = step_size = 1 s</code>, plus a <code>VehicleInjector</code> (<code>src/sumo/injection.py</code>).
+- <code>inject(track_id, class_name, approach, turn)</code> calls <code>traci.vehicle.add(... depart="now", departLane="best", departSpeed="max")</code>.
+  - The class maps to a SUMO vehicle type (for example a car at 13.89 m/s maximum).
+  - A <code>"random"</code> turn is 70 % through, 30 % left (<code>injection.py:348</code>).
+- <code>step(video_time, camera_queues, action)</code> (line 141): advance SUMO 1 s at a time until the simulation time reaches the video time, or apply an <code>env.step(action)</code>.
+- <strong>Divergence MAE</strong> (lines 225-230): <code>MAE = (1/4) x sum over N, S, E, W of |camera_queue_a - sumo_halting_a|</code>.</p>
+<p><strong>Worked example.</strong>
+- Camera queues N 6.5, S 2.0, E 9.0, W 1.0 (PCU). SUMO halting counts 5, 3, 7, 0.
+- MAE = (1.5 + 1.0 + 2.0 + 1.0) / 4 = <strong>1.38</strong>.</p>
+<p><strong>Limits.</strong>
+- The MAE subtracts <strong>PCU</strong> (camera) from <strong>vehicle counts</strong> (SUMO). The units differ, so a queue of 2 buses (7 PCU) against 2 SUMO buses gives an MAE contribution of 5 even when the queues match.
+- In Studio 04's "Camera Feed" mode, background demand is zero and injection follows a <strong>fixed schedule</strong>: a car on N every 3 steps, a bus on E every 5, a motorcycle on S every 7 (<code>app/studios/4_RL_Signal_Control.py:184-191</code>). It is not driven by the camera queues the comment mentions. Describe it as a scripted demo.
+- The 70/30 turn split differs from the 50/50 split in the background demand.</p>
+<hr />
+<h3>23. Arterial green wave (corridor coordination)</h3>
+<p><strong>What it is.</strong> On a street with several signals, a <em>green wave</em> times each signal's green so a platoon driving at the design speed meets green at every junction:
+- All junctions share a <strong>common cycle</strong> C.
+- Each junction j gets an <strong>offset</strong> <code>theta_j = (d_j / v) mod C</code>, where <code>d_j</code> is its distance from the first junction and v is the progression speed.
+- The <strong>bandwidth</strong> is the length of the time window (per cycle) in which a vehicle can leave junction 1 and get through all greens.
+- <strong>Robertson's platoon dispersion</strong> models how a tight platoon spreads out as it travels, because drivers choose different speeds.</p>
+<p><strong>Why OptiFlow needs it.</strong> Studio 07 (corridor coordination) and the measured corridor experiment.</p>
+<p><strong>How this code does it.</strong>
+- Corridor (<code>src/sumo/corridor_network.py:44-49</code>): J1 to J2 = <strong>400 m</strong>, J2 to J3 = <strong>450 m</strong>, progression speed <strong>45 km/h (12.5 m/s)</strong>, common cycle <strong>90 s</strong>, speed limit 50 km/h.
+- Arterial green <strong>33 s</strong> (<code>corridor_coordinator.py:186-188</code>).
+- Offsets (<code>_calculate_ideal_offsets</code>, line 203): <code>theta_j = (cumulative distance / 12.5) mod 90</code>.
+- Bandwidth (<code>progression_bandwidth_s</code>, line 229): sample t over one cycle in 0.1 s steps. Count t if <code>((t + tt_j - theta_j) mod C) &lt; g</code> for every junction. Efficiency = <code>bandwidth / C x 100</code> (line 434).
+- Robertson (<code>RobertsonPlatoonParams</code>, lines 34-75), with <code>alpha = 0.35</code>, <code>beta = 0.8</code>:
+  - <code>F = 1 / (1 + alpha beta T)</code>.
+  - Downstream arrivals: <code>q_d(t) = F q_u(t - beta T) + (1 - F) q_d(t - 1)</code>.
+  - This is the standard TRANSYT form. <code>predicted_arrivals_on_green_pct</code> uses it to estimate the share of arrivals that meet green.
+- Queue-clearance adjustment (line 267): <code>t = (queue_m / 5 m) x 1.9 s</code>, capped at 18 s. It shifts the offset earlier so a standing queue clears before the platoon arrives.
+- Experiment (<code>scripts/run_corridor_experiment.py</code>): green-wave offsets against "simultaneous" (all 0) and "random" offsets, with Bernoulli arrivals on 10 paired seeds.</p>
+<p><strong>Worked example.</strong>
+- Offsets: J1 = 0. J2 = 400 / 12.5 = <strong>32 s</strong>. J3 = 850 / 12.5 = <strong>68 s</strong>. These match <code>green_wave_offsets_s</code> in <code>reports/results_summary.json</code>.
+- With exact offsets every junction's green starts when the platoon front arrives, so the band equals the green: 33 s, and efficiency = 33/90 = 36.7 %.
+- Robertson on the J1 to J2 link: T = 32 s, <code>F = 1 / (1 + 0.35 x 0.8 x 32) = 1 / 9.96 = 0.100</code>. Lag = round(0.8 x 32) = 26 s.
+- Measured (<code>reports/results_summary.json</code>, <code>corridor</code>, design demand, southbound, green wave vs simultaneous):
+  - travel time 244.4 s to 151.3 s, <strong>38.1 % less</strong> (95 % CI of the reduction [90.0, 96.1] s);
+  - stops per vehicle 2.81 to 0.96, <strong>65.8 % fewer</strong>.
+  - The opposite (northbound) direction also improved, travel time 26.8 % less.</p>
+<p><strong>Limits.</strong>
+- One progression speed and one direction is designed. Northbound benefits only through the offsets' symmetry at these spacings.
+- <code>alpha = 0.35</code>, <code>beta = 0.8</code> are literature defaults, not calibrated.
+- The coordinator's internal plan uses ITE 3.28/1.88 s clearances and cross green 90 - 33 - 2 x 5.16 = 46.7 s. The code comment says the SUMO network compiles "33+3+6+3 per stage" (line 187). The display model and the simulated plan are not identical.</p>
+<hr />
+<h3>24. Evaluation statistics</h3>
+<p><strong>What it is.</strong> A fair method for deciding whether controller B beats controller A in simulation:
+- <strong>Paired seeds:</strong> run both controllers on the same random traffic (same seed), so the difference is not caused by luck in demand.
+- Take the per-seed differences <code>d_i = A_i - B_i</code>, and report the mean difference with a <strong>95 % Student-t confidence interval</strong>: <code>mean(d) +/- t_(0.975, n-1) x sd(d) / sqrt(n)</code>.
+- If the interval excludes 0, the difference is statistically clear.</p>
+<p><strong>Why OptiFlow needs it.</strong> All controller claims (PPO, rule-based, PCU, corridor) rest on this.</p>
+<p><strong>How this code does it.</strong>
+- Metric (<code>src/rl/evaluate.py:51-64</code>, <code>trip_delay_metrics</code>): <strong>mean per-vehicle delay = timeLoss + departDelay</strong> over <em>all</em> vehicles in the tripinfo file, including unfinished and never-inserted ones.
+  - <code>timeLoss</code> is the time lost compared with driving at the desired speed.
+  - <code>departDelay</code> is the time spent waiting to enter the network.
+  - Counting both stops a controller from looking good by holding vehicles outside the network.
+- <code>scripts/evaluate_controllers.py</code>:
+  - Controllers (line 60): Fixed-Time (30 s), Rule-Based, PPO (v1, <code>queue_norm = 20</code>), PPO v2 (rich, <code>queue_norm = 50</code>).
+  - Seeds 42-51, 10 per scenario (line 109).
+  - Scenarios: normal (<code>DEFAULT_DEMAND</code>) and stress (<code>N 2400, S 400, E 600, W 300</code>).
+  - <code>_paired_vs_fixed</code> (line 81) computes <code>d = fixed - controller</code> and the CI with <code>stats.t.ppf(0.975, n - 1)</code> (line 92).</p>
+<p><strong>Current numbers</strong> (<code>reports/figures/rl_comparison.json</code>, mean delay in s/veh, 10 paired seeds):</p>
+<table>
+<thead>
+<tr>
+<th>Scenario</th>
+<th>Fixed-Time</th>
+<th>Rule-Based</th>
+<th>PPO (v1)</th>
+<th>PPO v2</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>normal</td>
+<td>240.94</td>
+<td>249.44 (-3.5 %, CI [-10.7, -6.3] s)</td>
+<td>278.63 (-15.6 %, CI [-39.8, -35.6] s)</td>
+<td>241.97 (-0.4 %, CI [-5.3, +3.2] s)</td>
+</tr>
+<tr>
+<td>stress</td>
+<td>235.69</td>
+<td>210.74 (+10.6 %, CI [+19.9, +30.0] s)</td>
+<td>281.13 (-19.3 %, CI [-50.4, -40.5] s)</td>
+<td>221.54 (+6.0 %, CI [+11.3, +17.0] s)</td>
+</tr>
+</tbody>
+</table>
+<p>Positive % means less delay than Fixed-Time. The CIs are for the absolute reduction in seconds. Under normal demand about 630 of about 1565 generated vehicles are still unfinished at 1200 s for every controller. The junction is oversaturated, which is why the delays are large.</p>
+<p><strong>Worked example</strong> (PPO v2, stress).
+- The mean reduction is 14.15 s and the CI half-width is 17.03 - 14.15 = 2.88 s.
+- With n = 10, <code>t_(0.975, 9) = 2.262</code>, so <code>sd(d) = 2.88 x sqrt(10) / 2.262 = 4.02 s</code>.
+- The interval [11.3, 17.0] excludes 0, so the improvement is statistically clear. Under normal demand the interval [-5.3, +3.2] contains 0: no detectable difference.</p>
+<p><strong>Limits.</strong>
+- 10 seeds of one network. The CI covers seed noise, not model or real-world uncertainty.
+- Several comparisons are made at once with no multiple-comparison correction.</p>
+<hr />
+<h3>25. Persistence and telemetry database</h3>
+<p><strong>What it is.</strong> A local SQLite database file that stores queue telemetry, signal decisions, violations and digital-twin logs, so sessions can be reviewed later.</p>
+<p><strong>Why OptiFlow needs it.</strong> It provides an audit trail (why did the light change?) and the history charts. It is the last stage of the pipeline.</p>
+<p><strong>How this code does it</strong> (<code>src/db/database.py</code>). The file is <code>data/traffic_telemetry.db</code> (<code>config.TELEMETRY_DB</code>).
+- <code>init_db</code> (line 25) sets <code>PRAGMA journal_mode = WAL</code> (write-ahead logging, so reads do not block writes) and <code>synchronous = NORMAL</code>.
+- It creates five tables (lines 35-104):
+  - <code>intersections</code>;
+  - <code>telemetry_logs</code> (intersection, timestamp, approach, halted_pcu, flowing_pcu, queue_length_m, phase, aspect);
+  - <code>actuation_events</code> (from/to phase, aspect, reason, message, waiting_queue_pcu);
+  - <code>violations</code> (track, class, speed, time, approach, image_path);
+  - <code>digital_twin_logs</code> (4 camera queues, 4 SUMO queues, divergence_mae, phase, controller, action, reward).
+- Composite indexes on <code>(intersection_id, timestamp)</code> and <code>(session_id, timestamp)</code> (lines 113-127).
+- <code>get_db_connection</code> (line 136) is a context manager with <code>sqlite3.Row</code> rows. <code>log_telemetry_batch</code> (line 184) inserts many rows in one transaction with <code>executemany</code>.
+- <code>persist_session</code> (line 512) saves a whole timeline and lets errors propagate.</p>
+<p><strong>Worked example.</strong> A 60 s clip at 25 fps, stride 1, with 4 approaches produces 1500 snapshots x 4 approaches = 6000 <code>telemetry_logs</code> rows, written in one batch.</p>
+<p><strong>Limits.</strong>
+- <code>src/inference/analyze_video.py:95</code> still wraps its automatic logging in <code>except Exception: pass</code>. The <code>persist_session</code> docstring criticises exactly this pattern. Failures on that path are silent.
+- <code>ActuationEvent.from_phase</code> equals <code>to_phase</code> (<code>actuator.py:292-300</code>). On a PHASE_START event both hold the <em>new</em> phase, so the database cannot show which phase was left.
+- SQLite is single-writer, which is fine for one PC, not for a city.</p>
+<hr />
+<h3>26. <em>(added)</em> The SUMO baseline controllers: Fixed-Time and Rule-Based</h3>
+<p><strong>What it is.</strong> The two non-learning controllers that PPO is compared against.
+- A <strong>fixed-time</strong> controller switches after a constant green.
+- A <strong>rule-based</strong> (actuated) controller switches when the other direction's queue is clearly longer.</p>
+<p><strong>Why OptiFlow needs it.</strong> Without baselines, "PPO reduced delay" has no meaning. These define section 24's comparisons.</p>
+<p><strong>How this code does it</strong> (<code>src/rl/controllers.py</code>).
+- <code>FixedTimeController(green = 30.0)</code> (line 15): switch when <code>green_elapsed &gt;= 30</code>.
+- <code>ActuatedController(min_green = 10, max_green = 50, margin = 2.0)</code> (lines 30-54):
+  - hold while elapsed &lt; 10;
+  - switch at 50;
+  - otherwise switch if <code>(other queue) - (current queue) &gt;= 2</code> halting vehicles, where <code>ns = q_N + q_S</code> and <code>ew = q_E + q_W</code>.
+- Both act on the 5 s grid of the env (section 19), so the actual greens are multiples of 5 s, plus the 11 s switch step.</p>
+<p><strong>Worked example.</strong>
+- NS green has run 15 s. Halting: N 4, S 3, E 9, W 2. So ns = 7 and ew = 11, a difference of 4, which is at least 2: <strong>switch</strong>.
+- With E 6 instead: ew = 8, a difference of 1, so hold.</p>
+<p><strong>Limits.</strong>
+- The SUMO rule-based controller compares halting-vehicle sums only. It has no gap-out or headway logic, unlike <code>AdaptiveActuator</code> (section 9), which is used on video.</p>
+<hr />
+<h2>Glossary</h2>
+<ul>
+<li><strong>Actor-critic:</strong> an RL design with one network choosing actions (actor) and one estimating state value (critic).</li>
+<li><strong>Advantage:</strong> how much better an action turned out than the critic predicted.</li>
+<li><strong>All-red clearance:</strong> the interval when every approach shows red, so the junction can empty.</li>
+<li><strong>Anchor point:</strong> the bottom-centre of a bounding box, used as the vehicle's road-contact point.</li>
+<li><strong>Approach:</strong> one arm of a junction (North, South, East, West).</li>
+<li><strong>Bandwidth (green band):</strong> the time window per cycle in which a vehicle can pass all coordinated greens.</li>
+<li><strong>Barrier (NEMA):</strong> the point where both rings must stop before crossing from major-street to minor-street phases.</li>
+<li><strong>Bernoulli arrivals:</strong> at most one arrival per second, with probability p, each second independently.</li>
+<li><strong>Bird's-eye view (BEV):</strong> a top-down image produced by warping with a homography.</li>
+<li><strong>ByteTrack:</strong> a tracker that associates high-score and then low-score detections to tracks by IoU.</li>
+<li><strong>Common cycle:</strong> the single cycle length shared by all coordinated signals.</li>
+<li><strong>Confidence threshold:</strong> the minimum detector score for a box to be kept (0.10 here).</li>
+<li><strong>Critical flow ratio:</strong> the largest q/s among the approaches served by a phase.</li>
+<li><strong>Cycle length (C):</strong> the time for the signal to serve every phase once.</li>
+<li><strong>Degree of saturation (x):</strong> the demand-to-capacity ratio of a phase, <code>y C / g</code>.</li>
+<li><strong>departDelay:</strong> SUMO's time a vehicle waited before it could enter the network.</li>
+<li><strong>Digital twin:</strong> a simulation kept synchronised with a real system.</li>
+<li><strong>Dilemma zone:</strong> the stretch where a driver at yellow can neither stop comfortably nor clear in time.</li>
+<li><strong>DLT (Direct Linear Transform):</strong> solving a homography from point pairs as a linear system.</li>
+<li><strong>Domain randomisation:</strong> training on varied random conditions so the policy generalises.</li>
+<li><strong>Effective green (g):</strong> the usable green time after start-up and clearance losses.</li>
+<li><strong>Flow ratio (y):</strong> arrival flow divided by saturation flow, q/s.</li>
+<li><strong>Gap-out:</strong> ending a green early because no vehicle arrived within the gap threshold.</li>
+<li><strong>Gymnasium environment:</strong> the standard Python interface for RL environments (reset/step).</li>
+<li><strong>Homogeneous coordinates:</strong> writing (u, v) as (u, v, 1) so a perspective mapping becomes a matrix product.</li>
+<li><strong>Homography (H):</strong> a 3x3 matrix mapping one plane to another (here, image to road).</li>
+<li><strong>Hungarian algorithm / linear assignment:</strong> optimal one-to-one matching at minimum total cost (solved here by Jonker-Volgenant).</li>
+<li><strong>Hysteresis:</strong> requiring persistent evidence before changing a state, to avoid flicker.</li>
+<li><strong>IoU (Intersection over Union):</strong> the overlap area of two boxes divided by their combined area.</li>
+<li><strong>IPM (inverse perspective mapping):</strong> converting image pixels to flat-ground metres.</li>
+<li><strong>ITE:</strong> the Institute of Transportation Engineers, source of the clearance formulas.</li>
+<li><strong>Kalman filter:</strong> a recursive estimator that blends predictions and noisy measurements by their uncertainty.</li>
+<li><strong>Kalman gain:</strong> the weight given to the new measurement in the update step.</li>
+<li><strong>Lost time (L):</strong> green time wasted per phase change (start-up plus clearance), 4 s per phase here.</li>
+<li><strong>MAE:</strong> mean absolute error, the average of absolute differences.</li>
+<li><strong>mAP@0.5:</strong> mean over classes of average precision, with IoU of at least 0.5 counting as correct.</li>
+<li><strong>Max-out:</strong> ending a green because it reached its maximum while others wait.</li>
+<li><strong>Minimum green:</strong> the shortest green ever displayed, for safety.</li>
+<li><strong>NEMA TS2:</strong> the US standard for signal controller logic (dual ring, 8 phases).</li>
+<li><strong>NMS (non-maximum suppression):</strong> removing duplicate overlapping detections.</li>
+<li><strong>Offset:</strong> the delay of a junction's cycle start relative to a reference junction.</li>
+<li><strong>Paired seeds:</strong> running every controller on identical random traffic, for a fair comparison.</li>
+<li><strong>PCU (passenger car unit):</strong> a vehicle's road-space equivalent in cars.</li>
+<li><strong>Phase:</strong> a set of movements that get green together.</li>
+<li><strong>Phase skipping:</strong> not serving a phase that has no waiting demand.</li>
+<li><strong>Platoon dispersion (Robertson):</strong> the model of how a group of vehicles spreads out over a link.</li>
+<li><strong>PPO:</strong> Proximal Policy Optimisation, an RL algorithm with a clipped policy update.</li>
+<li><strong>Preemption:</strong> overriding normal control to give an emergency vehicle green.</li>
+<li><strong>RED_HOLD:</strong> a NEMA ring parked at red, waiting for its partner ring at the barrier.</li>
+<li><strong>Rest in green:</strong> keeping the current green when no other phase has demand.</li>
+<li><strong>Ring (NEMA):</strong> one of two parallel phase sequences in a dual-ring controller.</li>
+<li><strong>ROI (region of interest):</strong> a polygon on the image marking one lane.</li>
+<li><strong>Saturation flow (s):</strong> the queue discharge rate during green (1900 PCU/h/lane here).</li>
+<li><strong>Saturation headway:</strong> the steady time gap between discharging queued vehicles.</li>
+<li><strong>Stride:</strong> analyse every Nth video frame.</li>
+<li><strong>SUMO / TraCI:</strong> the micro-simulator and its Python control interface.</li>
+<li><strong>Time-dependent overflow delay:</strong> a delay term (Kimber-Hollis/HCM) that stays finite for x of 1 or more over a period T.</li>
+<li><strong>timeLoss:</strong> SUMO's time lost compared with driving at the desired speed.</li>
+<li><strong>Track buffer:</strong> how many frames a lost track is kept before deletion (30).</li>
+<li><strong>Uniform delay:</strong> the delay caused by red time with perfectly regular arrivals.</li>
+<li><strong>VecNormalize:</strong> a stable-baselines3 wrapper that rescales rewards and/or observations.</li>
+<li><strong>WAL (write-ahead logging):</strong> a SQLite mode allowing concurrent reads during writes.</li>
+<li><strong>Webster's method:</strong> the classic formula for cycle length <code>(1.5L + 5)/(1 - Y)</code> and proportional greens.</li>
+<li><strong>Yellow change interval:</strong> the warning interval between green and red, <code>t_r + v/(2a + 2gG)</code>.</li>
+</ul>
+<h1>Part C. Test report</h1>
+<h2>C1. What was tested</h2>
+<p>All tests ran on 4 December 2026, on this laptop's CPU, against the live app at <code>http://localhost:8597</code>. A headless
+Microsoft Edge browser was driven by Playwright, so every click and upload went through the real user interface. The
+scripts are in <code>docs/manual/tools/</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Module</th>
+<th>What was done</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Hub</td>
+<td>Opened, cold and warm, light and dark theme.</td>
+<td>Works.</td>
+</tr>
+<tr>
+<td>01 Video Analysis: lanes</td>
+<td>Uploaded a custom ROI JSON for the road video.</td>
+<td><strong>Bug fixed</strong> (C3, Y1). Works now.</td>
+</tr>
+<tr>
+<td>01: upload</td>
+<td>Uploaded a 60 s, 1280x720 MP4.</td>
+<td>Works. <strong>Bug fixed:</strong> the calibration panel was missing for uploads (Y2).</td>
+</tr>
+<tr>
+<td>01: 4-point calibration</td>
+<td>Clicked 4 corners, entered 7.0 m x 35.4 m, saved.</td>
+<td><strong>Bug fixed:</strong> clicks landed in the wrong place (Y3). Points now within the 6-px grid.</td>
+</tr>
+<tr>
+<td>01: analysis</td>
+<td>Full run, stride 1, 1,800 frames.</td>
+<td>Works: about 62 s on CPU, 0 errors. <strong>Bugs fixed:</strong> stale tracker (Y4), double counting (Y12, Y13).</td>
+</tr>
+<tr>
+<td>01: result tabs</td>
+<td>KPIs, annotated video, timeline, 3D view, all 5 tabs.</td>
+<td>Work. Two wording and label fixes (Y7).</td>
+</tr>
+<tr>
+<td>01: YouTube URL mode</td>
+<td>Fetched and analysed a CC BY clip by URL; retried a URL YouTube had refused.</td>
+<td>Works (fetch 10-60 s, analysis 40 s). The previously refused URL now downloads. <strong>Fixed:</strong> intermittent format errors and a 360p cap (Y17).</td>
+</tr>
+<tr>
+<td>02 Model Evaluation</td>
+<td>All 4 tabs.</td>
+<td>Works. The per-class AP chart was empty before an earlier fix (S1).</td>
+</tr>
+<tr>
+<td>03 Live CCTV</td>
+<td>Used the video file as the "camera": stream, preemption, telemetry tabs, stop.</td>
+<td>Works. <strong>Bug fixed:</strong> files were read 2.4x too fast (Y5).</td>
+</tr>
+<tr>
+<td>04 Signal Timing Plan</td>
+<td>Plan from the measured counts; "How this plan was computed".</td>
+<td>Works. <strong>Bug fixed:</strong> its baseline disagreed with Studio 01, and the configured plan was infeasible (Y15).</td>
+</tr>
+<tr>
+<td>05 RL Digital Twin</td>
+<td>Step and fast-forward SUMO; playground; benchmarks; replay.</td>
+<td>Works. <strong>Fixed:</strong> the live PPO decision grid now matches training (Y6).</td>
+</tr>
+<tr>
+<td>06 NEMA controller</td>
+<td>Fast-forward, step, demand and preemption tab.</td>
+<td>Works.</td>
+</tr>
+<tr>
+<td>07 Green wave</td>
+<td>Time-space diagram, preemption, audit.</td>
+<td>Works.</td>
+</tr>
+<tr>
+<td>Whole app</td>
+<td>8 pages x light/dark, all interactive flows.</td>
+<td>0 exceptions, 0 unexpected errors, no console errors.</td>
+</tr>
+<tr>
+<td>Test suite</td>
+<td><code>pytest</code></td>
+<td>404 tests pass (C6).</td>
+</tr>
+</tbody>
+</table>
+<h2>C2. Measurements on the road video</h2>
+<p><strong>Counts</strong> (60 s, after the fixes in C3):</p>
+<table>
+<thead>
+<tr>
+<th>Lane</th>
+<th>Counted</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A1 (inbound, kerb side)</td>
+<td>16 cars, 4 trucks, 2 motorcycles</td>
+</tr>
+<tr>
+<td>A2 (inbound, median side)</td>
+<td>22 cars, 1 truck, 1 "bus" (the white truck the model calls a bus)</td>
+</tr>
+<tr>
+<td>B1 (outbound)</td>
+<td>18 cars</td>
+</tr>
+<tr>
+<td><strong>Approach A</strong></td>
+<td><strong>46 vehicles, 60.0 PCU</strong> (38 cars, 5 trucks, 1 "bus", 2 motorcycles)</td>
+</tr>
+<tr>
+<td><strong>Approach B</strong></td>
+<td><strong>18 vehicles, 18.0 PCU</strong></td>
+</tr>
+</tbody>
+</table>
+<p>No hand-made ground truth exists for this video, so the counts were checked by <strong>looking at every vehicle that was
+counted as a non-car</strong>:</p>
+<p><img alt="Every non-car track (before the fix)" src="img/50_class_spotcheck.png" /></p>
+<p><img alt="Each counted non-car, at the moment it was counted (before the fix)" src="img/51_counted_noncar.png" /></p>
+<p>The crops show:</p>
+<ul>
+<li>The classification is mostly right: the trucks are trucks.</li>
+<li>But <strong>one blue skip truck was counted five times</strong> (tracks #64, #86, #90, #92, #104).</li>
+<li><strong>One white truck was counted twice</strong>, once as "bus" (#11) and once as "truck" (#15).</li>
+</ul>
+<p>C3 explains the cause and the fix. After the fix, the counted non-cars are the distinct heavy vehicles in the clip,
+each once. The white truck is still called a "bus"; that is a detector error, not a counting error.</p>
+<p><strong>Speeds</strong> inside the calibrated 7 m x 35.4 m rectangle:</p>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Median</th>
+<th>Middle half of tracks</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ground Kalman filter (the app's speed)</td>
+<td>68 km/h</td>
+<td>20 to 86 km/h</td>
+</tr>
+<tr>
+<td>Crossing time over the 35.4 m rectangle (no Kalman filter)</td>
+<td>96 km/h</td>
+<td>61 to 106 km/h</td>
+</tr>
+</tbody>
+</table>
+<p>The two methods disagree, and 96 km/h is unlikely on an urban arterial. The weak point is the <strong>35.4 m length</strong>. It
+rests on an <em>assumed</em> dash pattern, and every speed scales with it. The Kalman estimate is also lower because it
+starts each track at zero speed and needs time to converge; a fast car crosses the rectangle in about 1.3 s.</p>
+<p><strong>Conclusion:</strong> the pipeline works, but the speed <em>scale</em> on this video is unverified. Measuring one real distance on
+the road (tape, or a map) would settle it.</p>
+<p><strong>Count accuracy</strong> on the detector's test split (805 images; MAE in vehicles per image):</p>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>MAE</th>
+<th>R²</th>
+<th>Bias</th>
+<th>Exact count</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Per-class NMS, confidence 0.25 (previously published)</td>
+<td>0.395</td>
+<td>0.785</td>
+<td>+0.29</td>
+<td>74.8 %</td>
+</tr>
+<tr>
+<td><strong>Class-agnostic NMS, confidence 0.25 (now published)</strong></td>
+<td><strong>0.371</strong></td>
+<td><strong>0.801</strong></td>
+<td>+0.26</td>
+<td>76.0 %</td>
+</tr>
+<tr>
+<td>Class-agnostic NMS, confidence 0.10 (the app's tracking threshold)</td>
+<td>0.609</td>
+<td>0.535</td>
+<td>+0.54</td>
+<td>69.7 %</td>
+</tr>
+</tbody>
+</table>
+<h2>C3. Bugs this test exposed, and their fixes</h2>
+<p>Each fix has a regression test that fails on the old code, or a recorded browser check. All are listed in
+<code>FIX_TRACKER.md</code> (items Y1–Y16).</p>
+<ol>
+<li><strong>Custom lane file rescaled wrongly (Y1).</strong> Uploaded 1280x720 lanes were scaled as if drawn at 768x432 (×1.67), and
+   the table kept showing the preset. Fixed: the uploaded file is saved and its own resolution is used.</li>
+<li><strong>Uploaded videos could not be calibrated (Y2).</strong> The calibration panel appeared only for bundled clips. Fixed.</li>
+<li><strong>The calibration click picker was misaligned (Y3).</strong> Streamlit shrank the chart's plot to ~197 px while the
+   640-px image was drawn over it, and its theme took 20 px off the height, so clicks mapped to the wrong pixels.
+   Fixed: plot size equals image size, no padding or autosize, no theme. Test:
+   <code>test_click_picker_plot_area_is_exactly_the_image</code>.</li>
+<li><strong>The tracker remembered the previous video (Y4).</strong> With <code>persist=True</code> and a cached model, ByteTrack never
+   reset, so a new video began with the old video's tracks (an ID of 725 on the first frame). On a repeat pass, 20
+   fewer boxes were tracked. Fixed: <code>VehicleDetector.reset_tracking()</code> before every video and live session. Test:
+   <code>tests/test_tracker_reset.py</code>.</li>
+<li><strong>Large vehicles were double counted (Y12, Y13).</strong>
+   - YOLO's NMS was <strong>per class</strong>, so one vehicle could keep a "bus" box <em>and</em> a "truck" box. ByteTrack made two
+     tracks of them and both were counted. Around big trucks the duplicate boxes also kept producing new IDs (one
+     skip truck had 10).
+   - The counted class was read from <strong>the single frame</strong> in which the vehicle was counted, but the class flickers
+     between frames.
+   - Fixed with <strong>class-agnostic NMS</strong>, and with the class decided by a <strong>vote over the whole track, weighted by box
+     area</strong>. Near views are larger and more reliable; one far-away truck had been read as a car for 270 frames.
+   - Effect on approach A: 56 vehicles / 80 PCU before, 46 vehicles / 60 PCU after. The old pipeline overstated
+     this approach's demand by about a third (80 vs 60 PCU).
+   - Tests: <code>test_detector_uses_class_agnostic_nms_by_default</code>,
+     <code>test_counted_class_is_the_area_weighted_majority_not_the_counting_frame</code>.</li>
+<li><strong>Video files in the live studio played 2.4x too fast (Y5).</strong> Files are now paced at their native fps. Test:
+   <code>test_local_video_file_is_replayed_at_its_native_frame_rate</code>.</li>
+<li><strong>The live PPO decided on a shifted time grid (Y6).</strong> It decided at 1, 6, 11 s of green instead of training's 5,
+   10, 15 s. Fixed, with tests.</li>
+<li><strong>Inconsistent and infeasible fixed baseline (Y15).</strong> Fixed, and the loader now rejects impossible plans.</li>
+<li><strong>Published "synthetic" result was mislabelled (Y16).</strong> The file was really a 2-car video run, published as a
+   77.8 % delay reduction. Regenerated from the real synthetic scenario: 35.4 %.</li>
+<li><strong>YouTube downloads were flaky and capped at 360p (Y17).</strong> Three configurations are now tried, best quality first.
+    Tests: <code>tests/test_youtube_download.py</code> (mocked yt-dlp).</li>
+<li><strong>The Running / Stop indicator was hidden.</strong> An earlier setting (<code>toolbarMode = "minimal"</code>, used to hide the
+    Deploy button) also removed Streamlit's busy indicator. Now <code>"viewer"</code>: no Deploy, and the indicator is back.</li>
+<li><strong>Count accuracy re-measured (Y14)</strong> with the app's NMS, and README, report, 5 PDFs and slides rebuilt from the new
+    numbers.</li>
+</ol>
+<h2>C4. Still open (your decision or new data needed)</h2>
+<ul>
+<li><strong>Confidence threshold (Y8).</strong> The app tracks at confidence 0.10; the published still-image count accuracy is at 0.25.
+  ByteTrack's second matching round relies on low-confidence boxes, so 0.10 is reasonable for <em>tracking</em>. But the
+  per-image count error at 0.10 is higher (MAE 0.609). Either report both figures, or test a higher threshold on track
+  counts before changing it.</li>
+<li><strong>Emergency vehicles (Y9).</strong> Automatic preemption needs an ambulance, fire-engine or police class in the detector.
+  None exists, so preemption is manual.</li>
+<li><strong>Speed scale (Y10).</strong> It needs one real measured distance (C2).</li>
+<li><strong>Code-review findings not yet verified (Y11).</strong> They are listed in <code>FIX_TRACKER.md</code> and described in Part B where
+  each concept is explained. Examples:</li>
+<li>the "dual-regime" optimiser's first two regimes run the same code;</li>
+<li>the digital twin's "camera" injection is a fixed schedule;</li>
+<li>the twin's divergence measure mixes PCU and vehicles.</li>
+</ul>
+<h2>C5. Known limitations seen during the test</h2>
+<ul>
+<li><strong>The 2-approach topology</strong> made a two-way road look like an oversaturated junction (A8). Choose the topology that
+  matches the real site.</li>
+<li><strong>YouTube availability varies.</strong> Some videos are refused (HTTP 403) on some days. The downloader now retries with
+  other configurations and reports the last error cleanly if all fail.</li>
+<li><strong>The Live CCTV studio uses the uncalibrated ground plane</strong>, so its km/h values are approximate.</li>
+<li><strong>Speeds rely on a flat road.</strong> The homography is exact only for points on one flat plane.</li>
+<li><strong>The white-truck-as-bus error</strong> is a detector limitation. More training images of local trucks would help.</li>
+</ul>
+<h2>C6. How to reproduce</h2>
+<pre><code># 1. start the app on the test port
+.venv\Scripts\python.exe -m streamlit run app\streamlit_app.py --server.port 8597
+
+# 2. in another terminal (system Python with Playwright installed)
+python docs\manual\tools\manual_walk.py      # walkthrough A1-A13 with screenshots
+python docs\manual\tools\yt_walk.py          # YouTube URL mode (A14)
+
+# 3. the automated tests
+.venv\Scripts\python.exe -m pytest -q
+</code></pre></body></html>

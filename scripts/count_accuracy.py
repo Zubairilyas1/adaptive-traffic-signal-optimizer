@@ -69,6 +69,7 @@ def main() -> int:
         imgsz=detector.imgsz,
         classes=detector.class_ids,
         max_det=detector.max_det,
+        agnostic_nms=getattr(detector, "agnostic_nms", True),  # same NMS as the app
         batch=1,
         stream=True,
         verbose=False,
@@ -84,6 +85,13 @@ def main() -> int:
     rmse = float(np.sqrt(np.mean(err ** 2)))
     bias = float(np.mean(err))
     exact = float(np.mean(pred == gt) * 100)
+    # Coefficient of determination of the identity predictor (pred vs gt):
+    # R^2 = 1 - SS_res / SS_tot. Unlike Pearson r^2 this penalises bias, so it
+    # measures agreement with the true counts, not mere correlation.
+    ss_res = float(np.sum((gt - pred) ** 2))
+    ss_tot = float(np.sum((gt - gt.mean()) ** 2))
+    r2 = 1.0 - ss_res / ss_tot if ss_tot > 0 else float("nan")
+    pearson_r = float(np.corrcoef(gt, pred)[0, 1]) if gt.std() > 0 and pred.std() > 0 else float("nan")
 
     print("\n" + "=" * 50)
     print("COUNT ACCURACY (test split)")
@@ -95,6 +103,8 @@ def main() -> int:
     print(f"  RMSE          : {rmse:.3f}")
     print(f"  bias          : {bias:+.3f} (negative = under-counting)")
     print(f"  exact matches : {exact:.1f}%")
+    print(f"  R^2 (1:1 line): {r2:.3f}")
+    print(f"  Pearson r     : {pearson_r:.3f}")
 
     config.FIGURES_DIR.mkdir(parents=True, exist_ok=True)
     fig, ax = plt.subplots(figsize=(5.5, 5.5))
@@ -103,7 +113,7 @@ def main() -> int:
     ax.plot([0, lim], [0, lim], "r--", linewidth=1, label="perfect")
     ax.set_xlabel("ground-truth vehicles/image")
     ax.set_ylabel("predicted vehicles/image")
-    ax.set_title(f"Count accuracy (MAE = {mae:.2f}, bias = {bias:+.2f})")
+    ax.set_title(f"Count accuracy (MAE = {mae:.2f}, R² = {r2:.2f}, bias = {bias:+.2f})")
     ax.legend()
     fig.tight_layout()
     out_png = config.FIGURES_DIR / "count_accuracy.png"
@@ -118,6 +128,8 @@ def main() -> int:
         "rmse": rmse,
         "bias": bias,
         "exact_match_pct": exact,
+        "r2": r2,
+        "pearson_r": pearson_r,
     }
     out_json = config.FIGURES_DIR / "metrics_count.json"
     out_json.write_text(json.dumps(summary, indent=2), encoding="utf-8")

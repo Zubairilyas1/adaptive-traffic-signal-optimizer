@@ -47,6 +47,18 @@ def _from_df(df: pd.DataFrame, base: dict[str, LaneROI]) -> list[LaneROI]:
     return rois
 
 
+def default_rois() -> list[LaneROI]:
+    """Load default benchmark ROIs matching example.json or fourway."""
+    presets = list_roi_presets()
+    for p in presets:
+        if "example" in str(p).lower():
+            return get_rois(str(p))
+    for p in presets:
+        if "fourway" in str(p).lower():
+            return get_rois(str(p))
+    return get_rois(str(presets[0])) if presets else []
+
+
 def _background() -> np.ndarray:
     """A frame to draw ROIs on: uploaded image, sample clip frame, or blank."""
     up = st.file_uploader("Background image (optional) — a frame of your footage",
@@ -104,20 +116,31 @@ def render_roi_editor() -> tuple[list[LaneROI], str]:
         if target_inter.exists():
             st.session_state["intersection_path"] = str(target_inter)
 
-    st.caption("Each lane is a 4-vertex polygon in **frame pixel** coordinates.")
-    df = _to_df(base_rois)
-    edited = st.data_editor(
-        df, width="stretch", num_rows="dynamic", key="roi_editor",
-    )
-
+    # A custom JSON replaces the preset entirely. It is saved to disk and its own
+    # path is returned, so the analysis scales it from ITS frame_width/height.
+    # (Before, the preset path was returned: 1280x720 custom lanes were rescaled
+    # as if drawn at the preset's 768x432, and the table kept showing the preset.)
     with st.expander("Load a custom ROI JSON"):
         upload = st.file_uploader("ROI .json", type="json", key="roi_upload")
         if upload is not None:
             try:
-                edited = _to_df(rois_from_json(upload.read().decode("utf-8")))
-                st.success("Custom ROI loaded.")
+                text = upload.getvalue().decode("utf-8")
+                custom = rois_from_json(text)
+                custom_dir = config.DATA_DIR / "rois_custom"
+                custom_dir.mkdir(parents=True, exist_ok=True)
+                custom_path = custom_dir / upload.name
+                custom_path.write_text(text, encoding="utf-8")
+                path, base_rois = custom_path, custom
+                st.success(f"Custom ROI loaded: {len(custom)} lanes from {upload.name} "
+                           "(replaces the preset above).")
             except Exception as exc:  # noqa: BLE001
                 st.error(f"Could not parse ROI JSON: {exc}")
+
+    st.caption("Each lane is a 4-vertex polygon in **frame pixel** coordinates.")
+    df = _to_df(base_rois)
+    edited = st.data_editor(
+        df, width="stretch", num_rows="dynamic", key=f"roi_editor_{path.stem}",
+    )
 
     rois = _from_df(edited, {r.lane_id: r for r in base_rois})
 

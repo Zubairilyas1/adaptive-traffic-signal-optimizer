@@ -47,8 +47,10 @@ def test_stoplines_from_rois():
 
 
 def test_violation_not_flagged_on_green(tmp_path: Path):
+    db_file = tmp_path / "test_viols.db"
+    init_db(db_file)
     stopline = Stopline("stop_N", "North", (100.0, 200.0), (300.0, 200.0))
-    detector = RedLightViolationDetector([stopline], evidence_dir=tmp_path)
+    detector = RedLightViolationDetector([stopline], evidence_dir=tmp_path, db_path=db_file)
 
     # Frame 1: Vehicle before line
     dets_f1 = [{"track_id": 1, "bbox": [150.0, 100.0, 250.0, 180.0], "class_name": "car"}]
@@ -67,7 +69,7 @@ def test_violation_flagged_on_red_with_evidence(tmp_path: Path):
     init_db(db_file)
 
     stopline = Stopline("stop_N", "North", (100.0, 200.0), (300.0, 200.0))
-    detector = RedLightViolationDetector([stopline], evidence_dir=tmp_path)
+    detector = RedLightViolationDetector([stopline], evidence_dir=tmp_path, db_path=db_file)
 
     dummy_frame = np.full((400, 400, 3), 120, dtype=np.uint8)
 

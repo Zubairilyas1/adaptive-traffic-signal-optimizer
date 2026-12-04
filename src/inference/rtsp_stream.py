@@ -13,6 +13,7 @@ import logging
 import queue
 import threading
 import time
+from pathlib import Path
 from dataclasses import dataclass
 from enum import Enum
 from typing import Any, Optional
@@ -241,6 +242,14 @@ class ThreadedFrameReader:
             if self._cap.isOpened():
                 # Force minimum internal buffer size in OpenCV to reduce latency
                 self._cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+                # A local video file has no camera clock: OpenCV returns frames as fast as
+                # it can decode (measured 71 fps for a 30 fps clip, 94% dropped, speeds
+                # 2.4x too high). Replay it at its native frame rate like a real camera.
+                self._file_period = None
+                if isinstance(target_source, str) and Path(target_source).is_file():
+                    fps = self._cap.get(cv2.CAP_PROP_FPS) or 0.0
+                    self._file_period = 1.0 / fps if fps > 0 else 1.0 / 25.0
+                    self._next_due = time.monotonic()
                 self.state = StreamConnectionState.CONNECTED
                 logger.info(f"Connected to stream source: {target_source}")
                 return True
@@ -286,6 +295,11 @@ class ThreadedFrameReader:
                     self.state = StreamConnectionState.RECONNECTING
                     continue
 
+                if getattr(self, "_file_period", None):
+                    wait = self._next_due - time.monotonic()
+                    if wait > 0:
+                        time.sleep(wait)
+                    self._next_due = max(self._next_due + self._file_period, time.monotonic() - self._file_period)
                 ret, frame = self._cap.read()
                 if not ret or frame is None:
                     logger.warning("Frame read returned False or empty frame. Entering reconnect.")

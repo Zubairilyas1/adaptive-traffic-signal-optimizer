@@ -95,9 +95,10 @@ def test_barrier_synchronization_lock():
     for _ in range(1):
         controller.step(dt=1.0, vehicle_calls={3: True, 7: True}, headways={2: 5.0, 6: 0.5})
 
-    # Advance through Ring 1 Yellow & Red Clearance
-    controller.step(dt=3.5, vehicle_calls={3: True, 7: True}, headways={2: 5.0, 6: 0.5})
-    controller.step(dt=1.5, vehicle_calls={3: True, 7: True}, headways={2: 5.0, 6: 0.5})
+    # Advance through Ring 1 Yellow & Red Clearance (ITE-derived durations)
+    p2 = controller.configs[NEMAPhase.P2_NB_THROUGH]
+    controller.step(dt=p2.yellow_change_s, vehicle_calls={3: True, 7: True}, headways={2: 5.0, 6: 0.5})
+    controller.step(dt=p2.red_clearance_s, vehicle_calls={3: True, 7: True}, headways={2: 5.0, 6: 0.5})
 
     # Ring 1 is at barrier (RED_HOLD), but Ring 2 is STILL GREEN on Phase 6!
     assert controller.ring1_interval == PhaseInterval.RED_HOLD
@@ -106,8 +107,9 @@ def test_barrier_synchronization_lock():
 
     # Now gap out Ring 2
     controller.step(dt=1.0, vehicle_calls={3: True, 7: True}, headways={2: 5.0, 6: 5.0})
-    controller.step(dt=3.5, vehicle_calls={3: True, 7: True}, headways={2: 5.0, 6: 5.0})
-    dec = controller.step(dt=1.5, vehicle_calls={3: True, 7: True}, headways={2: 5.0, 6: 5.0})
+    p6 = controller.configs[NEMAPhase.P6_SB_THROUGH]
+    controller.step(dt=p6.yellow_change_s, vehicle_calls={3: True, 7: True}, headways={2: 5.0, 6: 5.0})
+    dec = controller.step(dt=p6.red_clearance_s, vehicle_calls={3: True, 7: True}, headways={2: 5.0, 6: 5.0})
 
     # NOW both have cleared -> BARRIER CROSSED into Stage 2!
     assert dec.current_stage == RingBarrierStage.STAGE_2_MINOR_EW
@@ -158,3 +160,22 @@ def test_mathematical_safety_monte_carlo():
         assert len(dec.signal_string_8) == 8
         for ch in dec.signal_string_8:
             assert ch in ("G", "y", "r")
+
+
+def test_preemption_honours_configured_yellow_not_hardcoded_3s():
+    """Regression: preemption must use each phase's yellow_change_s (3.5 s on
+    through phases), not a hardcoded 3.0 s that truncates the yellow."""
+    from src.decision.nema_dual_ring import NEMADualRingController, NEMAPhase, PhaseInterval
+
+    ctrl = NEMADualRingController()  # starts in P2/P6 green
+    configured_yellow = ctrl.configs[NEMAPhase.P2_NB_THROUGH].yellow_change_s
+    assert configured_yellow > 3.0  # ITE value at 50 km/h (3.28 s) exceeds the old hardcoded 3.0 s
+    target = NEMAPhase.P4_EB_THROUGH.value
+    dt = 0.1
+    t, yellow_time = 0.0, 0.0
+    while t < 20.0:
+        ctrl.step(dt, {}, {}, preemption_call=target)
+        t += dt
+        if ctrl.ring1_phase == NEMAPhase.P2_NB_THROUGH and ctrl.ring1_interval == PhaseInterval.YELLOW_CHANGE:
+            yellow_time += dt
+    assert yellow_time >= configured_yellow - 1e-6

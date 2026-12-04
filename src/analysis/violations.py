@@ -93,11 +93,13 @@ class RedLightViolationDetector:
         stoplines: Iterable[Stopline],
         evidence_dir: Path | str | None = None,
         speed_tolerance_km_h: float = 5.0,
+        db_path: Path | str | None = None,
     ) -> None:
         self.stoplines = list(stoplines)
         self.evidence_dir = Path(evidence_dir or config.VIOLATIONS_DIR)
         self.evidence_dir.mkdir(parents=True, exist_ok=True)
         self.speed_tolerance_km_h = speed_tolerance_km_h
+        self.db_path = Path(db_path) if db_path else config.TELEMETRY_DB
 
         # State tracking
         self._last_positions: dict[int, Point] = {}
@@ -202,6 +204,7 @@ class RedLightViolationDetector:
                             timestamp=timestamp,
                             approach=line.approach,
                             image_path=image_path_str,
+                            db_path=self.db_path,
                         )
                     except Exception:
                         pass

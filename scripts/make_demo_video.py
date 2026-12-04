@@ -73,6 +73,16 @@ def image_slide(title: str, image: Path, caption: str = "") -> np.ndarray:
     return _to_array(fig)
 
 
+def _rl_caption() -> str:
+    """Caption built from measured results (never hardcoded)."""
+    from src.reports import verified_results as vr
+    paired = vr.rl_paired()
+    best = max(paired["stress"], key=lambda c: paired["stress"][c]["pct_reduction"])
+    n, s = paired["normal"][best], paired["stress"][best]
+    return (f"{best} delay vs Fixed-Time: {-n['pct_reduction']:+.1f}% normal / "
+            f"{-s['pct_reduction']:+.1f}% stress ({s['n_seeds']} paired seeds)")
+
+
 def main() -> int:
     slides: list[np.ndarray] = []
 
@@ -101,7 +111,7 @@ def main() -> int:
          "Trained on CPU - no GPU thermal risk"],
     ))
     slides.append(image_slide("Results - Adaptive Control", F / "rl_comparison.png",
-                              "PPO delay reduction vs Fixed-Time: 57.6% normal / 79.4% stress"))
+                              _rl_caption()))
     slides.append(image_slide("Detection Training", KT / "results.png",
                               "Fine-tuned YOLOv8n (7 vehicle classes)"))
     slides.append(text_slide(

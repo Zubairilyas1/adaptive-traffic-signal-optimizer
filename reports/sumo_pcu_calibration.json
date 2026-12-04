@@ -1,0 +1,32 @@
+{
+  "method": "single-class queue discharge after 120 s red; median headway from 5th vehicle; instantInductionLoop at stop line; step 0.1 s",
+  "saturation_headway_s": {
+    "car": 1.6999999999999886,
+    "motorcycle": 1.460000000000008,
+    "autorickshaw": 1.5300000000000011,
+    "bus": 3.0999999999999943,
+    "truck": 2.0999999999999943
+  },
+  "vehicles_discharged": {
+    "car": 71,
+    "motorcycle": 83,
+    "autorickshaw": 66,
+    "bus": 41,
+    "truck": 51
+  },
+  "effective_pcu": {
+    "car": 1.0,
+    "motorcycle": 0.8588235294117751,
+    "autorickshaw": 0.9000000000000067,
+    "bus": 1.8235294117647147,
+    "truck": 1.2352941176470638
+  },
+  "saturation_flow_veh_h_lane": 2117.6470588235434,
+  "literature_pcu": {
+    "car": 1.0,
+    "motorcycle": 0.5,
+    "autorickshaw": 1.5,
+    "bus": 3.5,
+    "truck": 3.5
+  }
+}

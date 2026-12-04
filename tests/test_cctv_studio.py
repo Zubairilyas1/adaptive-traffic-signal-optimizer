@@ -19,7 +19,7 @@ from src.sumo.nema_network import NEMA_8_MOVEMENTS
 
 def test_cctv_studio_syntax_compilation():
     """Verifies that 6_Live_CCTV_Studio.py compiles cleanly with zero syntax errors."""
-    page_path = Path("app/pages/6_Live_CCTV_Studio.py")
+    page_path = Path("app/studios/6_Live_CCTV_Studio.py")
     assert page_path.exists()
     py_compile.compile(str(page_path), doraise=True)
 

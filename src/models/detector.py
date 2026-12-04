@@ -68,6 +68,7 @@ class VehicleDetector:
         imgsz: int = config.IMGSZ,
         target_classes: Sequence[str] = config.TARGET_CLASS_NAMES,
         max_det: int = config.MAX_DET,
+        agnostic_nms: bool = True,
     ) -> None:
         self.weights = Path(weights) if weights else config.DETECTOR_WEIGHTS
         if not self.weights.exists():
@@ -80,6 +81,9 @@ class VehicleDetector:
         self.iou = iou
         self.imgsz = imgsz
         self.max_det = max_det
+        # One box per vehicle regardless of class. With per-class NMS a truck was often
+        # kept twice ("bus" 0.85 and "truck" 0.6 on the same box): two tracks, counted twice.
+        self.agnostic_nms = agnostic_nms
         self.device = self._resolve_device(device)
 
         self.model = YOLO(str(self.weights))
@@ -125,6 +129,7 @@ class VehicleDetector:
                 imgsz=self.imgsz,
                 classes=self.class_ids,
                 max_det=self.max_det,
+                agnostic_nms=self.agnostic_nms,
                 verbose=False,
                 tracker="bytetrack.yaml",
                 persist=True,
@@ -143,6 +148,7 @@ class VehicleDetector:
             imgsz=self.imgsz,
             classes=self.class_ids,
             max_det=self.max_det,
+            agnostic_nms=self.agnostic_nms,
             verbose=False,
         )
         return results[0]
@@ -157,12 +163,32 @@ class VehicleDetector:
             imgsz=self.imgsz,
             classes=self.class_ids,
             max_det=self.max_det,
+            agnostic_nms=self.agnostic_nms,
             stream=True,
             verbose=False,
             vid_stride=stride,
         )
         for i, result in enumerate(results):
             yield i * stride, result
+
+    def reset_tracking(self) -> None:
+        """Forget all ByteTrack state (tracks, Kalman filters, ID counter).
+
+        Tracking runs with persist=True so IDs survive between frames of one
+        stream; Ultralytics then never resets the tracker when the source
+        changes. With the model cached by the app, a new video started with the
+        live tracks of the previous one (and IDs like 725 on its first frame).
+        Call this before every new video or live session.
+        """
+        predictor = getattr(self.model, "predictor", None)
+        for tracker in getattr(predictor, "trackers", None) or []:
+            tracker.reset()  # clears tracks, re-creates the Kalman filter, resets IDs
+        try:
+            from ultralytics.trackers.basetrack import BaseTrack
+
+            BaseTrack.reset_id()
+        except Exception:  # noqa: BLE001 - older ultralytics layout
+            pass
 
     def track_video(
         self,
@@ -171,7 +197,8 @@ class VehicleDetector:
         tracker: str = "bytetrack.yaml",
         persist: bool = True,
     ):
-        """Yield (frame_index, result) with tracking ids (ByteTrack)."""
+        """Yield (frame_index, result) with tracking ids (ByteTrack); starts from a clean tracker."""
+        self.reset_tracking()
         results = self.model.track(
             source=source,
             device=self.device,
@@ -180,6 +207,7 @@ class VehicleDetector:
             imgsz=self.imgsz,
             classes=self.class_ids,
             max_det=self.max_det,
+            agnostic_nms=self.agnostic_nms,
             stream=True,
             verbose=False,
             tracker=tracker,

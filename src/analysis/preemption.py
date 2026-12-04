@@ -7,11 +7,13 @@ and triggers high-priority safe green-wave preemption through the NEMA actuation
 from __future__ import annotations
 
 import logging
+import re
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 from src import config
+from src.decision.clearance import DEFAULT_ALL_RED_S, DEFAULT_YELLOW_S, MIN_YELLOW_S
 
 logger = logging.getLogger(__name__)
 
@@ -70,19 +72,35 @@ class EmergencyPreemptionDetector:
         min_consecutive_frames: int = 3,
         min_approaching_speed_km_h: float = 12.0,
         max_preemption_distance_m: float = 80.0,
+        lost_grace_s: float = 1.0,
     ) -> None:
-        self.min_consecutive_frames = min_consecutive_frames
+        """
+        A frame counts towards confirmation only if the vehicle is within
+        max_preemption_distance_m of the stop line and (when its speed is known)
+        approaching at >= min_approaching_speed_km_h. A track missing for less than
+        lost_grace_s keeps its state, so one missed detection does not cancel a call.
+        """
+        self.min_consecutive_frames = max(1, int(min_consecutive_frames))
         self.min_approaching_speed_km_h = min_approaching_speed_km_h
         self.max_preemption_distance_m = max_preemption_distance_m
+        self.lost_grace_s = lost_grace_s
 
         # track_id -> dict of tracking state
         self._candidates: dict[int, dict[str, Any]] = {}
         self.active_requests: dict[int, PreemptionRequest] = {}
+        # requests whose vehicle has passed / left in the last update()
+        self.cleared_requests: list[PreemptionRequest] = []
 
     def is_emergency_class(self, class_name: str) -> bool:
-        """Check if vehicle class qualifies for emergency priority."""
+        """Check if vehicle class qualifies for emergency priority (whole words only:
+        "fire hydrant" or "firefly" must not trigger a preemption)."""
         clean = str(class_name).lower().strip().replace("-", "_")
-        return clean in EMERGENCY_CLASSES or any(k in clean for k in ("ambulance", "fire", "police"))
+        if clean in EMERGENCY_CLASSES:
+            return True
+        words = set(re.split(r"[^a-z]+", clean))
+        return bool(words & {"ambulance", "police", "emergency"}) or (
+            "fire" in words and bool(words & {"truck", "engine", "brigade"})
+        )
 
     def update(
         self,
@@ -103,13 +121,15 @@ class EmergencyPreemptionDetector:
                 track_id = det.get("track_id")
                 class_name = det.get("class_name", "")
                 bbox = det.get("bbox")
-                speed_km_h = float(det.get("speed_km_h", 0.0))
+                raw_speed = det.get("speed_km_h")
                 approach = str(det.get("approach", det.get("lane_id", "N")))
             else:
                 class_name = getattr(det, "class_name", "")
                 bbox = getattr(det, "bbox", None)
-                speed_km_h = float(getattr(det, "speed_km_h", 0.0))
+                raw_speed = getattr(det, "speed_km_h", None)
                 approach = str(getattr(det, "approach", getattr(det, "lane_id", "N")))
+            speed_known = raw_speed is not None
+            speed_km_h = float(raw_speed) if speed_known else 0.0
 
             if track_id is None or not self.is_emergency_class(class_name):
                 continue
@@ -133,22 +153,21 @@ class EmergencyPreemptionDetector:
             speed_m_s = max(1.0, speed_km_h / 3.6) if speed_km_h > 0 else 8.33  # ~30 km/h default
             eta_s = dist_m / speed_m_s
 
-            if tid not in self._candidates:
-                self._candidates[tid] = {
-                    "consecutive": 1,
-                    "class_name": class_name,
-                    "approach": approach,
-                    "first_seen": timestamp,
-                    "last_dist": dist_m,
-                    "speed_km_h": speed_km_h,
-                }
-            else:
-                cand = self._candidates[tid]
-                cand["consecutive"] += 1
-                cand["last_dist"] = dist_m
-                cand["speed_km_h"] = speed_km_h
-                cand["approach"] = approach
+            qualifies = dist_m <= self.max_preemption_distance_m and (
+                not speed_known or speed_km_h >= self.min_approaching_speed_km_h
+            )
+            cand = self._candidates.setdefault(tid, {
+                "consecutive": 0,
+                "class_name": class_name,
+                "first_seen": timestamp,
+            })
+            cand["consecutive"] = cand["consecutive"] + 1 if qualifies else 0
+            cand["last_dist"] = dist_m
+            cand["speed_km_h"] = speed_km_h
+            cand["approach"] = approach
+            cand["last_seen"] = timestamp
 
+            if True:
                 # Confirm preemption request once temporal threshold is reached
                 if cand["consecutive"] >= self.min_consecutive_frames and tid not in self.active_requests:
                     req = PreemptionRequest(
@@ -168,12 +187,15 @@ class EmergencyPreemptionDetector:
                         f"(ETA: {eta_s:.1f}s, Dist: {dist_m:.1f}m)"
                     )
 
-        # Purge disappeared candidates
-        disappeared = set(self._candidates.keys()) - current_frame_tracks
-        for tid in disappeared:
-            del self._candidates[tid]
-            if tid in self.active_requests:
-                del self.active_requests[tid]
+        # Purge tracks missing for longer than the grace period; an active request
+        # whose vehicle is gone means it has passed through the junction.
+        self.cleared_requests = []
+        for tid in set(self._candidates.keys()) - current_frame_tracks:
+            if timestamp - self._candidates[tid].get("last_seen", timestamp) >= self.lost_grace_s:
+                del self._candidates[tid]
+                req = self.active_requests.pop(tid, None)
+                if req is not None:
+                    self.cleared_requests.append(req)
 
         return new_confirmed_requests
 
@@ -183,12 +205,13 @@ class PreemptionCoordinator:
 
     def __init__(
         self,
-        yellow_clearance_s: float = 2.5,
-        all_red_clearance_s: float = 1.0,
+        yellow_clearance_s: float = DEFAULT_YELLOW_S,
+        all_red_clearance_s: float = DEFAULT_ALL_RED_S,
         post_passage_hold_s: float = 2.0,
         max_preempt_duration_s: float = 45.0,
     ) -> None:
-        self.yellow_clearance_s = yellow_clearance_s
+        # MUTCD: the yellow change interval must not be shortened for preemption.
+        self.yellow_clearance_s = max(MIN_YELLOW_S, yellow_clearance_s)
         self.all_red_clearance_s = all_red_clearance_s
         self.post_passage_hold_s = post_passage_hold_s
         self.max_preempt_duration_s = max_preempt_duration_s
@@ -198,26 +221,66 @@ class PreemptionCoordinator:
         self.target_phase: int = 0  # 0: North-South, 1: East-West
         self.state_time_s: float = 0.0
         self.total_preemptions: int = 0
+        self.clearing_aspect: str = "YELLOW"  # aspect to display while CLEARING
 
-    def trigger_preemption(self, req: PreemptionRequest, current_phase: int) -> None:
-        """Initiate emergency priority sequence for requested approach."""
+    @staticmethod
+    def _aspect_name(aspect) -> str:
+        name = getattr(aspect, "name", None) or str(getattr(aspect, "value", aspect))
+        return name.strip().upper().replace("-", "_")
+
+    def trigger_preemption(
+        self,
+        req: PreemptionRequest,
+        current_phase: int,
+        current_aspect="GREEN",
+        aspect_elapsed_s: float = 0.0,
+    ) -> None:
+        """Initiate the emergency priority sequence for the requested approach.
+
+        current_aspect / aspect_elapsed_s describe the signal at the moment of the
+        request. A change interval already in progress is always completed: a phase
+        in YELLOW finishes its yellow and all-red, and an ALL_RED finishes its all-red,
+        before any green is shown, even when the target is the phase being cleared.
+        Only a phase that is actually GREEN on the target corridor is held as is.
+        """
         self.active_request = req
         # Normalize approach to phase: North/South -> 0, East/West -> 1
         clean_app = str(req.approach).strip().upper()
         self.target_phase = 1 if (clean_app.startswith("E") or clean_app.startswith("W")) else 0
+        aspect = self._aspect_name(current_aspect)
+        elapsed = max(0.0, float(aspect_elapsed_s))
 
-        if current_phase == self.target_phase:
-            # Target corridor is already green! Immediately lock into PREEMPTING state
+        if aspect == "GREEN" and current_phase == self.target_phase:
+            # Target corridor is already green: hold it
             self.state = PreemptionState.PREEMPTING
             self.state_time_s = 0.0
             logger.info(f"Target corridor already GREEN for emergency vehicle: Phase {self.target_phase} locked.")
         else:
-            # Must safely terminate cross-street green
+            # Terminate whatever is showing through a full yellow + all-red. If a
+            # change interval is already running, continue it from where it is.
             self.state = PreemptionState.CLEARING
-            self.state_time_s = 0.0
-            logger.info(f"Initiating fast safety clearance to yield to emergency corridor Phase {self.target_phase}.")
+            if aspect == "YELLOW":
+                self.state_time_s = min(elapsed, self.yellow_clearance_s)
+            elif aspect in ("ALL_RED", "RED"):
+                self.state_time_s = self.yellow_clearance_s + min(elapsed, self.all_red_clearance_s)
+            else:
+                self.state_time_s = 0.0
+            self.clearing_aspect = "YELLOW" if self.state_time_s < self.yellow_clearance_s else "ALL_RED"
+            logger.info(f"Initiating safety clearance to yield to emergency corridor Phase {self.target_phase}.")
 
         self.total_preemptions += 1
+
+    def vehicle_passed(self) -> None:
+        """The emergency vehicle has cleared the junction: end the hold early
+        (post-passage safety hold, then normal control) instead of waiting for
+        the max_preempt_duration_s timeout."""
+        if self.state == PreemptionState.PREEMPTING:
+            self.state = PreemptionState.RECOVERING
+            self.state_time_s = 0.0
+        elif self.state == PreemptionState.CLEARING:
+            # still clearing for a vehicle that is already gone: the clearance must
+            # finish (it is a change interval), then recover immediately
+            self._recover_after_clearing = True
 
     def step(self, dt: float = 1.0) -> tuple[PreemptionState, Optional[int], str]:
         """Advance preemption timer and return (state, override_phase, status_message).
@@ -228,17 +291,22 @@ class PreemptionCoordinator:
         if self.state == PreemptionState.IDLE:
             return PreemptionState.IDLE, None, "No active emergency preemption"
 
+        before = self.state_time_s  # time already served when this tick starts
         self.state_time_s += dt
 
-        # State 1: CLEARING conflicting phase
+        # State 1: CLEARING conflicting phase. Compare the time served BEFORE this
+        # tick: comparing after incrementing showed only 3.0 s of a 3.28 s yellow.
         if self.state == PreemptionState.CLEARING:
-            if self.state_time_s < self.yellow_clearance_s:
+            eps = 1e-9
+            if before < self.yellow_clearance_s - eps:
+                self.clearing_aspect = "YELLOW"
                 return (
                     PreemptionState.CLEARING,
                     None,
-                    f"EMERGENCY CLEARANCE: Fast Yellow ({self.state_time_s:.1f}s / {self.yellow_clearance_s:.1f}s)",
+                    f"EMERGENCY CLEARANCE: Yellow change ({self.state_time_s:.1f}s / {self.yellow_clearance_s:.1f}s)",
                 )
-            elif self.state_time_s < (self.yellow_clearance_s + self.all_red_clearance_s):
+            elif before < (self.yellow_clearance_s + self.all_red_clearance_s) - eps:
+                self.clearing_aspect = "ALL_RED"
                 return (
                     PreemptionState.CLEARING,
                     None,
@@ -248,6 +316,15 @@ class PreemptionCoordinator:
                 # Clearance complete -> Open emergency green corridor
                 self.state = PreemptionState.PREEMPTING
                 self.state_time_s = 0.0
+                if getattr(self, "_recover_after_clearing", False):
+                    # the vehicle left during the clearance: no emergency green needed
+                    self._recover_after_clearing = False
+                    self.state = PreemptionState.RECOVERING
+                    return (
+                        PreemptionState.RECOVERING,
+                        self.target_phase,
+                        "Emergency vehicle already passed: clearance completed, resuming normal control",
+                    )
                 corridor = "North-South" if self.target_phase == 0 else "East-West"
                 return (
                     PreemptionState.PREEMPTING,

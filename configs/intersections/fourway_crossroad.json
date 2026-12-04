@@ -1,20 +1,53 @@
 {
   "name": "fourway-crossroad",
-  "comment": "Full 4-Way intersection with North-South and East-West crossing phases.",
+  "comment": "Full 4-way intersection: P1 serves North + South, P2 serves East + West (critical approach sets the flow).",
   "topology": "fourway_crossroad",
   "approaches": [
-    { "id": "North", "label": "North Approach", "lanes": 2 },
-    { "id": "South", "label": "South Approach", "lanes": 2 },
-    { "id": "East", "label": "East Approach", "lanes": 2 },
-    { "id": "West", "label": "West Approach", "lanes": 2 }
+    {
+      "id": "North",
+      "label": "North Approach",
+      "lanes": 2
+    },
+    {
+      "id": "South",
+      "label": "South Approach",
+      "lanes": 2
+    },
+    {
+      "id": "East",
+      "label": "East Approach",
+      "lanes": 2
+    },
+    {
+      "id": "West",
+      "label": "West Approach",
+      "lanes": 2
+    }
   ],
   "phases": [
-    { "id": "P1", "approach": "North" },
-    { "id": "P2", "approach": "East" }
+    {
+      "id": "P1",
+      "approach": "North",
+      "approaches": [
+        "North",
+        "South"
+      ]
+    },
+    {
+      "id": "P2",
+      "approach": "East",
+      "approaches": [
+        "East",
+        "West"
+      ]
+    }
   ],
   "lost_time_per_phase": 4.0,
   "fixed_plan": {
     "cycle": 100.0,
-    "green": { "P1": 46.0, "P2": 46.0 }
+    "green": {
+      "P1": 46.0,
+      "P2": 46.0
+    }
   }
 }

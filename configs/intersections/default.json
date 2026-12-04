@@ -12,6 +12,6 @@
   "lost_time_per_phase": 4.0,
   "fixed_plan": {
     "cycle": 90.0,
-    "green": { "P1": 42.0, "P2": 42.0 }
+    "green": { "P1": 41.0, "P2": 41.0 }
   }
 }

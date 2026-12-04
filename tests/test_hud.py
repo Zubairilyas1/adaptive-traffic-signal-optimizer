@@ -108,5 +108,12 @@ def test_actuation_timeline_chart_and_wasted_green():
     chart = actuation_timeline_chart(counts)
     assert chart is not None
 
-    saved = compute_wasted_green_saved(counts)
-    assert saved == 8.5
+    # no green start was logged for P1, so nothing measurable was saved
+    # (the old code reported a fixed, made-up 8.5 s per gap-out)
+    assert compute_wasted_green_saved(counts) == 0.0
+
+    green = ActuationEvent(timestamp=0.0, from_phase="P2", to_phase="P1", aspect=SignalAspect.GREEN,
+                           reason=DecisionReason.GAP_OUT, message="P1 green", waiting_queue_pcu=0.0)
+    counts.actuator_events = [green] + events
+    # green used 10 s of a 40 s max green -> 30 s saved
+    assert compute_wasted_green_saved(counts, max_green=40.0) == 30.0

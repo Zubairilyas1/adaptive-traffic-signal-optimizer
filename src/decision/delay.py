@@ -8,6 +8,14 @@ Webster per-approach average delay (seconds/vehicle):
 
 where lambda = g / C, q = arrival flow (PCU/s), s = saturation flow (PCU/s),
 x = q / (lambda * s) is the degree of saturation.
+
+Webster's overflow term is only valid for x < 1 (it diverges at x = 1). Above
+X_CAP = 0.98 the delay continues with the increase of the time-dependent overflow
+term (Kimber-Hollis / HCM form, analysis period T):
+
+    d2_td(x) = 900 T [ (x - 1) + sqrt((x - 1)^2 + 4x / (c T)) ]   (s/veh, c in veh/h)
+
+so delay is continuous at X_CAP and keeps rising with x instead of falling.
 """
 
 from __future__ import annotations
@@ -15,6 +23,16 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from src.decision.intersection import FixedPlan, Intersection, SignalPlan
+
+X_CAP = 0.98            # Webster's formula is used up to this degree of saturation
+ANALYSIS_PERIOD_H = 0.25  # time-dependent overflow term: 15-minute analysis period
+
+
+def time_dependent_overflow(x: float, capacity_veh_h: float, period_h: float = ANALYSIS_PERIOD_H) -> float:
+    """Kimber-Hollis / HCM overflow delay (s/veh); finite and increasing for all x >= 0."""
+    if capacity_veh_h <= 0:
+        return 0.0
+    return 900.0 * period_h * ((x - 1.0) + ((x - 1.0) ** 2 + 4.0 * x / (capacity_veh_h * period_h)) ** 0.5)
 
 
 @dataclass
@@ -64,10 +82,17 @@ def webster_delay(
     x = q / (lam * s)
 
     oversaturated = x >= 1.0
-    xc = min(x, 0.98)
+    xc = min(x, X_CAP)
 
     d1 = cycle * (1.0 - lam) ** 2 / (2.0 * (1.0 - min(1.0, xc) * lam))
     d2 = (xc ** 2) / (2.0 * q * (1.0 - xc))
+    if x > X_CAP:
+        # Webster's term is evaluated at the cap, with the flow that gives x = X_CAP
+        # (using the larger real q made delay FALL as x grew).
+        q_cap = X_CAP * lam * s
+        d2 = (X_CAP ** 2) / (2.0 * q_cap * (1.0 - X_CAP))
+        capacity = lam * saturation_pcu_h
+        d2 += time_dependent_overflow(x, capacity) - time_dependent_overflow(X_CAP, capacity)
 
     d3 = 0.0
     if include_correction and not oversaturated:

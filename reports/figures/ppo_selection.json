@@ -1,0 +1,54 @@
+{
+  "purpose": "R2 model selection after adding the ITE all-red interval to the SUMO env",
+  "validation_seeds": [
+    1000,
+    1001,
+    1002,
+    1003,
+    1004,
+    1005,
+    1006,
+    1007,
+    1008,
+    1009
+  ],
+  "duration_s": 1200,
+  "metric": "mean per-vehicle delay (timeLoss + departDelay, incl. unfinished), s",
+  "candidates": {
+    "v3_best": "runs/ppo_v3/best (50k steps, EvalCallback best)",
+    "v3_final": "runs/ppo_v3/final (200k steps)",
+    "v2_current": "models/ppo_traffic_v2.zip (trained before the all-red change)"
+  },
+  "mean_delay_s": {
+    "normal": {
+      "Fixed-Time": 246.926,
+      "Rule-Based": 251.855,
+      "v3_best": 292.515,
+      "v3_final": 238.503,
+      "v2_current": 245.765
+    },
+    "stress": {
+      "Fixed-Time": 229.57,
+      "Rule-Based": 212.082,
+      "v3_best": 173.783,
+      "v3_final": 230.139,
+      "v2_current": 216.531
+    }
+  },
+  "change_vs_fixed_pct": {
+    "v3_best": {
+      "normal": 18.5,
+      "stress": -24.3
+    },
+    "v3_final": {
+      "normal": -3.4,
+      "stress": 0.2
+    },
+    "v2_current": {
+      "normal": -0.5,
+      "stress": -5.7
+    }
+  },
+  "rule": "lowest mean change vs Fixed-Time over both scenarios, and not worse than Fixed-Time in either",
+  "selected": "v2_current"
+}

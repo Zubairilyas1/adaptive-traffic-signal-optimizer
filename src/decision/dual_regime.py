@@ -5,11 +5,18 @@ Solves Flaw #5: Webster's equation breakdown under heavy / rush-hour traffic
 
 Operates across 3 distinct ITS regimes:
 1. Regime 1 (Y < 0.85): Undersaturated -> Delay-minimizing Webster optimal cycle & green splits.
-2. Regime 2 (0.85 <= Y < 0.95): Near-Capacity -> Capacity equalization with stretched cycle.
-3. Regime 3 (Y >= 0.95): Oversaturated -> Anti-Spillback Gating & Bottleneck Flush Mode.
-   - Cycle locked to C_max (120s) to minimize lost time percentage.
-   - Green allocated to prioritize flushing standing queues on bottleneck approach.
-   - Non-critical approaches are metered to prevent gridlock in the junction box.
+2. Regime 2 (0.85 <= Y < 0.95): Near-Capacity -> Webster cycle clamped to C_max,
+   greens proportional to flow ratio (equal degree of saturation). The cycle is
+   continuous with regime 1 and never shrinks as demand grows.
+3. Regime 3 (Y >= 0.95): Oversaturated -> cycle locked to C_max (smallest lost-time
+   fraction, highest capacity) and greens split to equalise the degree of
+   saturation, which minimises the worst approach's x. (An earlier version metered
+   every non-bottleneck phase to 18 s, which pushed those approaches to x > 2 and
+   made the plan worse than fixed time.)
+
+In every regime greens respect [min_green, max_green] (bounded allocation) and the
+cycle is long enough for every phase's minimum green. `oversaturated` means Y >= 1
+or some phase has x >= 1 under the chosen plan.
 """
 
 from __future__ import annotations
@@ -20,7 +27,13 @@ from typing import Optional
 
 from src import config
 from src.decision.intersection import Intersection, SignalPlan
-from src.decision.webster import webster_cycle, webster_greens
+from src.decision.webster import (
+    allocate_greens,
+    degrees_of_saturation,
+    feasible_cycle,
+    is_oversaturated,
+    webster_cycle,
+)
 
 
 class OptimizationRegime(Enum):
@@ -63,100 +76,48 @@ class DualRegimeOptimizer:
         flow_ratios: dict[str, float],
         halted_queues_pcu: Optional[dict[str, float]] = None,
     ) -> DualRegimePlan:
+        if not flow_ratios:
+            raise ValueError("at least one phase flow ratio is required")
         lost_time = intersection.total_lost_time
         Y = float(sum(flow_ratios.values()))
-        available_green_max = max(0.0, self.max_cycle - lost_time)
+        n = len(flow_ratios)
+        bottleneck_p = max(flow_ratios, key=flow_ratios.get)
 
-        # Identify highest demand phase (bottleneck)
-        sorted_phases = sorted(flow_ratios.items(), key=lambda item: item[1], reverse=True)
-        bottleneck_p = sorted_phases[0][0] if sorted_phases else list(flow_ratios.keys())[0]
-
-        # -------------------------------------------------------------
-        # REGIME 1: Undersaturated (Y < 0.85) - Standard Webster
-        # -------------------------------------------------------------
         if Y < self.regime1_threshold:
+            regime = OptimizationRegime.UNDERSATURATED_WEBSTER
             cycle, _ = webster_cycle(Y, lost_time, self.min_cycle, self.max_cycle)
-            greens = webster_greens(flow_ratios, cycle, lost_time, self.min_green, self.max_green)
-            return DualRegimePlan(
-                cycle=cycle,
-                green=greens,
-                lost_time=lost_time,
-                critical_flow_ratio=Y,
-                oversaturated=False,
-                regime=OptimizationRegime.UNDERSATURATED_WEBSTER,
-                bottleneck_phase=bottleneck_p,
-                metered_phases=[],
-                regime_rationale=f"Traffic volume is undersaturated (Y={Y:.3f} < 0.85). Webster formula optimizes cycle ({cycle:.1f}s) to minimize overall vehicle delay.",
-            )
-
-        # -------------------------------------------------------------
-        # REGIME 2: Near-Capacity (0.85 <= Y < 0.95) - Capacity Equalization
-        # -------------------------------------------------------------
         elif Y < self.regime2_threshold:
-            # Stretch cycle to 90% of max_cycle to expand available green time
-            cycle = min(self.max_cycle, max(self.min_cycle, self.min_cycle + (self.max_cycle - self.min_cycle) * 0.85))
-            avail = max(0.0, cycle - lost_time)
-            # Allocate green in strict proportion to flow ratios
-            greens = {pid: (y / Y) * avail for pid, y in flow_ratios.items()}
-            greens = {pid: max(self.min_green, min(self.max_green, g)) for pid, g in greens.items()}
-            # Rebalance residuals
-            residual = avail - sum(greens.values())
-            if abs(residual) > 1e-4:
-                for pid in greens:
-                    greens[pid] += residual / len(greens)
-
-            return DualRegimePlan(
-                cycle=cycle,
-                green=greens,
-                lost_time=lost_time,
-                critical_flow_ratio=Y,
-                oversaturated=False,
-                regime=OptimizationRegime.NEAR_CAPACITY,
-                bottleneck_phase=bottleneck_p,
-                metered_phases=[],
-                regime_rationale=f"Intersection approaching capacity (Y={Y:.3f}). Stretched cycle ({cycle:.1f}s) equalizes degree of saturation across all approaches.",
-            )
-
-        # -------------------------------------------------------------
-        # REGIME 3: Oversaturated (Y >= 0.95) - Anti-Spillback Bottleneck Gating
-        # -------------------------------------------------------------
+            regime = OptimizationRegime.NEAR_CAPACITY
+            cycle, _ = webster_cycle(Y, lost_time, self.min_cycle, self.max_cycle)  # clamped to C_max
         else:
-            # Lock cycle to C_max (120s) to maximize throughput and minimize lost time fraction
+            regime = OptimizationRegime.OVERSATURATED_GATING
             cycle = self.max_cycle
-            avail = max(0.0, cycle - lost_time)
 
-            greens: dict[str, float] = {}
-            metered: list[str] = []
+        cycle = feasible_cycle(cycle, lost_time, n, self.min_green, self.max_green)
+        greens = allocate_greens(flow_ratios, max(0.0, cycle - lost_time), self.min_green, self.max_green)
+        over = is_oversaturated(flow_ratios, cycle, greens)
+        x = degrees_of_saturation(flow_ratios, cycle, greens)
+        x_max = max(x.values())
 
-            # Secondary / non-bottleneck phases receive metered green to prevent downstream spillback
-            other_phases = [p for p in flow_ratios.keys() if p != bottleneck_p]
-            metered_green_each = max(self.min_green, min(18.0, avail / (len(flow_ratios) + 1)))
+        if regime == OptimizationRegime.UNDERSATURATED_WEBSTER:
+            why = (f"Undersaturated (Y={Y:.3f} < {self.regime1_threshold}). Webster cycle {cycle:.1f}s "
+                   f"minimises average delay; greens proportional to flow ratios.")
+        elif regime == OptimizationRegime.NEAR_CAPACITY:
+            why = (f"Near capacity (Y={Y:.3f}). Webster cycle clamped to {cycle:.1f}s; greens equalise the "
+                   f"degree of saturation (max x = {x_max:.2f}).")
+        else:
+            why = (f"Oversaturated (Y={Y:.3f} >= {self.regime2_threshold}). Cycle locked at {cycle:.0f}s for the "
+                   f"smallest lost-time fraction; greens equalise saturation so no approach is starved "
+                   f"(max x = {x_max:.2f}). Bottleneck phase: '{bottleneck_p}'.")
 
-            for pid in other_phases:
-                greens[pid] = metered_green_each
-                metered.append(pid)
-
-            # Bottleneck phase receives remaining green to maximize discharge rate
-            remaining_for_bottleneck = avail - sum(greens.values())
-            greens[bottleneck_p] = max(self.min_green, min(self.max_green, remaining_for_bottleneck))
-
-            # Redistribute if bounded
-            residual = avail - sum(greens.values())
-            if abs(residual) > 1e-4:
-                greens[bottleneck_p] += residual
-
-            return DualRegimePlan(
-                cycle=cycle,
-                green=greens,
-                lost_time=lost_time,
-                critical_flow_ratio=Y,
-                oversaturated=True,
-                regime=OptimizationRegime.OVERSATURATED_GATING,
-                bottleneck_phase=bottleneck_p,
-                metered_phases=metered,
-                regime_rationale=(
-                    f"CRITICAL OVERSATURATION (Y={Y:.3f} >= 0.95). Webster math bypassed to avoid deadlock. "
-                    f"Switched to Spillback Metering: C locked at {cycle:.0f}s. Bottleneck phase '{bottleneck_p}' "
-                    f"allocated {greens[bottleneck_p]:.1f}s green to flush standing backlog while cross-traffic is metered to prevent gridlock."
-                ),
-            )
+        return DualRegimePlan(
+            cycle=cycle,
+            green=greens,
+            lost_time=lost_time,
+            critical_flow_ratio=Y,
+            oversaturated=over,
+            regime=regime,
+            bottleneck_phase=bottleneck_p,
+            metered_phases=[],
+            regime_rationale=why,
+        )

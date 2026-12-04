@@ -19,6 +19,7 @@ from typing import Any, Optional
 import numpy as np
 
 from src import config
+from src.decision.clearance import DEFAULT_ALL_RED_S, DEFAULT_YELLOW_S
 from src.decision.actuator import (
     AdaptiveActuator,
     ControllerState,
@@ -46,6 +47,7 @@ class FailureReason(Enum):
     FEED_TIMEOUT = "Video stream heartbeat timeout (>2.0s)"
     LENS_OCCLUDED = "Camera lens occluded or black screen detected"
     FRAME_CORRUPT = "Corrupted or zero-dimension frame payload"
+    FRAME_FROZEN = "Camera feed frozen (identical frames)"
 
 
 @dataclass
@@ -67,10 +69,14 @@ class NEMAFailSafeWatchdog:
         min_variance: float = 5.0,
         recovery_window_s: float = 3.0,
         fallback_green_s: float = 25.0,
-        yellow_s: float = 3.0,
-        all_red_s: float = 1.0,
+        yellow_s: float = DEFAULT_YELLOW_S,
+        all_red_s: float = DEFAULT_ALL_RED_S,
+        frozen_after_s: float = 3.0,
     ) -> None:
         self.timeout_s = timeout_s
+        self.frozen_after_s = frozen_after_s
+        self._last_frame_sig: bytes | None = None
+        self._frame_unchanged_since: float | None = None
         self.min_variance = min_variance
         self.recovery_window_s = recovery_window_s
         self.fallback_green_s = fallback_green_s
@@ -88,6 +94,7 @@ class NEMAFailSafeWatchdog:
         self._fallback_phase_idx: int = 0
         self._fallback_aspect: SignalAspect = SignalAspect.GREEN
         self._fallback_phase_start: float | None = None
+        self.last_fallback_state: ControllerState | None = None
 
     def feed_heartbeat(
         self,
@@ -100,6 +107,23 @@ class NEMAFailSafeWatchdog:
             if frame.size == 0 or len(frame.shape) < 2:
                 self._record_failure(timestamp, FailureReason.FRAME_CORRUPT, "Frame is empty or zero-sized")
                 return False
+
+            # A stalled decoder keeps returning the very same buffer: real video always has
+            # sensor noise, so pixel-identical frames for frozen_after_s mean a frozen feed.
+            sig = np.ascontiguousarray(frame[::8, ::8]).tobytes()
+            if sig == self._last_frame_sig:
+                if self._frame_unchanged_since is None:
+                    self._frame_unchanged_since = timestamp
+                if timestamp - self._frame_unchanged_since >= self.frozen_after_s:
+                    self._record_failure(
+                        timestamp,
+                        FailureReason.FRAME_FROZEN,
+                        f"Identical frames for {timestamp - self._frame_unchanged_since:.1f}s: feed frozen",
+                    )
+                    return False
+            else:
+                self._last_frame_sig = sig
+                self._frame_unchanged_since = None
 
             # Compute variance to catch black screens, total lens blur, or static disconnect frames
             var = float(np.var(frame))
@@ -136,6 +160,10 @@ class NEMAFailSafeWatchdog:
         """Evaluate heartbeat freshness and return current health state."""
         # In failsafe mode: check if enough consecutive healthy seconds have elapsed to recover
         if self.state == HealthState.FAILSAFE_ACTIVE:
+            # Healthy frames must still be arriving: one good frame followed by silence
+            # used to count as "healthy for 3 s" and the watchdog flapped.
+            if self.last_heartbeat_time is None or timestamp - self.last_heartbeat_time > self.timeout_s:
+                self.healthy_since_time = None
             healthy_dur = (
                 timestamp - self.healthy_since_time
                 if self.healthy_since_time is not None
@@ -144,6 +172,7 @@ class NEMAFailSafeWatchdog:
             if healthy_dur >= self.recovery_window_s:
                 self.state = HealthState.NORMAL
                 self.last_failure_reason = FailureReason.NONE
+                self._fallback_phase_start = None  # next episode re-seeds from the live state
                 ev = FailSafeEvent(
                     timestamp,
                     self.state,
@@ -180,13 +209,27 @@ class NEMAFailSafeWatchdog:
         self,
         timestamp: float,
         intersection: Intersection,
+        handover: ControllerState | None = None,
     ) -> ControllerState:
-        """Advance a safe, pre-timed fixed-cycle state machine when failsafe is engaged."""
+        """Advance a safe, pre-timed fixed-cycle state machine when failsafe is engaged.
+
+        handover: the adaptive controller's last state. At the start of a fail-safe
+        episode the fixed cycle continues from that phase, aspect and elapsed time,
+        so a green is never replaced by a different green without yellow + all-red.
+        """
         phases = [p.id for p in intersection.phases] or ["P1", "P2"]
         num_phases = len(phases)
 
-        if self._fallback_phase_start is None:
+        if self._fallback_phase_start is None:  # new fail-safe episode
             self._fallback_phase_start = timestamp
+            self._fallback_phase_idx = 0
+            self._fallback_aspect = SignalAspect.GREEN
+            if handover is not None and handover.active_phase_id in phases:
+                self._fallback_phase_idx = phases.index(handover.active_phase_id)
+                self._fallback_aspect = handover.active_aspect
+                disp = (handover.phase_displays or {}).get(handover.active_phase_id)
+                elapsed0 = float(getattr(disp, "elapsed_in_phase_s", 0.0) or 0.0)
+                self._fallback_phase_start = timestamp - elapsed0
 
         elapsed = max(0.0, timestamp - self._fallback_phase_start)
         active_phase_id = phases[self._fallback_phase_idx]
@@ -234,7 +277,7 @@ class NEMAFailSafeWatchdog:
                 time_remaining_s=rem,
             )
 
-        return ControllerState(
+        state = ControllerState(
             timestamp=timestamp,
             active_phase_id=active_phase_id,
             active_aspect=self._fallback_aspect,
@@ -244,6 +287,8 @@ class NEMAFailSafeWatchdog:
             active_queue_pcu=0.0,
             conflicting_queue_pcu=0.0,
         )
+        self.last_fallback_state = state
+        return state
 
     @property
     def is_failsafe_active(self) -> bool:
@@ -256,3 +301,37 @@ class NEMAFailSafeWatchdog:
             "timeout_limit_s": self.timeout_s,
             "total_failsafe_events": len(self.event_log),
         }
+
+
+class FailSafeSupervisor:
+    """Runs the adaptive actuator under the watchdog with safe handovers both ways.
+
+    Entering the fail-safe, the pre-timed plan continues from the adaptive
+    controller's current phase/aspect; on recovery, the actuator continues from the
+    fail-safe's. Either way every phase change still goes through yellow + all-red.
+    """
+
+    def __init__(self, actuator: AdaptiveActuator, watchdog: NEMAFailSafeWatchdog, intersection: Intersection):
+        self.actuator = actuator
+        self.watchdog = watchdog
+        self.intersection = intersection
+        self.last_state: ControllerState | None = None
+        self._was_failsafe = False
+
+    def step(self, timestamp: float, snapshot=None) -> ControllerState:
+        failsafe = self.watchdog.is_failsafe_active
+        if failsafe:
+            handover = self.last_state if not self._was_failsafe else None
+            state = self.watchdog.step_fallback(timestamp, self.intersection, handover=handover)
+        else:
+            if self._was_failsafe and self.watchdog.last_fallback_state is not None:
+                fb = self.watchdog.last_fallback_state
+                disp = (fb.phase_displays or {}).get(fb.active_phase_id)
+                self.actuator.adopt_state(
+                    timestamp, fb.active_phase_id, fb.active_aspect,
+                    float(getattr(disp, "elapsed_in_phase_s", 0.0) or 0.0),
+                )
+            state = self.actuator.step(timestamp, snapshot=snapshot)
+        self._was_failsafe = failsafe
+        self.last_state = state
+        return state

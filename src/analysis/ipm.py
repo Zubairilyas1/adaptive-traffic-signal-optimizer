@@ -44,21 +44,73 @@ class IPMTransformer:
         self._compute_matrices()
 
     def _default_calibration(self, w: int, h: int) -> IPMCalibration:
-        """Heuristic camera calibration representing a 30m x 7m roadway corridor."""
+        """Heuristic (UNCALIBRATED) ground plane: a 7 m x 30 m approach.
+
+        Only a placeholder until the operator enters four surveyed points; metric
+        outputs are approximate. 30 m is a typical visible approach depth for an
+        intersection camera (the earlier 50 m made speeds roughly 1.7x too high).
+        """
         src = [
             (float(w * 0.35), float(h * 0.25)),  # Top-left (far)
             (float(w * 0.65), float(h * 0.25)),  # Top-right (far)
             (float(w * 0.85), float(h * 0.95)),  # Bottom-right (near stopline)
             (float(w * 0.15), float(h * 0.95)),  # Bottom-left (near stopline)
         ]
-        # Real-world metric frame: (X width in meters: 0 to 7.0m, Y distance in meters: 0 to 50.0m)
+        # Real-world metric frame: (X width in meters: 0 to 7.0m, Y distance in meters: 0 to 30.0m)
         dst = [
-            (0.0, 50.0),    # Far left (50m away)
-            (7.0, 50.0),    # Far right (50m away)
+            (0.0, 30.0),    # Far left (30m away)
+            (7.0, 30.0),    # Far right (30m away)
             (7.0, 0.0),     # Near right (at stopline, Y=0m)
             (0.0, 0.0),     # Near left (at stopline, Y=0m)
         ]
         return IPMCalibration(image_points=src, ground_points=dst, stopline_ground_y=0.0)
+
+    @classmethod
+    def from_survey(
+        cls,
+        image_points: Sequence[Point2D],
+        road_width_m: float,
+        length_m: float,
+        img_shape: Tuple[int, int],
+    ) -> "IPMTransformer":
+        """Calibrate from 4 surveyed points on the road surface.
+
+        image_points: pixel corners of a road rectangle in the order
+            [far-left, far-right, near-right, near-left]; the near edge lies on
+            the stop line. road_width_m / length_m: its real width and the
+            distance from the stop line to the far edge.
+        """
+        if road_width_m <= 0 or length_m <= 0:
+            raise ValueError("road width and length must be positive")
+        pts = np.asarray(image_points, dtype=np.float64)
+        if pts.shape != (4, 2):
+            raise ValueError("exactly 4 image points are required")
+        # Reject self-intersecting or collinear quads (they give a singular homography).
+        cross = []
+        for i in range(4):
+            a, b, c = pts[i], pts[(i + 1) % 4], pts[(i + 2) % 4]
+            cross.append((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]))
+        if not (all(z > 1e-6 for z in cross) or all(z < -1e-6 for z in cross)):
+            raise ValueError("the 4 points must form a convex quadrilateral in the order "
+                             "far-left, far-right, near-right, near-left")
+        ground = [(0.0, float(length_m)), (float(road_width_m), float(length_m)),
+                  (float(road_width_m), 0.0), (0.0, 0.0)]
+        calib = IPMCalibration(image_points=[(float(x), float(y)) for x, y in pts],
+                               ground_points=ground, stopline_ground_y=0.0)
+        return cls(calibration=calib, img_shape=img_shape)
+
+    def to_dict(self) -> dict:
+        return {"image_points": [list(p) for p in self.calibration.image_points],
+                "ground_points": [list(p) for p in self.calibration.ground_points],
+                "stopline_ground_y": self.calibration.stopline_ground_y,
+                "img_shape": [self.img_width, self.img_height]}
+
+    @classmethod
+    def from_dict(cls, d: dict) -> "IPMTransformer":
+        calib = IPMCalibration(image_points=[tuple(p) for p in d["image_points"]],
+                               ground_points=[tuple(p) for p in d["ground_points"]],
+                               stopline_ground_y=float(d.get("stopline_ground_y", 0.0)))
+        return cls(calibration=calib, img_shape=tuple(d["img_shape"]))
 
     def _compute_matrices(self) -> None:
         src = np.array(self.calibration.image_points, dtype=np.float32)
@@ -69,11 +121,22 @@ class IPMTransformer:
         self._inv_homography = np.linalg.inv(self._homography)
 
     def pixel_to_ground(self, u: float, v: float) -> Tuple[float, float]:
-        """Convert pixel coordinate (u, v) to ground coordinate (X_meters, Y_meters)."""
+        """Convert pixel coordinate (u, v) to ground coordinate (X_meters, Y_meters).
+
+        Points BEYOND THE FAR EDGE of the calibrated area are clipped to it plus a
+        10% margin: a homography extrapolated towards the horizon stretches one
+        pixel over many metres (0.62 m/px at the top of the frame), which produced
+        400 km/h speeds. The near side is not clipped: vehicles legitimately cross
+        the stop line, and extrapolation towards the camera is well behaved.
+        """
         pt = np.array([[[float(u), float(v)]]], dtype=np.float32)
         warped = cv2.perspectiveTransform(pt, self._homography)
-        x_m, y_m = warped[0][0]
-        return float(x_m), float(y_m)
+        x_m, y_m = (float(c) for c in warped[0][0])
+        ys = [p[1] for p in self.calibration.ground_points]
+        far = max(ys) + 0.1 * (max(ys) - min(ys))
+        if y_m > far or not np.isfinite(y_m):
+            y_m = far
+        return x_m, y_m
 
     def ground_to_pixel(self, x_m: float, y_m: float) -> Tuple[float, float]:
         """Convert ground metric coordinate (X_meters, Y_meters) to image pixel (u, v)."""

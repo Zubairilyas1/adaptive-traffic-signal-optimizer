@@ -13,7 +13,7 @@ from src.sumo.nema_network import build_nema_tls_state_string
 
 def test_nema_studio_syntax_compilation():
     """Verifies that 5_NEMA_8Phase_Studio.py compiles cleanly with zero syntax errors."""
-    page_path = Path("app/pages/5_NEMA_8Phase_Studio.py")
+    page_path = Path("app/studios/5_NEMA_8Phase_Studio.py")
     assert page_path.exists()
     # py_compile checks for SyntaxError, IndentationError, etc.
     py_compile.compile(str(page_path), doraise=True)

@@ -1,0 +1,17 @@
+[theme]
+# Base theme for Streamlit's native widgets. The app's own light/dark toggle restyles
+# everything else with CSS; light is the default mode, so native widgets (selectboxes,
+# uploaders, dataframes) must be light too. With base = "dark" they rendered black on
+# the light theme.
+base = "light"
+primaryColor = "#2563EB"
+backgroundColor = "#F8FAFC"
+secondaryBackgroundColor = "#F1F5F9"
+textColor = "#0F172A"
+font = "sans serif"
+
+[client]
+# "viewer": no Deploy button or developer menu in any page state (CSS hiding only
+# applied after the page script ran, so it flashed during long loads). "minimal" also
+# hid the Running / Stop status indicator, so users could not see a long run was busy.
+toolbarMode = "viewer"

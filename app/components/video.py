@@ -93,13 +93,20 @@ def run_on_video(
     max_keyframes: int = 4,
     save_annotated_path: Path | None = None,
     intersection: Any | None = None,
+    ipm: Any | None = None,
+    progress: Any | None = None,
 ) -> tuple[ClipCounts, list[np.ndarray]]:
+    """progress: optional callable(fraction_done: float) for a UI progress bar."""
     from src.analysis.hud import HUDOverlayRenderer
     from src.analysis.kinematics import KinematicLaneCounter
     from src.decision.actuator import AdaptiveActuator
 
+    if not fps or fps <= 0:
+        fps = probe_fps(path)  # without it frame numbers were used as seconds (flows 12x too low)
+
     counter = LaneCounter(rois)
-    kinematic_counter = KinematicLaneCounter(rois)
+    # ipm: surveyed calibration; otherwise a default ground plane sized to the frame
+    kinematic_counter = KinematicLaneCounter(rois, ipm_transformer=ipm)
     actuator = AdaptiveActuator(intersection) if intersection is not None else None
     hud = HUDOverlayRenderer(rois, intersection=intersection)
     keyframes: list[np.ndarray] = []
@@ -126,11 +133,15 @@ def run_on_video(
         writer.send(None)
 
     try:
+        total_frames = max(1, frame_count(path))
         for idx, result in detector.track_video(str(path), stride=stride):
+            if progress is not None:
+                progress(min(1.0, (idx + 1) / total_frames))
             dets = detector.result_to_dicts(result)
             ts = (idx / fps) if fps else float(idx)
             counter.update(dets, timestamp=ts)
-            snap = kinematic_counter.update(dets, timestamp=ts)
+            oh, ow = (getattr(result, "orig_shape", None) or (None, None))[:2]
+            snap = kinematic_counter.update(dets, timestamp=ts, frame_size=(ow, oh) if ow else None)
             ctrl_state = None
             if actuator is not None:
                 ctrl_state = actuator.step(ts, snapshot=snap)
@@ -146,40 +157,23 @@ def run_on_video(
         if writer is not None:
             writer.close()
 
-    duration = (last_idx / fps) if (fps and fps > 0) else float(n * stride)
+    if n == 0:
+        raise ValueError(f"No frames were analysed: the clip is shorter than the stride ({stride}).")
+    duration = ((last_idx + 1) / fps) if (fps and fps > 0) else float(n * stride)
     
-    # Automatically persist session telemetry & actuation events to SQLite
+    # Persist session telemetry & actuation events to SQLite
     try:
-        from src.db.database import log_actuation_event, log_telemetry_batch
-        inter_id = intersection.id if intersection else "default_intersection"
-        telemetry_rows = []
-        for snap in kinematic_counter.timeline_history:
-            for app, h_pcu in snap.approach_halted_pcu.items():
-                f_pcu = snap.approach_flowing_pcu.get(app, 0.0) if hasattr(snap, "approach_flowing_pcu") else 0.0
-                q_m = snap.approach_queue_m.get(app, 0.0) if hasattr(snap, "approach_queue_m") else 0.0
-                telemetry_rows.append({
-                    "intersection_id": inter_id,
-                    "timestamp": snap.timestamp,
-                    "approach": app,
-                    "halted_pcu": h_pcu,
-                    "flowing_pcu": f_pcu,
-                    "queue_length_m": q_m,
-                })
-        log_telemetry_batch(telemetry_rows)
-        if actuator is not None:
-            for e in actuator.events_log:
-                log_actuation_event(
-                    intersection_id=inter_id,
-                    timestamp=e.timestamp,
-                    from_phase=e.from_phase,
-                    to_phase=e.to_phase,
-                    aspect=e.aspect.value.upper() if hasattr(e.aspect, "value") else str(e.aspect),
-                    reason=e.reason.name if hasattr(e.reason, "name") else str(e.reason),
-                    message=e.message,
-                    waiting_queue_pcu=e.waiting_queue_pcu,
-                )
-    except Exception:
-        pass
+        from src.db.database import persist_session
+
+        persist_session(
+            getattr(intersection, "name", None) or "default_intersection",
+            kinematic_counter.timeline_history,
+            actuator.events_log if actuator is not None else [],
+        )
+    except Exception as exc:  # noqa: BLE001 - logging must never break the analysis
+        import logging
+
+        logging.getLogger(__name__).warning("Telemetry was not saved: %s", exc)
 
     counts = ClipCounts(
         lane_counts=counter.counts_by_lane(),
@@ -206,6 +200,6 @@ def run_synthetic(
     return counts, [draw_rois(canvas, rois)]
 
 
-def render_annotated(detector, src: Path, out: Path, rois=None, stride: int = 1, progress=None):
+def render_annotated(detector, src: Path, out: Path, rois=None, stride: int = 1, progress=None, ipm=None):
     """Render a video with YOLO boxes drawn on every frame (H.264, playable)."""
-    return render_annotated_video(detector, src, out, rois=rois, stride=stride, progress=progress)
+    return render_annotated_video(detector, src, out, rois=rois, stride=stride, progress=progress, ipm=ipm)

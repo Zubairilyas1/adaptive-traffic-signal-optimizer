@@ -157,15 +157,17 @@ def test_live_policy_preemption():
     assert dec2.preemption_active is True
     assert dec2.active_aspect in (LiveSignalAspect.YELLOW, LiveSignalAspect.ALL_RED)
 
-    # Advance through clearance into emergency green (2.5s yellow + 1.0s all-red = 3.5s total)
-    for _ in range(3):
+    # Advance through clearance into emergency green (ITE yellow + all-red, ~5.2 s total)
+    import math
+    clearance_s = actuator.preemption.yellow_clearance_s + actuator.preemption.all_red_clearance_s
+    for _ in range(math.ceil(clearance_s)):
         dec_clear = actuator.step([0, 0, 0, 0], dt=1.0)
 
     # Now Phase 1 (East-West) must be holding emergency green!
     assert dec_clear.active_phase == 1
     assert dec_clear.active_aspect == LiveSignalAspect.GREEN
     assert dec_clear.preemption_active is True
-    assert "EMERGENCY" in dec_clear.rationale
+    assert dec_clear.policy_name == "PREEMPTION"
 
 
 def test_live_policy_dual_regime_gating():
@@ -182,3 +184,72 @@ def test_live_policy_dual_regime_gating():
     assert dec_gate.regime == "Oversaturated (Anti-Spillback Gating)"
     assert "GATING FLUSH" in dec_gate.rationale
     assert dec_gate.action == 0  # Hold green to flush bottleneck!
+
+
+def test_observation_accepts_any_key_spelling():
+    """L4: lowercase keys silently became zero queues."""
+    from src.rl.live_policy import assemble_observation
+
+    a = assemble_observation({"N": 10, "S": 4, "E": 2, "W": 0})
+    for keys in ({"n": 10, "s": 4, "e": 2, "w": 0}, {"north": 10, "South": 4, "EAST": 2, "west": 0}):
+        assert (assemble_observation(keys) == a).all()
+
+
+# ---------------- R1: PPO v2 (rich observation) deployed live ----------------
+
+def test_live_controller_loads_v2_with_rich_observation():
+    from src.rl.live_policy import RICH_OBS_DIM, default_ppo_model_path
+
+    controller = LivePPOController()
+    assert controller.model_path == default_ppo_model_path()
+    assert controller.model_path.name == "ppo_traffic_v2.zip"
+    assert controller.obs_dim == RICH_OBS_DIM
+    # a 6-feature playground vector is converted, not rejected
+    act, conf, probs = controller.predict(np.array([0.5, 0.4, 0.1, 0.0, 0.0, 0.3], dtype=np.float32))
+    assert act in (0, 1) and np.isclose(probs.sum(), 1.0, atol=1e-4)
+
+
+def test_rich_observation_matches_the_training_env_layout():
+    """Same features and scaling as TrafficSignalEnv._observation(obs_mode="rich")."""
+    from src.rl.live_policy import assemble_rich_observation
+
+    lg = lambda x: min(1.0, np.log1p(x) / np.log1p(500.0))  # noqa: E731
+    obs = assemble_rich_observation({"North": 12, "S": 0, "E": 3, "W": 40}, active_phase=1,
+                                    elapsed_green=12.0, counts={"N": 20, "S": 2, "E": 3, "W": 41},
+                                    pending=7, min_green=10.0)
+    expected = [lg(12), lg(0), lg(3), lg(40), lg(20), lg(2), lg(3), lg(41), lg(7), 1.0, 0.2, 1.0]
+    assert obs.shape == (12,)
+    assert np.allclose(obs, expected, atol=1e-6)
+    # without counts the queue is used as a lower bound for the vehicle count
+    no_counts = assemble_rich_observation([5, 0, 0, 0], elapsed_green=3.0)
+    assert no_counts[4] == no_counts[0] and no_counts[11] == 0.0
+
+
+def test_ppo_is_queried_on_the_5s_training_grid_not_every_tick():
+    """The agent was trained with 5 s decisions; the live 1 s loop used to query it every tick."""
+    actuator = LivePolicyActuator(controller_type="ppo", min_green=10.0)
+    calls = []
+
+    def fake_predict(obs):
+        calls.append(actuator.green_elapsed_s)
+        return 0, 0.9, np.array([0.9, 0.1], dtype=np.float32)
+
+    actuator.ppo.predict = fake_predict
+    for _ in range(20):
+        actuator.step({"N": 3, "S": 3, "E": 1, "W": 1}, dt=1.0)
+    assert calls == [5.0, 10.0, 15.0, 20.0]  # same grid as TrafficSignalEnv (delta_time 5 s)
+
+
+def test_ppo_decision_grid_restarts_with_each_new_green():
+    actuator = LivePolicyActuator(controller_type="ppo", min_green=10.0)
+    calls = []
+
+    def fake_predict(obs):
+        calls.append((actuator.active_phase, actuator.green_elapsed_s))
+        return (1 if actuator.green_elapsed_s >= 10 else 0), 0.9, np.array([0.1, 0.9], dtype=np.float32)
+
+    actuator.ppo.predict = fake_predict
+    for _ in range(30):
+        actuator.step({"N": 3, "S": 3, "E": 1, "W": 1}, dt=1.0)
+    first_new_green = [c for c in calls if c[0] == 1]
+    assert first_new_green and first_new_green[0][1] == 5.0

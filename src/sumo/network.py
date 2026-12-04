@@ -86,9 +86,12 @@ def _routes_xml(demand: dict[str, float], duration: float, seed: int = 42) -> st
         if half <= 0.0:
             continue
         for i, out in enumerate(outs):
+            # Bernoulli arrivals (one trial per second, p = rate/3600): the
+            # SUMO --seed then gives a genuinely different demand realisation,
+            # unlike vehsPerHour, which spaces vehicles perfectly evenly.
             flows.append(
                 f'    <flow id="{by}_{i}" begin="0" end="{duration:.0f}" '
-                f'vehsPerHour="{half:.1f}" from="{inc}" to="{out}" '
+                f'probability="{min(1.0, half / 3600.0):.5f}" from="{inc}" to="{out}" '
                 f'departLane="best" departSpeed="max"/>'
             )
     return ("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
