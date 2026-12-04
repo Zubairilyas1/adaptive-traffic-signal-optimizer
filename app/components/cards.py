@@ -121,11 +121,13 @@ def render_signal_light_widget(plan, intersection) -> None:
         approaches = ", ".join(app_val) if isinstance(app_val, (list, tuple)) else str(app_val)
         share_pct = (green_s / plan.cycle * 100) if plan.cycle > 0 else 0.0
 
-        is_active = (idx == 0)
-        red_color = "#ef4444" if not is_active else ("#221316" if dark else "#331215")
+        # This is the PLAN, not a live signal: no phase is shown as "active" (phase 1 used
+        # to be drawn green and every other phase red, as if it were the live state).
+        is_active = False
+        red_color = "#221316" if dark else "#331215"
         yellow_color = "#241f14" if dark else "#352a12"
-        green_color = "#10b981" if is_active else ("#0e1f18" if dark else "#0f2e22")
-        border_highlight = ("1.5px solid #10b981" if dark else "1.5px solid #059669") if is_active else t["card_border"]
+        green_color = "#0e1f18" if dark else "#0f2e22"
+        border_highlight = t["card_border"]
 
         html_code = sanitize_html(f"""
         <div style="background-color: {t['card_bg']}; border-radius: 10px; padding: 16px 12px; border: {border_highlight}; text-align: center; box-shadow: {t['card_shadow']};">
@@ -148,9 +150,23 @@ def render_signal_light_widget(plan, intersection) -> None:
                 {green_s:.1f} <span style="font-size: 0.8rem; font-weight: 400; color: {t['text_muted']};">s</span>
             </div>
             <div style="font-size: 0.72rem; color: {t['text_muted']}; margin-top: 2px;">
-                {'Active Green Phase' if is_active else 'Resting Red Phase'}
+                green per cycle
             </div>
         </div>
         """)
         with cols[idx]:
             st.markdown(html_code, unsafe_allow_html=True)
+
+    # One cycle drawn to scale: each phase's green, then the lost time (clearance)
+    palette = ["#10b981", "#3b82f6", "#a855f7", "#f59e0b", "#ec4899", "#14b8a6", "#6366f1", "#84cc16"]
+    segs, lost_each = [], (plan.cycle - sum(plan.green.values())) / max(1, len(phases))
+    for k, (phase_id, green_s) in enumerate(phases):
+        segs.append((f"{phase_id} green {green_s:.0f}s", green_s, palette[k % len(palette)]))
+        segs.append(("clearance", lost_each, "#94a3b8"))
+    bar = "".join(
+        f'<div title="{label}" style="flex: {max(w, 0.01):.3f}; background: {c}; height: 14px;"></div>' for label, w, c in segs
+    )
+    st.markdown(sanitize_html(f"""
+    <div style="margin-top: 10px; font-size: 0.75rem; color: {t['text_muted']};">One {plan.cycle:.0f} s cycle (hover for details):</div>
+    <div style="display: flex; border-radius: 6px; overflow: hidden; margin-top: 4px;">{bar}</div>
+    """), unsafe_allow_html=True)

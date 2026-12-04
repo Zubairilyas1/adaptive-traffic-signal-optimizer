@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-from typing import Optional
+import json
 
 try:
     import _bootstrap  # noqa: F401
@@ -23,14 +22,10 @@ from app.components.theme import (
     render_breadcrumb,
     render_header,
     render_kpi_grid,
-    render_theme_toggle,
     sanitize_html,
 )
-from src.decision.corridor_coordinator import (
-    CorridorCoordinator,
-    CorridorTelemetry,
-    RobertsonPlatoonParams,
-)
+from src import config
+from src.decision.corridor_coordinator import CorridorCoordinator, CorridorTelemetry
 from src.decision.nema_dual_ring import NEMAPhase
 from src.sumo.corridor_network import ArterialCorridorConfig
 
@@ -75,9 +70,9 @@ with st.sidebar:
     st.markdown("---")
     st.markdown("### Progression Stepper")
     col_s1, col_s2, col_s3 = st.columns(3)
-    step_1s = col_s1.button("+1s", use_container_width=True)
-    step_5s = col_s2.button("+5s", use_container_width=True)
-    reset_btn = col_s3.button("Reset", use_container_width=True)
+    step_1s = col_s1.button("+1s", width="stretch")
+    step_5s = col_s2.button("+5s", width="stretch")
+    reset_btn = col_s3.button("Reset", width="stretch")
 
 # ---------------------------------------------------------------------------
 # Session State Management
@@ -92,15 +87,20 @@ cfg = ArterialCorridorConfig(
 if (
     "corridor_coordinator" not in st.session_state
     or reset_btn
-    or st.session_state.get("last_cycle") != common_cycle_s
-    or st.session_state.get("last_speed") != prog_speed_kmh
+    # any geometry change needs new offsets (the spacing sliders used to do nothing)
+    or st.session_state.get("last_corridor_cfg") != (common_cycle_s, prog_speed_kmh, d12_m, d23_m)
 ):
     st.session_state["corridor_coordinator"] = CorridorCoordinator(config=cfg)
-    st.session_state["last_cycle"] = common_cycle_s
-    st.session_state["last_speed"] = prog_speed_kmh
+    st.session_state["last_corridor_cfg"] = (common_cycle_s, prog_speed_kmh, d12_m, d23_m)
     st.session_state["corridor_queues"] = {"J1": 0.0, "J2": 0.0, "J3": 0.0}
 
 coordinator: CorridorCoordinator = st.session_state["corridor_coordinator"]
+
+with st.sidebar:
+    from app.components.autoplay import autoplay
+
+    autoplay("Auto-play (1 s per tick)", "corridor_auto",
+             lambda: coordinator.step(dt=1.0, junction_queues_m=st.session_state["corridor_queues"]))
 
 # Advance time step
 dt_advance = 0.0
@@ -123,6 +123,15 @@ telem: CorridorTelemetry = coordinator.step(
 # ---------------------------------------------------------------------------
 # Top Executive Corridor KPI Metrics (Responsive Auto-Fit Grid)
 # ---------------------------------------------------------------------------
+def _corridor_seeds() -> int:
+    try:
+        from src.reports import verified_results as vr
+
+        return vr.corridor_headline()["n_seeds"]
+    except Exception:  # noqa: BLE001
+        return 0
+
+
 render_kpi_grid([
     {
         "label": "Common Cycle",
@@ -134,7 +143,7 @@ render_kpi_grid([
     {
         "label": "Progression Speed",
         "value": f"{telem.progression_speed_kmh:.0f} km/h",
-        "delta": "12.5 m/s Design Speed",
+        "delta": f"{telem.progression_speed_kmh / 3.6:.1f} m/s design speed",
         "delta_positive": True,
         "icon": None,
     },
@@ -146,17 +155,26 @@ render_kpi_grid([
         "icon": None,
     },
     {
-        "label": "Stops Avoided",
-        "value": f"{telem.stops_avoided_pct:.1f}%",
-        "delta": "Zero-Brake Platoon",
+        "label": "Arrivals on Green",
+        "value": f"{telem.arrivals_on_green_pct:.1f}%",
+        "delta": "Robertson dispersion prediction",
         "delta_positive": True,
         "icon": None,
     },
     {
-        "label": "Travel Time Savings",
-        "value": f"-{telem.delay_reduction_pct:.1f}%",
-        "delta": "Arterial Velocity Surge",
-        "delta_positive": True,
+        "label": "Stops Reduction (SUMO)",
+        "value": "Not measured" if telem.stops_avoided_pct is None else f"{telem.stops_avoided_pct:.1f}%",
+        "delta": "Run scripts/run_corridor_experiment.py" if telem.stops_avoided_pct is None
+        else f"SB, {_corridor_seeds()} paired seeds vs simultaneous offsets",
+        "delta_positive": telem.stops_avoided_pct is not None,
+        "icon": None,
+    },
+    {
+        "label": "Travel Time Reduction (SUMO)",
+        "value": "Not measured" if telem.delay_reduction_pct is None else f"{telem.delay_reduction_pct:.1f}%",
+        "delta": "Run scripts/run_corridor_experiment.py" if telem.delay_reduction_pct is None
+        else f"SB, {_corridor_seeds()} paired seeds vs simultaneous offsets",
+        "delta_positive": telem.delay_reduction_pct is not None,
         "icon": None,
     },
 ])
@@ -179,48 +197,69 @@ with tab_tsd:
     st.markdown("### Time-Space Diagram (TSD) & Progression Bandwidth")
     st.caption("Visualizes distance vs. time. The shaded green bands represent the coordinated Green Wave trajectory through which platoons traverse without stopping.")
 
+    with st.expander("Try your own offsets (what-if)", expanded=False):
+        ideal = coordinator._calculate_ideal_offsets()
+        c_cyc = coordinator.common_cycle_s
+        o_cols = st.columns(len(coordinator.junction_specs))
+        user = {}
+        for col, j in zip(o_cols, coordinator.junction_specs):
+            user[j.junction_id] = col.slider(f"{j.junction_id} offset (s)", 0.0, float(c_cyc), float(ideal[j.junction_id]),
+                                             1.0, key=f"whatif_{j.junction_id}")
+        bw_u, bw_i = coordinator.progression_bandwidth_s(user), coordinator.progression_bandwidth_s(ideal)
+        aog_u, aog_i = coordinator.predicted_arrivals_on_green_pct(user), coordinator.predicted_arrivals_on_green_pct(ideal)
+        m1, m2 = st.columns(2)
+        m1.metric("Bandwidth (your offsets)", f"{bw_u:.1f} s", f"{bw_u - bw_i:+.1f} s vs green wave")
+        m2.metric("Arrivals on green (predicted)", f"{aog_u:.1f} %", f"{aog_u - aog_i:+.1f} pp vs green wave")
+        a1, a2 = st.columns(2)
+        if a1.button("Apply to diagram & simulation", width="stretch"):
+            coordinator.theoretical_offsets.update(user)
+            coordinator.effective_offsets.update(user)
+            st.rerun()
+        if a2.button("Reset to green-wave offsets", width="stretch"):
+            coordinator.theoretical_offsets.update(ideal)
+            coordinator.effective_offsets.update(ideal)
+            st.rerun()
+
     try:
+        # Determine dynamic theme colors
+        dark = is_dark_mode()
+        fig_face = "#0d1424" if dark else "#ffffff"
+        ax_face = "#080c14" if dark else "#f8fafc"
+        text_primary = "#f1f5f9" if dark else "#0f172a"
+        text_muted = "#94a3b8" if dark else "#475569"
+        grid_col = (1.0, 1.0, 1.0, 0.08) if dark else "#e2e8f0"  # matplotlib rejects CSS rgba() strings
+        curr_time_col = "#00f0ff" if dark else "#0f172a"
+
         # Generate Matplotlib Time-Space Diagram
-        fig, ax = plt.subplots(figsize=(12, 5.5), facecolor="#ffffff")
-        ax.set_facecolor("#f8fafc")
+        fig, ax = plt.subplots(figsize=(12, 5.5), facecolor=fig_face)
+        ax.set_facecolor(ax_face)
 
         # Time span: 2 full cycles (e.g. 180s)
         total_time_span = telem.common_cycle_s * 2.0
         c_s = telem.common_cycle_s
-        green_split = c_s * 0.45  # 45% arterial green split
-        yellow_split = 4.0
-        red_split = c_s - green_split - yellow_split
+        # Arterial signal timing drawn from the coordinator's own plan (the same
+        # plan the SUMO corridor experiment measured): arterial green, ITE yellow,
+        # all-red, then red for the cross-street phases.
+        plan = coordinator._plan_intervals()
+        aspect_colour = {"GREEN": "#10b981", "YELLOW_CHANGE": "#f59e0b"}
 
         junctions = coordinator.junction_specs
-        # Coordinates: J3 = 0m, J2 = 450m, J1 = 850m
         j_coords = {j.junction_id: j.y_pos for j in junctions}
         j_names = {j.junction_id: f"{j.name} ({j.junction_id})" for j in junctions}
 
-        # Draw Signal Timing Bars at each junction
         for jid, y_coord in j_coords.items():
             eff_offset = coordinator.effective_offsets[jid]
-
-            # Draw 2 cycles of signal aspects
             for cycle_idx in range(-1, 3):
                 cycle_start = cycle_idx * c_s + eff_offset
-
-                # Green interval
-                g_start = max(0.0, cycle_start)
-                g_end = min(total_time_span, cycle_start + green_split)
-                if g_end > g_start:
-                    ax.add_patch(patches.Rectangle((g_start, y_coord - 25), g_end - g_start, 50, color="#10b981", alpha=0.9))
-
-                # Yellow interval
-                y_start = max(0.0, cycle_start + green_split)
-                y_end = min(total_time_span, cycle_start + green_split + yellow_split)
-                if y_end > y_start:
-                    ax.add_patch(patches.Rectangle((y_start, y_coord - 25), y_end - y_start, 50, color="#f59e0b", alpha=0.9))
-
-                # Red interval
-                r_start = max(0.0, cycle_start + green_split + yellow_split)
-                r_end = min(total_time_span, cycle_start + c_s)
-                if r_end > r_start:
-                    ax.add_patch(patches.Rectangle((r_start, y_coord - 25), r_end - r_start, 50, color="#ef4444", alpha=0.85))
+                seg_start = cycle_start
+                for seg_end, p1, _p2, interval, _stage in plan:
+                    a, b = seg_start, cycle_start + seg_end
+                    seg_start = b
+                    arterial = p1.value == 2  # P2/P6 = arterial through phases
+                    colour = aspect_colour.get(interval.value, "#ef4444") if arterial else "#ef4444"
+                    lo, hi = max(0.0, a), min(total_time_span, b)
+                    if hi > lo:
+                        ax.add_patch(patches.Rectangle((lo, y_coord - 25), hi - lo, 50, color=colour, alpha=0.9))
 
         # Draw Southbound Progression Trajectory Bands (J1 -> J2 -> J3)
         # y = y1 - v * (t - t0) => t = t0 + (y1 - y) / v
@@ -234,7 +273,7 @@ with tab_tsd:
             # Green wave leading edge and trailing edge
             t_lead_top = t0
             t_lead_bot = t0 + travel_time_total
-            t_trail_top = t0 + telem.green_bandwidth_s * 0.75
+            t_trail_top = t0 + telem.green_bandwidth_s  # band width = computed progression bandwidth
             t_trail_bot = t_trail_top + travel_time_total
 
             # Draw shaded progression bandwidth polygon
@@ -252,18 +291,21 @@ with tab_tsd:
 
         # Current Simulation Time Vertical Line
         curr_t_mod = telem.corridor_time_s % total_time_span
-        ax.axvline(curr_t_mod, color="#0f172a", linestyle="-", linewidth=2.5, alpha=0.9, label=f"Current Time: {telem.corridor_time_s:.1f}s")
+        ax.axvline(curr_t_mod, color=curr_time_col, linestyle="-", linewidth=2.5, alpha=0.9, label=f"Current Time: {telem.corridor_time_s:.1f}s")
 
         # Styling
         ax.set_xlim(0, total_time_span)
         ax.set_ylim(-100, y_top + 100)
         ax.set_yticks([j_coords["J3"], j_coords["J2"], j_coords["J1"]])
-        ax.set_yticklabels([j_names["J3"], j_names["J2"], j_names["J1"]], color="#0f172a", fontsize=11, fontweight="bold")
-        ax.set_xlabel("Corridor Time (seconds) — 2 Synchronized Cycles", color="#475569", fontsize=11, fontweight="bold")
-        ax.set_ylabel("Arterial Distance (meters)", color="#475569", fontsize=11, fontweight="bold")
-        ax.tick_params(colors="#64748b", labelsize=10)
-        ax.grid(True, color="#e2e8f0", linestyle=":", alpha=0.8)
+        ax.set_yticklabels([j_names["J3"], j_names["J2"], j_names["J1"]], color=text_primary, fontsize=11, fontweight="bold")
+        ax.set_xlabel("Corridor Time (seconds) — 2 Synchronized Cycles", color=text_muted, fontsize=11, fontweight="bold")
+        ax.set_ylabel("Arterial Distance (meters)", color=text_muted, fontsize=11, fontweight="bold")
+        ax.tick_params(colors=text_muted, labelsize=10)
+        ax.grid(True, color=grid_col, linestyle=":", alpha=0.8)
+        for spine in ax.spines.values():
+            spine.set_color(grid_col)
 
+        fig.patch.set_facecolor(fig_face)
         st.pyplot(fig)
         plt.close(fig)
     except Exception as err:
@@ -311,26 +353,28 @@ with tab_preempt:
         st.markdown("#### Multi-Junction Preemption Priority Wave")
         if telem.corridor_preemption_active:
             st.error("CORRIDOR EMERGENCY WAVE ACTIVE: Sequential preemption wave clearing Southbound arterial corridor (J1 ➔ J2 ➔ J3)!")
-            if st.button("Clear Corridor Preemption", type="primary", use_container_width=True):
+            if st.button("Clear Corridor Preemption", type="primary", width="stretch"):
                 coordinator.clear_corridor_preemption()
-                st.success("Corridor preemption cleared.")
+                st.toast("Corridor preemption cleared.")
                 st.rerun()
         else:
             st.success("Corridor Preemption Standby: Coordinated dual-ring green waves operating normally.")
-            if st.button("Dispatch Southbound Emergency Wave", use_container_width=True):
+            if st.button("Dispatch Southbound Emergency Wave", width="stretch"):
                 coordinator.trigger_corridor_preemption(NEMAPhase.P6_SB_THROUGH)
-                st.warning("Dispatched Southbound Preemption Wave!")
+                st.toast("Southbound preemption wave dispatched.")
                 st.rerun()
 
-        st.markdown("""
-        **Preemption Wave Mechanics:**
-        - **Junction 1 (North Gate):** Immediate expedited clearance (0s delay).
-        - **Junction 2 (Central Plaza):** Timed preemption triggers at **+20.0s** matching ambulance travel speed.
-        - **Junction 3 (South Boulevard):** Timed preemption triggers at **+42.5s** ensuring zero conflict points.
-        """)
+        _v = coordinator.ambulance_speed_mps
+        _lines, _cum = [], 0.0
+        for _i, _j in enumerate(coordinator.junction_specs):
+            if _i > 0:
+                _cum += coordinator.junction_specs[_i - 1].distance_to_next_m
+            _lines.append(f"- **{_j.name} ({_j.junction_id}):** preemption call at **+{_cum / _v:.1f} s** "
+                          f"({_cum:.0f} m at {_v * 3.6:.0f} km/h); clearance starts 4 s before arrival.")
+        st.markdown("**Preemption Wave Mechanics** (computed from the corridor geometry):" + chr(10) + chr(10).join(_lines))
 
     with col_p2:
-        st.markdown("#### Dynamic Queue Clearance Offset Adjustment ($\theta_j^*$)")
+        st.markdown(r"#### Dynamic Queue Clearance Offset Adjustment ($\theta_j^*$)")
         st.caption("When residual queues form downstream, the offset decrements: $\\theta_j^* = \\theta_j - \\frac{Q_j \\cdot h_{\\text{sat}}}{3600}$.")
 
         q_j1 = st.slider("Junction 1 Queue (m)", min_value=0.0, max_value=80.0, value=float(st.session_state["corridor_queues"]["J1"]), step=5.0)
@@ -352,65 +396,73 @@ with tab_preempt:
                 "Clearance Lead Time (Δθ)": f"-{adj:.1f}s",
                 "Effective Offset (θ*)": f"{eff:.1f}s",
             })
-        st.dataframe(pd.DataFrame(q_data), use_container_width=True)
+        st.dataframe(pd.DataFrame(q_data), width="stretch")
 
 # ---------------------------------------------------------------------------
 # TAB 3: Municipal Arterial Performance Audit
 # ---------------------------------------------------------------------------
 with tab_audit:
-    st.markdown("### Municipal Arterial Corridor Benchmark Audit")
-    st.caption("Microscopic simulation performance comparing uncoordinated legacy signals against OptiFlow's coordinated green-wave engine across a 3-junction 850m arterial.")
+    st.markdown("### Measured Corridor Benchmark (SUMO)")
+    st.caption(
+        f"3-junction, {ArterialCorridorConfig().d12_m + ArterialCorridorConfig().d23_m:.0f} m arterial in SUMO "
+        "(default spacing; the sliders above do not change this recorded benchmark). "
+        "Each offset plan runs on identical Bernoulli demand "
+        "(paired seeds). Produced by `scripts/run_corridor_experiment.py`; nothing here is hand-entered."
+    )
 
-    b1, b2, b3 = st.columns(3)
-    b1.metric("Corridor Stops Avoided", "78.4%", "Platoon Progression")
-    b2.metric("Fuel Consumption Savings", "22.8%", "Less Idle & Acceleration")
-    b3.metric("Tailpipe CO2 Reductions", "19.5%", "Green Corridor")
+    corridor_path = config.ROOT / "reports" / "corridor_results.json"
+    if not corridor_path.exists():
+        st.warning("Corridor experiment not run yet. Run `.venv/Scripts/python scripts/run_corridor_experiment.py`.")
+    else:
+        corridor = json.loads(corridor_path.read_text(encoding="utf-8"))
+        regime_labels = {
+            "design": "Design demand (v/c ≈ 0.76)",
+            "oversaturated": "Oversaturated (v/c ≈ 1.8)",
+        }
+        regime = st.radio(
+            "Demand regime",
+            list(corridor["scenarios"].keys()),
+            format_func=lambda k: regime_labels.get(k, k),
+            horizontal=True,
+            key="corridor_regime",
+        )
+        sc = corridor["scenarios"][regime]
+        comp = sc["comparisons"]
+        sb = comp["green_wave_vs_simultaneous_SB"]
 
-    # Detailed comparative dataframe
-    bench_data = {
-        "Performance Indicator": [
-            "Average Arterial Travel Time (s)",
-            "Stops per Through Vehicle",
-            "Average Progression Speed (km/h)",
-            "Green Wave Bandwidth Efficiency (%)",
-            "Queue Spillback Incidents / hr",
-            "Emergency Response Corridor Clearance (s)",
-            "Estimated Annual Municipal Fuel Savings (Gallons/km)",
-        ],
-        "Uncoordinated Fixed-Time": [
-            "142.5 s",
-            "2.4 stops",
-            "21.5 km/h",
-            "0.0% (No Band)",
-            "18 incidents",
-            "68.0 s",
-            "Baseline",
-        ],
-        "Fixed-Offset SCATS Baseline": [
-            "118.0 s",
-            "1.2 stops",
-            "28.2 km/h",
-            "31.2%",
-            "9 incidents",
-            "45.0 s",
-            "+12,400 Gal",
-        ],
-        "OptiFlow Adaptive Green-Wave": [
-            "74.2 s (-47.9%)",
-            "0.2 stops (-91.7%)",
-            "44.8 km/h (+108.4%)",
-            "46.5% (+49.0%)",
-            "0 incidents (-100%)",
-            "18.5 s (-72.8%)",
-            "+34,200 Gal (-22.8%)",
-        ],
-    }
-    st.dataframe(pd.DataFrame(bench_data), use_container_width=True)
+        b1, b2, b3 = st.columns(3)
+        b1.metric("SB Travel Time", f"{sb['travel_time_s']['treatment_mean']:.0f} s",
+                  f"{-sb['travel_time_s']['pct_reduction']:.1f}% vs uncoordinated", delta_color="inverse")
+        b2.metric("SB Stops / Vehicle", f"{sb['stops_per_veh']['treatment_mean']:.2f}",
+                  f"{-sb['stops_per_veh']['pct_reduction']:.1f}% vs uncoordinated", delta_color="inverse")
+        b3.metric("Arterial v/c", f"{sc['v_over_c']:.2f}",
+                  f"{sc['arterial_vph']:.0f} veh/h on 1 through lane", delta_color="off")
 
-    st.markdown(r"""
-    > [!TIP]
-    > **Mathematical Defense Takeaway:** Coordinated arterial signal timing saves up to **$78.4\%$ of vehicular stops** by aligning the cycle split with the physical platoon dispersion speed ($v_{\text{prog}}$). When an emergency vehicle is detected, preemption ripples downstream sequentially, creating a cleared path before the vehicle arrives.
-    """)
+        rows = []
+        for key, metrics in comp.items():
+            baseline, direction = key.replace("green_wave_vs_", "").rsplit("_", 1)
+            for metric, r in metrics.items():
+                lo, hi = r["ci95_abs"]
+                rows.append({
+                    "Direction": direction,
+                    "Baseline": baseline,
+                    "Metric": metric,
+                    "Baseline mean": round(r["baseline_mean"], 2),
+                    "Green wave mean": round(r["treatment_mean"], 2),
+                    "Reduction %": round(r["pct_reduction"], 1),
+                    "95% CI (abs)": f"[{lo:.2f}, {hi:.2f}]",
+                })
+        st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
+        st.caption(f"Seeds: {sc['seeds']}. Offsets (s): {corridor['green_wave_offsets_s']}.")
+
+        st.info(
+            "**Defense takeaway:** a one-way green wave cuts southbound stops and travel time "
+            "with tight confidence intervals, but the opposite direction gets no comparable "
+            "benefit (it can even stop more than with random offsets). That is the classic "
+            "two-way progression trade-off: with 400 m / 450 m spacing and a 90 s cycle, both "
+            "directions cannot share one band. Under oversaturation the gains shrink because "
+            "standing queues, not offsets, dominate delay."
+        )
 
     st.markdown("---")
     t_thesis = get_theme_tokens()
@@ -418,27 +470,28 @@ with tab_audit:
     <div style="background: {t_thesis['card_bg']}; border: {t_thesis['card_border']}; border-radius: 12px; padding: 22px 26px; margin: 18px 0; box-shadow: {t_thesis['card_shadow']};">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
             <div style="font-size: 1.25rem; font-weight: 700; color: {t_thesis['title_color']};">Official Master Engineering Defense Thesis</div>
-            <span style="background: {t_thesis['subtle_bg']}; color: {'#60a5fa' if is_dark_mode() else '#1d4ed8'}; border: {t_thesis['subtle_border']}; padding: 4px 12px; border-radius: 6px; font-size: 0.76rem; font-weight: 700; letter-spacing: 0.04em;">14 PAGES · CERTIFIED PDF</span>
+            <span style="background: {t_thesis['subtle_bg']}; color: {'#60a5fa' if is_dark_mode() else '#1d4ed8'}; border: {t_thesis['subtle_border']}; padding: 4px 12px; border-radius: 6px; font-size: 0.76rem; font-weight: 700; letter-spacing: 0.04em;">PDF</span>
         </div>
         <div style="font-size: 0.92rem; color: {t_thesis['text_muted']}; line-height: 1.5; margin-bottom: 6px;">
-            Formal publication-grade academic defense whitepaper compiling all mathematical derivations (Webster, HCM PCU, Homography IPM, NEMA TS2 Dual-Ring, Robertson's Platoon Dispersion 1969), system architectures, paired simulation benchmarks, and the 12-question Examiner Counter-Attack Defense Matrix.
+            Project thesis: Webster timing, PCU weighting (literature vs SUMO-calibrated factors), IPM homography, NEMA dual ring, ITE clearance, Robertson platoon dispersion (1969), and the measured SUMO results with 95% confidence intervals. All numbers are generated from reports/results_summary.json.
         </div>
     </div>
     """), unsafe_allow_html=True)
 
-    thesis_pdf_path = Path("reports/OptiFlow_Master_Engineering_Thesis.pdf")
+    thesis_pdf_path = config.ROOT / "reports" / "OptiFlow_Master_Engineering_Thesis.pdf"
     if not thesis_pdf_path.exists():
         from src.reports.master_thesis_pdf import generate_master_thesis_pdf
-        generate_master_thesis_pdf(thesis_pdf_path)
+        with st.spinner("Building the thesis PDF ..."):
+            generate_master_thesis_pdf(thesis_pdf_path)
 
     if thesis_pdf_path.exists():
         with open(thesis_pdf_path, "rb") as f:
             pdf_bytes = f.read()
         st.download_button(
-            label="Download Certified Master Engineering Defense Thesis (PDF)",
+            label="Download Project Thesis (PDF)",
             data=pdf_bytes,
             file_name="OptiFlow_Master_Engineering_Thesis.pdf",
             mime="application/pdf",
-            use_container_width=True,
+            width="stretch",
             type="primary",
         )

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Any
 
 try:
     import _bootstrap  # noqa: F401
@@ -14,32 +13,79 @@ import streamlit as st
 
 from app.components.state import init_state
 from app.components.theme import (
+    is_dark_mode,
     apply_theme,
     get_theme_tokens,
-    is_dark_mode,
     render_breadcrumb,
     render_header,
     render_kpi_grid,
-    render_theme_toggle,
     sanitize_html,
 )
-from src.decision.nema_dual_ring import (
-    NEMADecision,
-    NEMADualRingController,
-    NEMAPhase,
-    PhaseInterval,
-    RingBarrierStage,
-    are_phases_compatible,
-)
+from src.decision.nema_dual_ring import NEMAPhase, PhaseInterval, RingBarrierStage
 from src.reports.audit_report import MunicipalAuditData, generate_municipal_pdf_report
-from src.rl.nema_agent import (
-    NEMAAction,
-    NEMADualRingAgent,
-    NEMAPolicyDecision,
-)
-from src.sumo.nema_network import NEMA_8_MOVEMENTS, build_nema_tls_state_string
+from src.rl.nema_agent import NEMADualRingAgent
+from src.sumo.nema_network import build_nema_tls_state_string
+
+
+def _ring_sequence(ring: str, before: list[str], after: list[str]) -> None:
+    """Ring phase order as chips that never break inside a label."""
+    chip = lambda t: (f'<span style="white-space:nowrap; font-family:JetBrains Mono,monospace; font-size:0.78rem; '
+                      f'padding:1px 6px; border-radius:4px; background:rgba(59,130,246,0.12); '
+                      f'color:{"#93c5fd" if is_dark_mode() else "#1d4ed8"};">{t}</span>')
+    arrow = " &rarr; "
+    html = (f'<div style="line-height:2.0; font-size:0.9rem;"><b>{ring} sequence:</b> '
+            + arrow.join(chip(t) for t in before)
+            + ' <span style="white-space:nowrap; font-weight:700;">&#10074;&#10074; BARRIER &#10074;&#10074;</span> '
+            + arrow.join(chip(t) for t in after) + "</div>")
+    st.markdown(html, unsafe_allow_html=True)
+
+def _ring_barrier_svg(h: dict) -> str:
+    """NEMA ring-and-barrier diagram: 2 rings x 4 phases, barrier between the stages,
+    the active phase of each ring coloured by its interval."""
+    dark = is_dark_mode()
+    fg, muted, box, edge = (("#f1f5f9", "#94a3b8", "#1f2937", "#334155") if dark
+                            else ("#0f172a", "#475569", "#f1f5f9", "#cbd5e1"))
+    colour = {"GREEN": "#10b981", "YELLOW_CHANGE": "#f59e0b", "ALL_RED_CLEARANCE": "#ef4444", "RED_HOLD": "#ef4444"}
+    active = {int(h["ring1_phase"].split("_")[0][1:]): h["ring1_interval"],
+              int(h["ring2_phase"].split("_")[0][1:]): h["ring2_interval"]}
+    words = {"NB": "NB", "SB": "SB", "EB": "EB", "WB": "WB", "THROUGH": "thru", "LEFT": "left"}
+    from src.decision.nema_dual_ring import NEMAPhase as _P
+    label = {ph.value: " ".join(words.get(w, w) for w in ph.name.split("_")[1:]) for ph in _P}
+    cells = []
+    for ring, phases, y in ((1, (1, 2, 3, 4), 34), (2, (5, 6, 7, 8), 96)):
+        cells.append(f'<text x="8" y="{y + 28}" fill="{muted}" font-size="12" font-weight="700">Ring {ring}</text>')
+        for k, ph in enumerate(phases):
+            x = 70 + k * 120 + (20 if k >= 2 else 0)
+            fill = colour.get(active.get(ph, ""), box)
+            txt = "#ffffff" if ph in active else fg
+            cells.append(f'<rect x="{x}" y="{y}" width="110" height="46" rx="8" fill="{fill}" stroke="{edge}"/>'
+                         f'<text x="{x + 55}" y="{y + 20}" fill="{txt}" font-size="13" font-weight="700" text-anchor="middle">P{ph}</text>'
+                         f'<text x="{x + 55}" y="{y + 37}" fill="{txt}" font-size="11" text-anchor="middle">{label[ph]}</text>')
+    stage = "Stage 1 (N-S)" if "1" in str(h.get("current_stage", "")) else "Stage 2 (E-W)"
+    return f"""
+<div style="margin: 8px 0 14px 0;">
+<svg viewBox="0 0 560 160" style="width: 100%; max-width: 640px;">
+  <text x="70" y="20" fill="{muted}" font-size="11">Stage 1: north-south</text>
+  <text x="330" y="20" fill="{muted}" font-size="11">Stage 2: east-west</text>
+  {''.join(cells)}
+  <line x1="315" y1="26" x2="315" y2="150" stroke="{fg}" stroke-width="3" stroke-dasharray="6 4"/>
+  <text x="318" y="156" fill="{muted}" font-size="10">barrier</text>
+</svg>
+<div style="font-size: 0.75rem; color: {muted};">Active: {stage}. Green / yellow / red = the interval each ring is in; both rings cross the barrier together.</div>
+</div>"""
+
+
+def _readable(phase) -> str:
+    """P2_NB_THROUGH -> 'Northbound through' (the raw enum name was shown on screen)."""
+    words = {"NB": "Northbound", "SB": "Southbound", "EB": "Eastbound", "WB": "Westbound",
+             "THROUGH": "through", "LEFT": "left"}
+    return " ".join(words.get(w, w.title()) for w in phase.name.split("_")[1:])
+
+
+DEFAULT_HEADWAY_S = 1.8  # one default for every tab (Step used 2.0, the Demand tab 1.8)
 
 init_state()
+st.session_state.setdefault("nema_headway", {p.value: DEFAULT_HEADWAY_S for p in NEMAPhase})
 apply_theme()
 
 render_breadcrumb("OPERATIONS > NEMA TS2 DUAL-RING STUDIO")
@@ -64,7 +110,7 @@ agent: NEMADualRingAgent = st.session_state["nema_agent"]
 # Top Executive Metrics Row (Responsive Auto-Fit Grid)
 # ---------------------------------------------------------------------------
 curr_dec = agent.controller
-stage_label = "Stage 1 (Major N-S)" if curr_dec.current_stage == RingBarrierStage.STAGE_1_MAJOR_NS else "Stage 2 (Minor E-W)"
+stage_label = "Stage 1 (N-S)" if curr_dec.current_stage == RingBarrierStage.STAGE_1_MAJOR_NS else "Stage 2 (E-W)"
 
 render_kpi_grid([
     {
@@ -112,6 +158,11 @@ tab_viz, tab_demand, tab_matrix = st.tabs([
 # TAB 1: Dual-Ring Visualizer
 # ---------------------------------------------------------------------------
 with tab_viz:
+    active_preempt = st.session_state.get("nema_preemption")
+    if active_preempt is not None:
+        st.error(
+            f"🚨 **EMERGENCY PREEMPTION ENGAGED FOR PHASE {active_preempt}** — Non-priority phases held at all-red clearance."
+        )
     st.markdown("### NEMA TS 2 Dual-Ring Barrier State Machine")
     st.caption("Parallel rings execute independently within each stage, but must cross the barrier simultaneously to guarantee zero conflicting movements.")
 
@@ -138,7 +189,7 @@ with tab_viz:
         st.markdown(sanitize_html(f"""
         <div style="background: {t_nema['card_bg']}; border: {t_nema['card_border']}; border-radius: 12px; padding: 18px; margin-bottom: 12px; box-shadow: {t_nema['card_shadow']};">
             <div style="display: flex; justify-content: space-between; align-items: center;">
-                <span style="font-size: 1.15rem; font-weight: 700; color: {t_nema['title_color']};">Phase {p1.value}: {p1.name}</span>
+                <span style="font-size: 1.15rem; font-weight: 700; color: {t_nema['title_color']};">Phase {p1.value}: {_readable(p1)}</span>
                 <span style="background: {c1}; color: #000; font-weight: 700; padding: 4px 10px; border-radius: 6px; font-size: 0.8rem; letter-spacing: 0.04em;">{int1.value}</span>
             </div>
             <p style="color: {t_nema['text_muted']}; font-size: 0.88rem; margin-top: 8px;">
@@ -150,13 +201,18 @@ with tab_viz:
         </div>
         """), unsafe_allow_html=True)
 
-        st.markdown("**Ring 1 Sequential Loop:** `Phase 1 (SB Left)` ➔ `Phase 2 (NB Thru)` ❚❚ **[BARRIER]** ❚❚ `Phase 3 (WB Left)` ➔ `Phase 4 (EB Thru)`")
+        _ring_sequence("Ring 1", ["Phase 1 (SB Left)", "Phase 2 (NB Thru)"], ["Phase 3 (WB Left)", "Phase 4 (EB Thru)"])
 
     with col_bar:
-        if curr_dec.ring1_interval == PhaseInterval.RED_HOLD or curr_dec.ring2_interval == PhaseInterval.RED_HOLD:
-            badge_html = """<div style="background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.3); border-radius: 8px; padding: 12px 6px; text-align: center; color: #fca5a5; font-size: 0.75rem; font-weight: 700; line-height: 1.4;">BARRIER<br>LOCKED</div>"""
+        locked = (curr_dec.ring1_interval == PhaseInterval.RED_HOLD
+                  or curr_dec.ring2_interval == PhaseInterval.RED_HOLD)
+        # text colour per theme: the pale tints were unreadable on the light background
+        if locked:
+            fg = "#fca5a5" if is_dark_mode() else "#b91c1c"
+            badge_html = f"""<div style="background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.35); border-radius: 8px; padding: 12px 6px; text-align: center; color: {fg}; font-size: 0.75rem; font-weight: 700; line-height: 1.4;">BARRIER<br>LOCKED</div>"""
         else:
-            badge_html = """<div style="background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.3); border-radius: 8px; padding: 12px 6px; text-align: center; color: #6ee7b7; font-size: 0.75rem; font-weight: 700; line-height: 1.4;">STAGE<br>ACTIVE</div>"""
+            fg = "#6ee7b7" if is_dark_mode() else "#047857"
+            badge_html = f"""<div style="background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.35); border-radius: 8px; padding: 12px 6px; text-align: center; color: {fg}; font-size: 0.75rem; font-weight: 700; line-height: 1.4;">STAGE<br>ACTIVE</div>"""
         st.markdown(sanitize_html(f"""
         <div style="text-align: center; padding-top: 36px;">
             {badge_html}
@@ -173,7 +229,7 @@ with tab_viz:
         st.markdown(sanitize_html(f"""
         <div style="background: {t_nema['card_bg']}; border: {t_nema['card_border']}; border-radius: 12px; padding: 18px; margin-bottom: 12px; box-shadow: {t_nema['card_shadow']};">
             <div style="display: flex; justify-content: space-between; align-items: center;">
-                <span style="font-size: 1.15rem; font-weight: 700; color: {t_nema['title_color']};">Phase {p2.value}: {p2.name}</span>
+                <span style="font-size: 1.15rem; font-weight: 700; color: {t_nema['title_color']};">Phase {p2.value}: {_readable(p2)}</span>
                 <span style="background: {c2}; color: #000; font-weight: 700; padding: 4px 10px; border-radius: 6px; font-size: 0.8rem; letter-spacing: 0.04em;">{int2.value}</span>
             </div>
             <p style="color: {t_nema['text_muted']}; font-size: 0.88rem; margin-top: 8px;">
@@ -185,41 +241,41 @@ with tab_viz:
         </div>
         """), unsafe_allow_html=True)
 
-        st.markdown("**Ring 2 Sequential Loop:** `Phase 5 (NB Left)` ➔ `Phase 6 (SB Thru)` ❚❚ **[BARRIER]** ❚❚ `Phase 7 (EB Left)` ➔ `Phase 8 (WB Thru)`")
+        _ring_sequence("Ring 2", ["Phase 5 (NB Left)", "Phase 6 (SB Thru)"], ["Phase 7 (EB Left)", "Phase 8 (WB Thru)"])
 
     st.markdown("---")
 
     # Step Execution Controls
+    def _nema_step(n: int = 1) -> None:
+        """Advance the dual-ring agent n seconds with the current demand (shared by
+        the buttons and auto-play)."""
+        q_m = st.session_state.get("nema_queues", {p: 15.0 for p in NEMAPhase})
+        pcu = st.session_state.get("nema_pcu", {p: 10.0 for p in NEMAPhase})
+        hway = st.session_state["nema_headway"]
+        preempt = st.session_state.get("nema_preemption", None)
+        for _ in range(n):
+            dec = st.session_state["nema_agent"].step(
+                dt=1.0, queues_m=q_m, pcu_counts=pcu, headways=hway, preemption_call=preempt)
+            st.session_state["nema_sim_time"] += 1.0
+            st.session_state["nema_history"].append(dec.to_dict())
+
+    from app.components.autoplay import autoplay
+
+    autoplay("Auto-play (1 s per tick)", "nema_auto", lambda: _nema_step(1))
     c_ctrl1, c_ctrl2, c_ctrl3, c_ctrl4 = st.columns([2, 2, 2, 2])
 
     with c_ctrl1:
-        if st.button("Step (1.0s)", use_container_width=True):
-            # Extract demand from session state or defaults
-            q_m = st.session_state.get("nema_queues", {p: 15.0 for p in NEMAPhase})
-            pcu = st.session_state.get("nema_pcu", {p: 10.0 for p in NEMAPhase})
-            hway = st.session_state.get("nema_headway", {p.value: 2.0 for p in NEMAPhase})
-            preempt = st.session_state.get("nema_preemption", None)
-
-            dec = agent.step(dt=1.0, queues_m=q_m, pcu_counts=pcu, headways=hway, preemption_call=preempt)
-            st.session_state["nema_sim_time"] += 1.0
-            st.session_state["nema_history"].append(dec.to_dict())
+        if st.button("Step (1.0s)", width="stretch"):
+            _nema_step(1)
             st.rerun()
 
     with c_ctrl2:
-        if st.button("Fast-Forward (10s)", use_container_width=True):
-            q_m = st.session_state.get("nema_queues", {p: 15.0 for p in NEMAPhase})
-            pcu = st.session_state.get("nema_pcu", {p: 10.0 for p in NEMAPhase})
-            hway = st.session_state.get("nema_headway", {p.value: 2.0 for p in NEMAPhase})
-            preempt = st.session_state.get("nema_preemption", None)
-
-            for _ in range(10):
-                dec = agent.step(dt=1.0, queues_m=q_m, pcu_counts=pcu, headways=hway, preemption_call=preempt)
-                st.session_state["nema_sim_time"] += 1.0
-                st.session_state["nema_history"].append(dec.to_dict())
+        if st.button("Fast-Forward (10s)", width="stretch"):
+            _nema_step(10)
             st.rerun()
 
     with c_ctrl3:
-        if st.button("Reset Simulation State", use_container_width=True):
+        if st.button("Reset Simulation State", width="stretch"):
             st.session_state["nema_agent"] = NEMADualRingAgent(policy_mode="max_pressure")
             st.session_state["nema_history"] = []
             st.session_state["nema_sim_time"] = 0.0
@@ -229,16 +285,37 @@ with tab_viz:
     with c_ctrl4:
         st.info(f"Sim Time: **{st.session_state['nema_sim_time']:.0f}s** | Steps: **{len(st.session_state['nema_history'])}**")
 
+    # Ring-and-barrier diagram of the current state (animates with auto-play)
+    if st.session_state["nema_history"]:
+        st.markdown(_ring_barrier_svg(st.session_state["nema_history"][-1]), unsafe_allow_html=True)
+
     # Recent Telemetry Log Table
     if st.session_state["nema_history"]:
         st.markdown("#### Live Closed-Loop Decision Log")
-        df_hist = pd.DataFrame(st.session_state["nema_history"][-8:])
-        st.dataframe(df_hist, use_container_width=True)
+        # A readable step-by-step log instead of every raw field of the decision record
+        hist = st.session_state["nema_history"][-8:]
+        start_step = len(st.session_state["nema_history"]) - len(hist) + 1
+        _iv = {"GREEN": "green", "YELLOW_CHANGE": "yellow", "ALL_RED_CLEARANCE": "all-red", "RED_HOLD": "red (barrier)"}
+        df_hist = pd.DataFrame([{
+            "Step": start_step + k,
+            "Ring 1": f"{h['ring1_phase'].split('_')[0]} {_iv.get(h['ring1_interval'], h['ring1_interval'])} ({h['ring1_elapsed_s']:.0f}s)",
+            "Ring 2": f"{h['ring2_phase'].split('_')[0]} {_iv.get(h['ring2_interval'], h['ring2_interval'])} ({h['ring2_elapsed_s']:.0f}s)",
+            "Agent action": h["action_name"] + (" (safety-masked)" if h.get("action_masked") else ""),
+            "Why": h["rationale"],
+            "Preemption": h.get("active_preemption") or "-",
+        } for k, h in enumerate(hist)])
+        st.dataframe(df_hist, width="stretch", hide_index=True)
 
 # ---------------------------------------------------------------------------
 # TAB 2: Demand Injector & Preemption
 # ---------------------------------------------------------------------------
 with tab_demand:
+    active_preempt = st.session_state.get("nema_preemption")
+    if active_preempt is not None:
+        st.error(
+            f"🚨 **EMERGENCY PREEMPTION ACTIVE — PHASE {active_preempt} SEIZED** | "
+            "Normal barrier dual-ring progression is suppressed. Transit/Emergency vehicle has full priority clearance."
+        )
     st.markdown("### 8-Movement Traffic Demand & Queue Simulator")
     st.caption("Adjust real-time queues and vehicle arrivals across all 8 standard NEMA movements to test dynamic gap-out and barrier coordination.")
 
@@ -248,8 +325,7 @@ with tab_demand:
         st.session_state["nema_queues"] = {p: 15.0 for p in NEMAPhase}
     if "nema_pcu" not in st.session_state:
         st.session_state["nema_pcu"] = {p: 10.0 for p in NEMAPhase}
-    if "nema_headway" not in st.session_state:
-        st.session_state["nema_headway"] = {p.value: 1.8 for p in NEMAPhase}
+    pass  # nema_headway is initialised once at the top of the page
 
     with c_d1:
         st.markdown("#### Stage 1 Movements: Major Street (North-South)")
@@ -295,16 +371,16 @@ with tab_demand:
 
     with c_pre2:
         st.markdown("<div style='height: 28px;'></div>", unsafe_allow_html=True)
-        if st.button("Dispatch Preemption Clearance", type="primary", use_container_width=True):
+        if st.button("Dispatch Preemption Clearance", type="primary", width="stretch"):
             st.session_state["nema_preemption"] = target_p[0]
-            st.warning(f"Preemption Priority Called for Phase {target_p[0]}!")
+            st.toast(f"Preemption Priority Called for Phase {target_p[0]}!")
             st.rerun()
 
     with c_pre3:
         st.markdown("<div style='height: 28px;'></div>", unsafe_allow_html=True)
-        if st.button("Clear Preemption", use_container_width=True):
+        if st.button("Clear Preemption", width="stretch"):
             st.session_state["nema_preemption"] = None
-            st.success("Preemption cleared. Resuming normal dual-ring actuation.")
+            st.toast("Preemption cleared. Resuming normal dual-ring actuation.")
             st.rerun()
 
 # ---------------------------------------------------------------------------
@@ -344,18 +420,21 @@ with tab_matrix:
 
     st.markdown("---")
     st.markdown("### Official Municipal Traffic Engineering Audit Report (PDF)")
-    st.caption("Generate a certified vector PDF engineering audit document containing the NEMA TS2 dual-ring timing calculations.")
+    st.caption("Export a PDF summary of the current NEMA TS2 dual-ring state and ITE clearance intervals.")
 
-    if st.button("Generate Municipal Audit Report (PDF)", use_container_width=True):
+    if st.button("Generate Municipal Audit Report (PDF)", width="stretch"):
         muni_data = MunicipalAuditData(
             intersection_name="Central Arterial Junction (NEMA TS2 8-Phase)",
             controller_mode=f"NEMA TS2 Dual-Ring Actuated ({stage_label})",
-            cycle_length_s=curr_dec.configs[curr_dec.ring1_phase].max_green_s + curr_dec.configs[curr_dec.ring2_phase].max_green_s,
+            regime_name="NEMA TS2 actuated (no fixed cycle)",
             phase_greens_s={
-                f"Ring 1 P{curr_dec.ring1_phase.value}": curr_dec.ring1_elapsed_s,
-                f"Ring 2 P{curr_dec.ring2_phase.value}": curr_dec.ring2_elapsed_s,
+                f"Ring 1 P{curr_dec.ring1_phase.value} elapsed": curr_dec.ring1_elapsed_s,
+                f"Ring 2 P{curr_dec.ring2_phase.value} elapsed": curr_dec.ring2_elapsed_s,
             },
-            metric_queues_m={f"Phase {p.value} ({p.name})": float(st.session_state.get("nema_queues", {}).get(p, 15.0)) for p in NEMAPhase},
+            metric_queues_m={
+                f"P{p.value}": float(q)
+                for p, q in st.session_state.get("nema_queues", {}).items()
+            },
         )
         pdf_bytes = generate_municipal_pdf_report(muni_data)
         st.download_button(
@@ -363,5 +442,5 @@ with tab_matrix:
             data=pdf_bytes,
             file_name="NEMA_TS2_Dual_Ring_Traffic_Audit.pdf",
             mime="application/pdf",
-            use_container_width=True,
+            width="stretch",
         )

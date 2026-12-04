@@ -20,47 +20,35 @@ from src import config
 from src.analysis import pcu as pcu_mod
 from src.analysis.queue import congestion_index
 from src.decision.delay import DelayComparison
-from src.decision.intersection import Intersection
+from src.decision.intersection import Intersection, SignalPlan
 from src.inference.analyze_video import ClipCounts
 
 
 def _apply_telemetry_theme(chart: alt.Chart) -> alt.Chart:
-    """Apply Image 2 high-tech dark telemetry console styling."""
+    """Chart styling that follows the app's light/dark toggle (it was always dark)."""
+    try:
+        from app.components.theme import is_dark_mode
+
+        dark = is_dark_mode()
+    except Exception:  # noqa: BLE001 - outside Streamlit
+        dark = False
+    if dark:
+        bg, axis, grid, label, title_c, head = ("#0d1424", "rgba(255,255,255,0.14)", "rgba(255,255,255,0.05)",
+                                                 "#94a3b8", "#cbd5e1", "#ffffff")
+    else:
+        bg, axis, grid, label, title_c, head = ("#ffffff", "#cbd5e1", "#eef2f7", "#475569", "#1e293b", "#0f172a")
+    mono = "JetBrains Mono, Consolas, monospace"
     return (
-        chart.configure(
-            background="#0d1424",
-        )
-        .configure_view(
-            stroke="transparent",
-        )
+        chart.configure(background=bg)
+        .configure_view(stroke="transparent")
         .configure_axis(
-            domainColor="rgba(255, 255, 255, 0.14)",
-            gridColor="rgba(255, 255, 255, 0.05)",
-            tickColor="rgba(255, 255, 255, 0.14)",
-            labelColor="#94a3b8",
-            titleColor="#cbd5e1",
-            labelFont="JetBrains Mono, Consolas, monospace",
-            titleFont="JetBrains Mono, Consolas, monospace",
-            labelFontSize=11,
-            titleFontSize=12,
-            titleFontWeight="bold",
+            domainColor=axis, gridColor=grid, tickColor=axis, labelColor=label, titleColor=title_c,
+            labelFont=mono, titleFont=mono, labelFontSize=11, titleFontSize=12, titleFontWeight="bold",
         )
-        .configure_title(
-            color="#ffffff",
-            font="JetBrains Mono, Consolas, monospace",
-            fontSize=13,
-            fontWeight="bold",
-            anchor="start",
-            offset=12,
-        )
+        .configure_title(color=head, font=mono, fontSize=13, fontWeight="bold", anchor="start", offset=12)
         .configure_legend(
-            labelColor="#94a3b8",
-            titleColor="#cbd5e1",
-            labelFont="JetBrains Mono, Consolas, monospace",
-            titleFont="JetBrains Mono, Consolas, monospace",
-            labelFontSize=11,
-            titleFontSize=12,
-            titleFontWeight="bold",
+            labelColor=label, titleColor=title_c, labelFont=mono, titleFont=mono,
+            labelFontSize=11, titleFontSize=12, titleFontWeight="bold",
         )
     )
 
@@ -196,14 +184,27 @@ def congestion_rows(flows_by_approach: dict[str, float], intersection: Intersect
     return rows
 
 
-def compute_wasted_green_saved(counts: ClipCounts) -> float:
-    """Tally total seconds of empty road green time saved by dynamic Gap-Out."""
-    if not getattr(counts, "actuator_events", None):
-        return 0.0
+def compute_wasted_green_saved(counts: ClipCounts, max_green: float | None = None) -> float:
+    """Green time NOT spent on an empty approach thanks to gap-out, in seconds.
+
+    For every gap-out, the saving is max_green minus the green actually used
+    (a controller without detection would have held the green to max_green).
+    Measured from the actuator's own event log; earlier code added a made-up
+    8.5 s per gap-out.
+    """
+    from src import config as _cfg
+
+    events = getattr(counts, "actuator_events", None) or []
+    max_green = float(_cfg.MAX_GREEN if max_green is None else max_green)
+    green_start: dict[str, float] = {}
     saved = 0.0
-    for e in counts.actuator_events:
-        if getattr(e.reason, "name", "") == "GAP_OUT":
-            saved += 8.5  # Average seconds saved per early green termination
+    for e in sorted(events, key=lambda ev: ev.timestamp):
+        aspect = getattr(e.aspect, "name", str(e.aspect)).upper()
+        if aspect == "GREEN":
+            green_start[e.to_phase] = e.timestamp
+        elif getattr(e.reason, "name", "") == "GAP_OUT" and e.from_phase in green_start:
+            used = e.timestamp - green_start[e.from_phase]
+            saved += max(0.0, max_green - used)
     return round(saved, 1)
 
 
@@ -296,3 +297,72 @@ def actuation_timeline_chart(counts: ClipCounts) -> alt.Chart:
         combined = chart_base.interactive()
 
     return _apply_telemetry_theme(combined)
+
+
+def webster_delay_curve(
+    plan: SignalPlan,
+    intersection: Intersection,
+    flows_by_phase: dict[str, float],
+) -> alt.Chart:
+    """Generate Webster delay-vs-cycle parabola curve d(C) over C in [30s, 120s]."""
+    from src.decision.baseline import flow_ratios
+    from src.decision.delay import _average_delay
+    from src.decision.webster import webster_greens
+
+    ratios = flow_ratios(intersection, flows_by_phase)
+    lost_time = getattr(plan, "lost_time", intersection.total_lost_time)
+
+    cycles = list(range(30, 122, 2))
+    rows = []
+    for c in cycles:
+        c_float = float(c)
+        greens = webster_greens(ratios, c_float, lost_time)
+        try:
+            avg_d, _, _ = _average_delay(
+                c_float, greens, flows_by_phase, intersection, include_correction=True
+            )
+        except Exception:
+            avg_d = None
+        if avg_d is not None and avg_d < 300:
+            rows.append({"cycle": c_float, "delay": round(avg_d, 2)})
+
+    df = pd.DataFrame(rows)
+    opt_cycle = round(plan.cycle, 1)
+
+    base = alt.Chart(df).encode(
+        x=alt.X(
+            "cycle:Q",
+            title="Cycle Length C (seconds)",
+            scale=alt.Scale(domain=[30, 120]),
+        ),
+        y=alt.Y("delay:Q", title="Aggregate Intersection Delay d (s/veh)"),
+    )
+    line = base.mark_line(color="#00f0ff", strokeWidth=2.5)
+    points = base.mark_circle(size=40, color="#38bdf8").encode(
+        tooltip=[
+            alt.Tooltip("cycle:Q", title="Cycle (s)"),
+            alt.Tooltip("delay:Q", title="Avg Delay (s)"),
+        ]
+    )
+
+    opt_df = pd.DataFrame([{"opt_cycle": opt_cycle, "label": f"Optimal C₀ = {opt_cycle}s"}])
+    rule = alt.Chart(opt_df).mark_rule(
+        color="#00ff9d", strokeDash=[4, 4], strokeWidth=2
+    ).encode(x="opt_cycle:Q")
+
+    text = alt.Chart(opt_df).mark_text(
+        align="left",
+        dx=6,
+        dy=-12,
+        color="#00ff9d",
+        font="JetBrains Mono, monospace",
+        fontSize=11,
+        fontWeight="bold",
+    ).encode(x="opt_cycle:Q", y=alt.value(20), text="label:N")
+
+    chart = (line + points + rule + text).properties(
+        height=280,
+        title="⚡ Webster Delay-vs-Cycle Length Trajectory d(C)",
+    )
+    return _apply_telemetry_theme(chart)
+

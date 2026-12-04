@@ -96,7 +96,7 @@ def delay_records(comparison: DelayComparison) -> list[dict]:
         "approach": "-",
         "fixed_delay_s": round(comparison.fixed_avg_delay, 2),
         "webster_delay_s": round(comparison.optimized_avg_delay, 2),
-        "degree_of_saturation": "",
+        "degree_of_saturation": None,  # "" in a float column made pyarrow log ArrowInvalid on every render
     })
     return rows
 

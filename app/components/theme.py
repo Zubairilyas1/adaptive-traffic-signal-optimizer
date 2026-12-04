@@ -16,7 +16,6 @@ from __future__ import annotations
 from typing import Any, Dict, List, Optional, Tuple
 
 import streamlit as st
-import streamlit.components.v1 as components
 
 
 def get_theme_mode() -> str:
@@ -88,7 +87,9 @@ def render_theme_toggle(key: Optional[str] = None) -> str:
         }
 
         const toggleHandler = function(e) {
-          const toggleWrapper = e.target.closest('[data-testid="stCheckbox"], [data-testid="stToggle"]');
+          // only the theme switch itself (key contains "theme_mode_toggle"); matching every checkbox
+          // flashed a full-screen colour wipe on unrelated controls
+          const toggleWrapper = e.target.closest('[class*="st-key-"][class*="theme_mode_toggle"]');
           if (!toggleWrapper) return;
 
           const isCurrentlyChecked = toggleWrapper.querySelector('input') ? toggleWrapper.querySelector('input').checked : false;
@@ -137,7 +138,7 @@ def render_theme_toggle(key: Optional[str] = None) -> str:
     })();
     </script>
     """
-    components.html(ripple_html, height=0, width=0)
+    st.iframe(ripple_html, height=1, width=1)  # app-authored HTML (trusted)
 
     new_mode = "dark" if is_dark else "light"
     if new_mode != current:
@@ -249,6 +250,26 @@ def render_phase_divider(phase_num: int, phase_title: str) -> None:
     </div>
     """)
     st.markdown(html, unsafe_allow_html=True)
+
+
+# Phone-width layout (the pages overflowed sideways at 390 px)
+MOBILE_CSS = """
+<style>
+@media (max-width: 640px) {
+    .block-container { padding: 0.8rem 0.75rem 2rem 0.75rem !important; max-width: 100vw !important; }
+    .stApp, .main { overflow-x: hidden !important; }
+    .command-header-box { padding: 14px !important; }
+    .command-header-title { font-size: 1.15rem !important; line-height: 1.3 !important; }
+    .command-header-sub { font-size: 0.8rem !important; }
+    .tmc-chip { font-size: 0.62rem !important; }
+    [data-testid="stHorizontalBlock"] { flex-wrap: wrap !important; gap: 0.5rem !important; }
+    [data-testid="stHorizontalBlock"] > [data-testid="stColumn"],
+    [data-testid="stHorizontalBlock"] > div[data-testid="column"] { min-width: 100% !important; flex: 1 1 100% !important; }
+    img, svg, canvas, iframe, video { max-width: 100% !important; }
+    [data-testid="stDataFrame"] { overflow-x: auto !important; }
+}
+</style>
+"""
 
 
 def apply_theme() -> None:
@@ -377,6 +398,65 @@ def apply_theme() -> None:
         }
 
         /* Dataframe Tables */
+        /* Native widgets in dark mode (config base theme is light) */
+        div[data-baseweb="select"] > div,
+        div[data-baseweb="input"] > div,
+        div[data-testid="stTextInput"] input,
+        div[data-testid="stNumberInput"] input,
+        div[data-testid="stTextArea"] textarea {
+            background-color: #111827 !important;
+            color: #f1f5f9 !important;
+            border-color: #334155 !important;
+        }
+        div[data-baseweb="select"] *,
+        div[data-baseweb="popover"] li,
+        div[data-baseweb="popover"] ul { color: #f1f5f9 !important; }
+        div[data-baseweb="popover"] ul,
+        div[data-baseweb="popover"] li { background-color: #111827 !important; }
+        div[data-testid="stFileUploader"] section {
+            background-color: #111827 !important;
+            border-color: #334155 !important;
+            color: #cbd5e1 !important;
+        }
+        div[data-testid="stRadio"] label p,
+        div[data-testid="stCheckbox"] label p,
+        div[data-testid="stWidgetLabel"] p { color: #cbd5e1 !important; }
+
+        /* Streamlit >= 1.5x selectbox/multiselect: a plain div wrapping an <input>
+           (no data-baseweb="select" any more, so the rules above stopped matching) */
+        [data-testid="stSelectbox"] div:has(> input),
+        [data-testid="stMultiSelect"] div:has(> input) {
+            background-color: #111827 !important;
+            border-color: #334155 !important;
+        }
+        [data-testid="stSelectbox"] div:has(> input) *,
+        [data-testid="stMultiSelect"] div:has(> input) * { color: #f1f5f9 !important; }
+        [data-testid="stSelectbox"] div:has(> input) button,
+        [data-testid="stMultiSelect"] div:has(> input) button {
+            background: transparent !important;
+            border: none !important;
+            box-shadow: none !important;
+        }
+        [role="listbox"], [role="listbox"] [role="option"] {
+            background-color: #111827 !important;
+            color: #f1f5f9 !important;
+        }
+        [role="listbox"] [role="option"]:hover,
+        [role="listbox"] [aria-selected="true"] { background-color: #1f2937 !important; }
+        /* toggle switches: the off-state track (rgba(15,23,42,.2)) vanished on the dark canvas */
+        [data-testid="stCheckbox"] label:has(input[role="switch"]:not(:checked)) > span + div {
+            background-color: rgba(148, 163, 184, 0.45) !important;
+        }
+        [data-testid="stFileUploader"] button {
+            background-color: #1f2937 !important;
+            color: #e5e7eb !important;
+            border-color: #334155 !important;
+        }
+        /* data editor / dataframe cells are drawn on a canvas with the (light) config
+           theme; invert them so they read as a dark table */
+        [data-testid="stDataFrame"] canvas,
+        [data-testid="stDataFrameResizable"] canvas { filter: invert(0.92) hue-rotate(180deg); }
+
         div[data-testid="stDataFrame"] {
             border: 1px solid #1f2937;
             border-radius: 10px;
@@ -404,34 +484,60 @@ def apply_theme() -> None:
             box-shadow: 0 8px 20px rgba(59, 130, 246, 0.14);
         }
 
+        /* Clean Header & Navigation artifacts */
+        #MainMenu { visibility: hidden !important; }
+        header[data-testid="stHeader"] .stDeployButton,
+        [data-testid="stAppDeployButton"] { display: none !important; }  /* Streamlit >= 1.4x */
+        footer { visibility: hidden !important; }
+
         /* Primary Action Buttons (Solid Municipal Cobalt) */
-        div.stButton > button[kind="primary"] {
-            background: #2563eb;
-            color: #ffffff;
-            font-weight: 600;
-            font-size: 0.88rem;
-            letter-spacing: 0.01em;
-            border: 1px solid #3b82f6;
-            border-radius: 8px;
-            padding: 0.5rem 1.2rem;
-            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
-            transition: background-color 0.16s ease, transform 0.16s ease;
+        /* children of the button only inherit the text colour: putting padding,
+           border and shadow on every inner element drew nested boxes and could
+           push the label out of view */
+        div.stButton > button[kind="primary"] *,
+        div.stDownloadButton > button[kind="primary"] *,
+        button[data-testid="baseButton-primary"] * {
+            color: inherit !important;
+            background: transparent !important;
+            border: none !important;
+            box-shadow: none !important;
+            padding: 0 !important;
         }
-        div.stButton > button[kind="primary"]:hover {
-            background: #1d4ed8;
-            border-color: #60a5fa;
-            transform: translateY(-1px);
+        div.stButton > button[kind="primary"],
+        div.stDownloadButton > button[kind="primary"],
+        button[data-testid="baseButton-primary"] {
+            background: #2563eb !important;
+            color: #ffffff !important;
+            font-weight: 600 !important;
+            font-size: 0.88rem !important;
+            letter-spacing: 0.01em !important;
+            border: 1px solid #3b82f6 !important;
+            border-radius: 8px !important;
+            padding: 0.5rem 1.2rem !important;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35) !important;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25) !important;
+            transition: background-color 0.16s ease, transform 0.16s ease !important;
         }
-        div.stButton > button[kind="primary"]:active {
-            background: #1e40af;
-            transform: translateY(0);
+        div.stButton > button[kind="primary"]:hover,
+        div.stDownloadButton > button[kind="primary"]:hover {
+            background: #1d4ed8 !important;
+            border-color: #60a5fa !important;
+            transform: translateY(-1px) !important;
+        }
+        div.stButton > button[kind="primary"]:active,
+        div.stDownloadButton > button[kind="primary"]:active {
+            background: #1e40af !important;
+            transform: translateY(0) !important;
         }
 
         /* Secondary & Ghost Action Buttons */
-        div.stButton > button[kind="secondary"] {
-            background: transparent !important;
-            color: #94a3b8 !important;
-            border: 1px solid #1f2937 !important;
+        div.stButton > button[kind="secondary"],
+        div.stDownloadButton > button[kind="secondary"],
+        div.stButton > button:not([kind="primary"]),
+        div.stDownloadButton > button:not([kind="primary"]) {
+            background: #1f2937 !important;
+            color: #cbd5e1 !important;
+            border: 1px solid #374151 !important;
             border-radius: 8px !important;
             padding: 0.45rem 1rem !important;
             font-weight: 600 !important;
@@ -440,8 +546,11 @@ def apply_theme() -> None:
             box-shadow: none !important;
             transition: all 0.16s ease !important;
         }
-        div.stButton > button[kind="secondary"]:hover {
-            background: rgba(59, 130, 246, 0.08) !important;
+        div.stButton > button[kind="secondary"]:hover,
+        div.stDownloadButton > button[kind="secondary"]:hover,
+        div.stButton > button:not([kind="primary"]):hover,
+        div.stDownloadButton > button:not([kind="primary"]):hover {
+            background: rgba(59, 130, 246, 0.12) !important;
             border-color: #3b82f6 !important;
             color: #60a5fa !important;
             box-shadow: 0 0 10px rgba(59, 130, 246, 0.2) !important;
@@ -457,16 +566,49 @@ def apply_theme() -> None:
         }
 
         /* Expanders (Accordions) */
+        /* Only <details> draws the box; styling the wrapper and <summary> too
+           stacked three borders into a "double box" under every expander. */
         div[data-testid="stExpander"] {
+            background: transparent !important;
+            border: none !important;
+            box-shadow: none !important;
+        }
+        div[data-testid="stExpander"] summary {
+            border: none !important;
+            box-shadow: none !important;
+            margin: 0 !important;
+            border-radius: 10px !important;
+        }
+        div[data-testid="stExpander"] details {
             background: #111827 !important;
             border: 1px solid #1f2937 !important;
             border-radius: 10px !important;
             box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25) !important;
             margin-bottom: 10px;
+            color: #f8fafc !important;
         }
-        div[data-testid="stExpander"] summary {
+        div[data-testid="stExpander"] summary:hover {
+            background: #1e293b !important;
+        }
+        div[data-testid="stExpander"] summary p,
+        div[data-testid="stExpander"] summary span,
+        .streamlit-expanderHeader p,
+        .streamlit-expanderHeader span {
             color: #f8fafc !important;
             font-weight: 600 !important;
+        }
+        div[data-testid="stExpander"] summary svg {
+            fill: #94a3b8 !important;
+        }
+
+        /* Inline Code Pills */
+        code {
+            background-color: #1e293b !important;
+            color: #38bdf8 !important;
+            border: 1px solid #334155 !important;
+            padding: 2px 6px !important;
+            border-radius: 4px !important;
+            font-size: 0.82em !important;
         }
 
         /* Breadcrumbs Bar */
@@ -702,69 +844,149 @@ def apply_theme() -> None:
             box-shadow: 0 8px 20px rgba(59, 130, 246, 0.1);
         }
 
+        /* Clean Header & Navigation artifacts */
+        #MainMenu { visibility: hidden !important; }
+        header[data-testid="stHeader"] .stDeployButton,
+        [data-testid="stAppDeployButton"] { display: none !important; }  /* Streamlit >= 1.4x */
+        footer { visibility: hidden !important; }
+
         /* Primary Action Buttons (Solid Municipal Cobalt) */
-        div.stButton > button[kind="primary"] {
-            background: #2563eb;
-            color: #ffffff;
-            font-weight: 600;
-            font-size: 0.88rem;
-            letter-spacing: 0.01em;
-            border: 1px solid #1d4ed8;
-            border-radius: 8px;
-            padding: 0.5rem 1.2rem;
-            box-shadow: 0 1px 3px rgba(37, 99, 235, 0.25);
-            transition: background-color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
+        /* children of the button only inherit the text colour: putting padding,
+           border and shadow on every inner element drew nested boxes and could
+           push the label out of view */
+        div.stButton > button[kind="primary"] *,
+        div.stDownloadButton > button[kind="primary"] *,
+        button[data-testid="baseButton-primary"] * {
+            color: inherit !important;
+            background: transparent !important;
+            border: none !important;
+            box-shadow: none !important;
+            padding: 0 !important;
         }
-        div.stButton > button[kind="primary"]:hover {
-            background: #1d4ed8;
-            box-shadow: 0 4px 10px rgba(37, 99, 235, 0.35);
-            transform: translateY(-1px);
+        div.stButton > button[kind="primary"],
+        div.stDownloadButton > button[kind="primary"],
+        button[data-testid="baseButton-primary"] {
+            background: #2563eb !important;
+            color: #ffffff !important;
+            font-weight: 600 !important;
+            font-size: 0.88rem !important;
+            letter-spacing: 0.01em !important;
+            border: 1px solid #1d4ed8 !important;
+            border-radius: 8px !important;
+            padding: 0.5rem 1.2rem !important;
+            box-shadow: 0 1px 3px rgba(37, 99, 235, 0.25) !important;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25) !important;
+            transition: background-color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease !important;
         }
-        div.stButton > button[kind="primary"]:active {
-            background: #1e40af;
-            transform: translateY(0);
+        div.stButton > button[kind="primary"]:hover,
+        div.stDownloadButton > button[kind="primary"]:hover {
+            background: #1d4ed8 !important;
+            box-shadow: 0 4px 10px rgba(37, 99, 235, 0.35) !important;
+            transform: translateY(-1px) !important;
+        }
+        div.stButton > button[kind="primary"]:active,
+        div.stDownloadButton > button[kind="primary"]:active {
+            background: #1e40af !important;
+            transform: translateY(0) !important;
         }
 
         /* Secondary & Ghost Action Buttons */
-        div.stButton > button[kind="secondary"] {
-            background: transparent !important;
-            color: #64748b !important;
-            border: 1px solid #e2e8f0 !important;
+        div.stButton > button[kind="secondary"],
+        div.stDownloadButton > button[kind="secondary"],
+        div.stButton > button:not([kind="primary"]),
+        div.stDownloadButton > button:not([kind="primary"]) {
+            background: #ffffff !important;
+            color: #334155 !important;
+            border: 1px solid #cbd5e1 !important;
             border-radius: 8px !important;
             padding: 0.45rem 1rem !important;
             font-weight: 600 !important;
             font-size: 0.82rem !important;
             letter-spacing: 0.02em !important;
-            box-shadow: none !important;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04) !important;
             transition: all 0.16s ease !important;
         }
-        div.stButton > button[kind="secondary"]:hover {
-            background: rgba(59, 130, 246, 0.05) !important;
+        div.stButton > button[kind="secondary"]:hover,
+        div.stDownloadButton > button[kind="secondary"]:hover,
+        div.stButton > button:not([kind="primary"]):hover,
+        div.stDownloadButton > button:not([kind="primary"]):hover {
+            background: #f8fafc !important;
             border-color: #3b82f6 !important;
             color: #2563eb !important;
-            box-shadow: 0 0 10px rgba(59, 130, 246, 0.15) !important;
+            box-shadow: 0 2px 6px rgba(59, 130, 246, 0.12) !important;
             transform: translateY(-1px) !important;
         }
 
-        /* Alerts and Callouts */
-        div[data-testid="stAlert"] {
-            background: #ffffff;
-            border: 1px solid #e2e8f0;
-            border-radius: 12px;
-            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+        /* Inputs, Selectboxes, Spinbuttons */
+        div[data-baseweb="select"] > div,
+        div[data-baseweb="input"] > div,
+        div[data-testid="stTextInput"] input,
+        div[data-testid="stNumberInput"] input,
+        div[data-testid="stSelectbox"] div[data-baseweb="select"] {
+            background-color: #ffffff !important;
+            color: #0f172a !important;
+            border-color: #cbd5e1 !important;
+        }
+        div[data-baseweb="select"] * {
+            color: #0f172a !important;
         }
 
         /* Expanders (Accordions) */
+        /* Only <details> draws the box; styling the wrapper and <summary> too
+           stacked three borders into a "double box" under every expander. */
         div[data-testid="stExpander"] {
+            background: transparent !important;
+            border: none !important;
+            box-shadow: none !important;
+        }
+        div[data-testid="stExpander"] summary {
+            border: none !important;
+            box-shadow: none !important;
+            margin: 0 !important;
+            border-radius: 10px !important;
+        }
+        div[data-testid="stExpander"] details {
             background: #ffffff !important;
             border: 1px solid #e2e8f0 !important;
             border-radius: 12px !important;
             box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03) !important;
             margin-bottom: 10px;
+            color: #0f172a !important;
         }
-        div[data-testid="stExpander"] summary {
+        div[data-testid="stExpander"] summary:hover {
+            background: #f8fafc !important;
+        }
+        div[data-testid="stExpander"] summary p,
+        div[data-testid="stExpander"] summary span,
+        .streamlit-expanderHeader p,
+        .streamlit-expanderHeader span {
             color: #0f172a !important;
             font-weight: 600 !important;
+        }
+        div[data-testid="stExpander"] summary svg {
+            fill: #64748b !important;
+        }
+
+        /* Sidebar Toggle Switch Visibility in Light Mode */
+        section[data-testid="stSidebar"] [data-testid="stToggle"] [data-testid="stWidgetLabel"] p {
+            color: #0f172a !important;
+            font-weight: 600 !important;
+        }
+        section[data-testid="stSidebar"] div[data-testid="stToggle"] label > div[role="switch"] {
+            background-color: #cbd5e1 !important;
+        }
+        section[data-testid="stSidebar"] div[data-testid="stToggle"] label > div[role="switch"][aria-checked="true"] {
+            background-color: #2563eb !important;
+        }
+
+        /* Inline Code Pills */
+        code {
+            background-color: #eff6ff !important;
+            color: #1d4ed8 !important;
+            border: 1px solid #dbeafe !important;
+            padding: 2px 6px !important;
+            border-radius: 4px !important;
+            font-size: 0.82em !important;
         }
 
         /* Breadcrumbs Bar */
@@ -850,7 +1072,7 @@ def apply_theme() -> None:
         </style>
         """
     st.markdown(css, unsafe_allow_html=True)
-    st.markdown(css, unsafe_allow_html=True)
+    st.markdown(MOBILE_CSS, unsafe_allow_html=True)
 
 
 def sanitize_html(html_str: str) -> str:

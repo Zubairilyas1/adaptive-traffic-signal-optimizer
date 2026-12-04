@@ -24,11 +24,9 @@ from app.components.theme import (
     get_theme_tokens,
     render_breadcrumb,
     render_header,
-    render_theme_toggle,
     sanitize_html,
 )
-from app.utils import delay_csv, delay_records, plan_csv, plan_pdf, plan_records
-from src import config
+from app.utils import delay_records, plan_csv, plan_pdf, plan_records
 from src.decision.dual_regime import OptimizationRegime
 from src.decision.intersection import FixedPlan
 from src.inference.analyze_video import plan_from_counts
@@ -63,7 +61,7 @@ if counts is None:
 
     c_btn1, c_btn2, c_btn3 = st.columns([1, 2, 1])
     with c_btn2:
-        if st.button("Load Benchmark Intersection Plan (Demo)", type="primary", use_container_width=True):
+        if st.button("Load synthetic demo counts (not measured data)", type="primary", width="stretch"):
             from app.components import video
             from app.components.roi_editor import default_rois
             rois = default_rois()
@@ -71,8 +69,8 @@ if counts is None:
             st.session_state["counts"] = syn_counts
             st.session_state["keyframes"] = syn_keyframes
             st.rerun()
-        if st.button("← Go to 1 · Intersection Analysis Console", use_container_width=True):
-            st.switch_page("pages/1_Intersection_Analysis.py")
+        if st.button("← Go to 01 · Video Analysis", width="stretch"):
+            st.switch_page("studios/1_Intersection_Analysis.py")
     st.stop()
 
 intersection = get_intersection(st.session_state["intersection_path"])
@@ -85,11 +83,20 @@ window = p1.number_input(
     value=float(round(counts.duration_s)) if counts.duration_s > 0 else 60.0,
     step=10.0,
 )
-fixed_cycle = p2.number_input("Fixed Baseline Cycle (s)", min_value=30.0, value=90.0, step=5.0)
-p3.caption("Fixed plan divides cycle evenly across approaches as the reference baseline.")
-
-fixed_green = {phase.id: fixed_cycle / len(intersection.phases) for phase in intersection.phases}
-fixed_plan = FixedPlan(cycle=fixed_cycle, green=fixed_green)
+_cfg_plan = intersection.fixed_plan
+fixed_cycle = p2.number_input("Fixed Baseline Cycle (s)", min_value=30.0,
+                              value=float(_cfg_plan.cycle) if _cfg_plan else 90.0, step=5.0)
+if _cfg_plan is not None and abs(fixed_cycle - _cfg_plan.cycle) < 1e-9:
+    # same baseline as Studio 01: the intersection's configured fixed-time plan
+    fixed_plan = _cfg_plan
+    p3.caption("Baseline = this intersection's configured fixed-time plan (as in Studio 01): "
+               + ", ".join(f"{k} {v:.0f} s" for k, v in _cfg_plan.green.items()) + ". Change the cycle to use an even split.")
+else:
+    # the cycle also contains lost time (clearance), so greens are (C - L) / n, not C / n
+    fixed_green = {phase.id: (fixed_cycle - intersection.total_lost_time) / len(intersection.phases)
+                   for phase in intersection.phases}
+    fixed_plan = FixedPlan(cycle=fixed_cycle, green=fixed_green)
+    p3.caption("Fixed plan divides the cycle minus lost time evenly across phases.")
 
 try:
     plan, comparison, flows = plan_from_counts(
@@ -151,6 +158,25 @@ render_executive_kpi_card_row([
 
 render_signal_light_widget(plan, intersection)
 
+with st.expander("How this plan was computed (Webster 1958, with this clip's numbers)", expanded=False):
+    L = plan.lost_time
+    Y = plan.critical_flow_ratio
+    st.latex(r"Y = \sum_i y_i = \sum_i \frac{q_i}{s_i} = " + f"{Y:.3f}")
+    if Y < 1.0:
+        c_raw = (1.5 * L + 5.0) / (1.0 - Y)
+        st.latex(r"C_0 = \frac{1.5L + 5}{1 - Y} = \frac{1.5 \times " + f"{L:.0f} + 5" + r"}{1 - " + f"{Y:.3f}" + "} = "
+                 + f"{c_raw:.1f}" + r"\ \text{s}")
+    else:
+        st.latex(r"Y \geq 1:\ \text{no finite optimum, the cycle is held at } C_{max}")
+    st.latex(r"C = \text{clamp}(C_0) = " + f"{plan.cycle:.1f}" + r"\ \text{s}, \quad C - L = "
+             + f"{plan.cycle - L:.1f}" + r"\ \text{s of green}")
+    for pid, g in plan.green.items():
+        y_i = flows.get(pid, 0.0) / intersection.approach_for_phase(pid).saturation_flow
+        st.latex(r"g_{" + pid + r"} = \frac{y_{" + pid + r"}}{Y}(C - L) = \frac{" + f"{y_i:.3f}" + "}{" + f"{Y:.3f}"
+                 + r"} \times " + f"{plan.cycle - L:.1f}" + r" \approx " + f"{g:.1f}" + r"\ \text{s}")
+    st.caption("Greens are then kept within the minimum and maximum green (bounded allocation), so they can "
+               "differ slightly from the plain proportional split.")
+
 st.divider()
 
 # Allocation & Delay Reduction Tabs
@@ -186,11 +212,13 @@ with tab_alloc:
         from src.reports.audit_report import MunicipalAuditData, generate_municipal_pdf_report
 
         app_vols: dict[str, dict[str, Any]] = {}
-        if counts and hasattr(counts, "counts_by_approach"):
-            for a, c_dict in counts.counts_by_approach.items():
-                pcu_val = counts.pcu_by_approach.get(a, 0.0) if hasattr(counts, "pcu_by_approach") else sum(c_dict.values())
-                app_vols[a] = dict(c_dict)
-                app_vols[a]["total_pcu"] = pcu_val
+        src_counts = getattr(counts, "approach_counts", None) or getattr(counts, "counts_by_approach", None) or {}
+        pcu_map = getattr(counts, "pcu_by_approach", {}) or {}
+        for a, c_dict in src_counts.items():
+            c_dict_clean = dict(c_dict) if isinstance(c_dict, dict) else {}
+            pcu_val = pcu_map.get(a, 0.0) if pcu_map else sum(c_dict_clean.values())
+            app_vols[a] = c_dict_clean
+            app_vols[a]["total_pcu"] = pcu_val
 
         muni_data = MunicipalAuditData(
             intersection_name=intersection.name,
@@ -199,8 +227,9 @@ with tab_alloc:
             critical_flow_ratio_y=plan.critical_flow_ratio,
             regime_name=getattr(plan, "regime_rationale", "Undersaturated Webster"),
             fixed_delay_s=comparison.fixed_avg_delay,
-            ppo_delay_s=comparison.optimized_avg_delay,
-            approach_volumes=app_vols or None,
+            webster_delay_s=comparison.optimized_avg_delay,
+            delay_source="Webster 1958 delay model",
+            approach_volumes=app_vols if app_vols else None,
         )
         st.download_button(
             "Municipal Audit Report (PDF)",
@@ -212,9 +241,12 @@ with tab_alloc:
         )
 
 with tab_delay:
-    st.altair_chart(charts.delay_chart(comparison, intersection), use_container_width=True)
+    st.altair_chart(charts.delay_chart(comparison, intersection), width="stretch")
     delay_df = pd.DataFrame(delay_records(comparison))
     st.dataframe(delay_df, width="stretch", hide_index=True)
+    st.markdown("#### Webster Delay-vs-Cycle Objective Space")
+    st.caption("Convex delay trajectory illustrating aggregate delay d(C) as a function of cycle length, highlighting the global Webster optimum C₀.")
+    st.altair_chart(charts.webster_delay_curve(plan, intersection, flows), width="stretch")
 
 with tab_congestion:
     approach_flow = {a: pcu * 3600.0 / window for a, pcu in counts.pcu_by_approach.items()}

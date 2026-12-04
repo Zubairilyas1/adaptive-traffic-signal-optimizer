@@ -13,7 +13,7 @@ from src.sumo.corridor_network import ArterialCorridorConfig
 
 def test_corridor_studio_syntax_compilation():
     """Verifies that 7_Corridor_Coordination.py compiles cleanly with zero syntax errors."""
-    page_path = Path("app/pages/7_Corridor_Coordination.py")
+    page_path = Path("app/studios/7_Corridor_Coordination.py")
     assert page_path.exists()
     py_compile.compile(str(page_path), doraise=True)
 
