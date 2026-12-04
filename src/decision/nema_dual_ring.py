@@ -36,6 +36,7 @@ import logging
 from dataclasses import dataclass, field
 from enum import Enum, IntEnum
 from typing import Any, Dict, List, Optional, Set, Tuple
+from src.decision.clearance import DEFAULT_ALL_RED_S, DEFAULT_YELLOW_S, LEFT_ALL_RED_S, LEFT_YELLOW_S
 
 logger = logging.getLogger(__name__)
 
@@ -116,8 +117,8 @@ class PhaseTimingConfig:
     phase: NEMAPhase
     min_green_s: float = 7.0
     max_green_s: float = 60.0
-    yellow_change_s: float = 3.5
-    red_clearance_s: float = 1.5
+    yellow_change_s: float = DEFAULT_YELLOW_S   # ITE: t_r + v/(2a)
+    red_clearance_s: float = DEFAULT_ALL_RED_S  # ITE: (W+L)/v
     vehicle_extension_s: float = 2.5  # Max allowable headway before gap-out
 
 
@@ -126,29 +127,29 @@ def default_timing_configs() -> dict[NEMAPhase, PhaseTimingConfig]:
     return {
         # Ring 1
         NEMAPhase.P1_SB_LEFT: PhaseTimingConfig(
-            phase=NEMAPhase.P1_SB_LEFT, min_green_s=5.0, max_green_s=25.0, yellow_change_s=3.0, red_clearance_s=1.5
+            phase=NEMAPhase.P1_SB_LEFT, min_green_s=5.0, max_green_s=25.0, yellow_change_s=LEFT_YELLOW_S, red_clearance_s=LEFT_ALL_RED_S
         ),
         NEMAPhase.P2_NB_THROUGH: PhaseTimingConfig(
-            phase=NEMAPhase.P2_NB_THROUGH, min_green_s=7.0, max_green_s=60.0, yellow_change_s=3.5, red_clearance_s=1.5
+            phase=NEMAPhase.P2_NB_THROUGH, min_green_s=7.0, max_green_s=60.0, yellow_change_s=DEFAULT_YELLOW_S, red_clearance_s=DEFAULT_ALL_RED_S
         ),
         NEMAPhase.P3_WB_LEFT: PhaseTimingConfig(
-            phase=NEMAPhase.P3_WB_LEFT, min_green_s=5.0, max_green_s=20.0, yellow_change_s=3.0, red_clearance_s=1.5
+            phase=NEMAPhase.P3_WB_LEFT, min_green_s=5.0, max_green_s=20.0, yellow_change_s=LEFT_YELLOW_S, red_clearance_s=LEFT_ALL_RED_S
         ),
         NEMAPhase.P4_EB_THROUGH: PhaseTimingConfig(
-            phase=NEMAPhase.P4_EB_THROUGH, min_green_s=7.0, max_green_s=45.0, yellow_change_s=3.5, red_clearance_s=1.5
+            phase=NEMAPhase.P4_EB_THROUGH, min_green_s=7.0, max_green_s=45.0, yellow_change_s=DEFAULT_YELLOW_S, red_clearance_s=DEFAULT_ALL_RED_S
         ),
         # Ring 2
         NEMAPhase.P5_NB_LEFT: PhaseTimingConfig(
-            phase=NEMAPhase.P5_NB_LEFT, min_green_s=5.0, max_green_s=25.0, yellow_change_s=3.0, red_clearance_s=1.5
+            phase=NEMAPhase.P5_NB_LEFT, min_green_s=5.0, max_green_s=25.0, yellow_change_s=LEFT_YELLOW_S, red_clearance_s=LEFT_ALL_RED_S
         ),
         NEMAPhase.P6_SB_THROUGH: PhaseTimingConfig(
-            phase=NEMAPhase.P6_SB_THROUGH, min_green_s=7.0, max_green_s=60.0, yellow_change_s=3.5, red_clearance_s=1.5
+            phase=NEMAPhase.P6_SB_THROUGH, min_green_s=7.0, max_green_s=60.0, yellow_change_s=DEFAULT_YELLOW_S, red_clearance_s=DEFAULT_ALL_RED_S
         ),
         NEMAPhase.P7_EB_LEFT: PhaseTimingConfig(
-            phase=NEMAPhase.P7_EB_LEFT, min_green_s=5.0, max_green_s=20.0, yellow_change_s=3.0, red_clearance_s=1.5
+            phase=NEMAPhase.P7_EB_LEFT, min_green_s=5.0, max_green_s=20.0, yellow_change_s=LEFT_YELLOW_S, red_clearance_s=LEFT_ALL_RED_S
         ),
         NEMAPhase.P8_WB_THROUGH: PhaseTimingConfig(
-            phase=NEMAPhase.P8_WB_THROUGH, min_green_s=7.0, max_green_s=45.0, yellow_change_s=3.5, red_clearance_s=1.5
+            phase=NEMAPhase.P8_WB_THROUGH, min_green_s=7.0, max_green_s=45.0, yellow_change_s=DEFAULT_YELLOW_S, red_clearance_s=DEFAULT_ALL_RED_S
         ),
     }
 
@@ -247,7 +248,10 @@ class NEMADualRingController:
             rationale_items.append(f"PREEMPTION ACTIVE for Phase {self.preemption_target.value}")
             self._handle_preemption_step(self.preemption_target)
         else:
+            if self.preemption_target is not None:
+                rationale_items.append("Preemption released -> resuming ring sequence")
             self.preemption_target = None
+            self._rehome_parked_rings()
             # Standard Actuated Dual-Ring Progression
             self._update_ring1(dt, vehicle_calls, headways, rationale_items)
             self._update_ring2(dt, vehicle_calls, headways, rationale_items)
@@ -256,7 +260,9 @@ class NEMADualRingController:
         r1_at_barrier = self._is_barrier_boundary(self.ring1_phase) and self.ring1_interval == PhaseInterval.RED_HOLD
         r2_at_barrier = self._is_barrier_boundary(self.ring2_phase) and self.ring2_interval == PhaseInterval.RED_HOLD
 
-        if r1_at_barrier and r2_at_barrier:
+        # Never cross the barrier while a preemption is being served: the emergency
+        # sequence owns both rings (crossing here flashed a 0.1 s green).
+        if r1_at_barrier and r2_at_barrier and self.preemption_target is None:
             # Both rings have cleared to the barrier! Cross the barrier simultaneously.
             self._cross_barrier()
             rationale_items.append(f"BARRIER CROSSED -> Entering {self.current_stage.value}")
@@ -386,6 +392,22 @@ class NEMADualRingController:
                     self.ring2_elapsed_s = 0.0
                     rationale.append(f"Ring 2 -> Phase {self.ring2_phase.value} GREEN")
 
+    def _rehome_parked_rings(self) -> None:
+        """After a preemption is released, a ring can be parked in RED_HOLD on a phase
+        that is not its barrier phase for the current stage (e.g. the emergency target).
+        The normal ring logic has no exit from that state, so the other ring would wait
+        at the barrier forever (permanent all-red). The parked ring is already red, so it
+        is safe to move it to its barrier phase for the current stage; the barrier is then
+        crossed as soon as the other ring arrives.
+        """
+        stage1 = self.current_stage == RingBarrierStage.STAGE_1_MAJOR_NS
+        r1_barrier = RING_1_STAGE_1[-1] if stage1 else RING_1_STAGE_2[-1]
+        r2_barrier = RING_2_STAGE_1[-1] if stage1 else RING_2_STAGE_2[-1]
+        if self.ring1_interval == PhaseInterval.RED_HOLD and self.ring1_phase != r1_barrier:
+            self.ring1_phase = r1_barrier
+        if self.ring2_interval == PhaseInterval.RED_HOLD and self.ring2_phase != r2_barrier:
+            self.ring2_phase = r2_barrier
+
     def _cross_barrier(self) -> None:
         """Synchronously advances both Ring 1 and Ring 2 across the barrier."""
         if self.current_stage == RingBarrierStage.STAGE_1_MAJOR_NS:
@@ -434,26 +456,30 @@ class NEMADualRingController:
             if self.ring1_interval == PhaseInterval.GREEN:
                 self.ring1_interval = PhaseInterval.YELLOW_CHANGE
                 self.ring1_elapsed_s = 0.0
-            elif self.ring1_interval == PhaseInterval.YELLOW_CHANGE and self.ring1_elapsed_s >= 3.0:
+            elif self.ring1_interval == PhaseInterval.YELLOW_CHANGE and self.ring1_elapsed_s >= self.configs[self.ring1_phase].yellow_change_s:
                 self.ring1_interval = PhaseInterval.ALL_RED_CLEARANCE
                 self.ring1_elapsed_s = 0.0
-            elif self.ring1_interval == PhaseInterval.ALL_RED_CLEARANCE and self.ring1_elapsed_s >= 1.5:
+            elif self.ring1_interval == PhaseInterval.ALL_RED_CLEARANCE and self.ring1_elapsed_s >= self.configs[self.ring1_phase].red_clearance_s:
                 self.ring1_phase = target_r1
                 self.ring1_interval = PhaseInterval.RED_HOLD
                 self.ring1_elapsed_s = 0.0
+            elif self.ring1_interval == PhaseInterval.RED_HOLD and self.ring1_phase != target_r1:
+                self.ring1_phase = target_r1  # already red: re-target safely
 
         # Clear Ring 2
         if self.ring2_phase != target_r2 or self.ring2_interval != PhaseInterval.GREEN:
             if self.ring2_interval == PhaseInterval.GREEN:
                 self.ring2_interval = PhaseInterval.YELLOW_CHANGE
                 self.ring2_elapsed_s = 0.0
-            elif self.ring2_interval == PhaseInterval.YELLOW_CHANGE and self.ring2_elapsed_s >= 3.0:
+            elif self.ring2_interval == PhaseInterval.YELLOW_CHANGE and self.ring2_elapsed_s >= self.configs[self.ring2_phase].yellow_change_s:
                 self.ring2_interval = PhaseInterval.ALL_RED_CLEARANCE
                 self.ring2_elapsed_s = 0.0
-            elif self.ring2_interval == PhaseInterval.ALL_RED_CLEARANCE and self.ring2_elapsed_s >= 1.5:
+            elif self.ring2_interval == PhaseInterval.ALL_RED_CLEARANCE and self.ring2_elapsed_s >= self.configs[self.ring2_phase].red_clearance_s:
                 self.ring2_phase = target_r2
                 self.ring2_interval = PhaseInterval.RED_HOLD
                 self.ring2_elapsed_s = 0.0
+            elif self.ring2_interval == PhaseInterval.RED_HOLD and self.ring2_phase != target_r2:
+                self.ring2_phase = target_r2  # already red: re-target safely
 
         # When both rings have cleared, simultaneously grant emergency green
         if (
