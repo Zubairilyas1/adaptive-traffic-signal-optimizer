@@ -1,0 +1,10 @@
+{
+  "frame_width": 1280,
+  "frame_height": 720,
+  "comment": "Lane ROIs for data/youtube/road_majek_60s.mp4 (Karol Majek, CC-BY, youtu.be/MNn9qKG2UFI). A = inbound carriageway (towards the camera), B = outbound lane.",
+  "lanes": [
+    { "lane_id": "A1", "approach": "A", "polygon": [[285, 250], [392, 250], [240, 560], [35, 560]] },
+    { "lane_id": "A2", "approach": "A", "polygon": [[392, 250], [492, 250], [470, 560], [240, 560]] },
+    { "lane_id": "B1", "approach": "B", "polygon": [[548, 250], [640, 250], [728, 600], [548, 600]] }
+  ]
+}

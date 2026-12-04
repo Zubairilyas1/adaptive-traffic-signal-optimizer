@@ -129,3 +129,25 @@ def test_failed_connection_state():
 
     reader.stop()
     assert reader.state == StreamConnectionState.DISCONNECTED
+
+
+def test_local_video_file_is_replayed_at_its_native_frame_rate(tmp_path):
+    """A file has no camera clock: it used to be decoded as fast as possible
+    (71 fps for a 30 fps clip, 94% of frames dropped, ground speeds 2.4x too high)."""
+    import cv2
+
+    path = tmp_path / "clip.mp4"
+    wr = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"mp4v"), 20.0, (160, 120))
+    for k in range(200):
+        wr.write(np.full((120, 160, 3), k % 255, dtype=np.uint8))
+    wr.release()
+
+    reader = ThreadedFrameReader(StreamSourceConfig(source_type=StreamSourceType.RTSP, uri=str(path))).start()
+    try:
+        time.sleep(0.5)                      # connect
+        start = reader._total_captured
+        time.sleep(2.0)
+        rate = (reader._total_captured - start) / 2.0
+    finally:
+        reader.stop()
+    assert 14.0 <= rate <= 26.0, rate        # ~20 fps, not "as fast as the decoder can go"

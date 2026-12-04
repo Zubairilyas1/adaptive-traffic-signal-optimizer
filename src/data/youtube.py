@@ -106,8 +106,7 @@ def download_youtube_video(
     out_template = str(out_dir / "%(id)s.%(ext)s")
     ffmpeg_exe = _ensure_ffmpeg()
 
-    ydl_opts = {
-        "format": "bestvideo[height<=720]+bestaudio/best[height<=720]/best",
+    base_opts = {
         "outtmpl": out_template,
         "quiet": True,
         "no_warnings": True,
@@ -115,17 +114,33 @@ def download_youtube_video(
         "retries": 10,
         "fragment_retries": 10,
         "socket_timeout": 30,
-        "extractor_args": {
-            "youtube": {
-                "player_client": ["android", "web"],
-            }
-        },
     }
     if ffmpeg_exe:
-        ydl_opts["ffmpeg_location"] = ffmpeg_exe
-
-    with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-        info = ydl.extract_info(clean_url, download=True)
+        base_opts["ffmpeg_location"] = ffmpeg_exe
+    # YouTube serves different formats from request to request. One fixed attempt
+    # (format string + forced android client) failed intermittently with "Requested
+    # format is not available" / HTTP 403 and capped downloads at 360p. Try several
+    # configurations, best quality first, and report the last error only if all fail.
+    attempts = [
+        {"format": "bv*[height<=720][ext=mp4]+ba[ext=m4a]/b[height<=720][ext=mp4]/bv*[height<=720]+ba/b[height<=720]",
+         "merge_output_format": "mp4"},
+        {"format": "bestvideo[height<=720]+bestaudio/best[height<=720]/best",
+         "extractor_args": {"youtube": {"player_client": ["android", "web"]}}},
+        {"format": "best", "extractor_args": {"youtube": {"player_client": ["web_safari", "tv"]}}},
+    ]
+    info, ydl, last_error = None, None, None
+    for extra in attempts:
+        try:
+            ydl = yt_dlp.YoutubeDL({**base_opts, **extra})
+            with ydl:
+                info = ydl.extract_info(clean_url, download=True)
+            if info:
+                break
+        except Exception as exc:  # noqa: BLE001 - try the next configuration
+            last_error = exc
+            logger.warning(f"YouTube download attempt failed ({extra.get('format')}): {exc}")
+    if not info and last_error is not None:
+        raise last_error
 
     if not info:
         raise RuntimeError(f"Failed to fetch video information from {clean_url}")

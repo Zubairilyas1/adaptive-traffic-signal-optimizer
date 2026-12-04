@@ -80,6 +80,9 @@ def buffer_polygon(polygon: Polygon, buffer_px: float) -> Polygon:
     return out
 
 
+# Hysteresis frames are defined at this reference frame rate (3 frames = 0.2 s).
+HYSTERESIS_REFERENCE_FPS = 15.0
+
 class ZoneTracker:
     """Per-track hysteresis state machine over a set of lane ROIs."""
 
@@ -99,9 +102,14 @@ class ZoneTracker:
         return None
 
     def update(self, track_id: int, bbox: BBox, timestamp: float = 0.0) -> list[ZoneEvent]:
+        """Confirm a lane change after `hysteresis_frames` consecutive observations,
+        OR after 2 observations spanning hysteresis_frames / HYSTERESIS_REFERENCE_FPS
+        seconds. The time rule keeps counts stable when frames are skipped (stride):
+        3 processed frames at stride 3 needed 9 raw frames and vehicles were missed.
+        """
         raw = self._lane_at(bbox)
         st = self._state.setdefault(
-            track_id, {"confirmed": None, "candidate": None, "count": 0, "hyst": 3}
+            track_id, {"confirmed": None, "candidate": None, "count": 0, "hyst": 3, "since": timestamp}
         )
 
         if raw is not None:
@@ -114,9 +122,11 @@ class ZoneTracker:
         else:
             st["candidate"] = raw
             st["count"] = 1
+            st["since"] = timestamp
 
+        dwell_ok = st["count"] >= 2 and (timestamp - st["since"]) >= st["hyst"] / HYSTERESIS_REFERENCE_FPS
         events: list[ZoneEvent] = []
-        if st["count"] >= st["hyst"] and raw != st["confirmed"]:
+        if (st["count"] >= st["hyst"] or dwell_ok) and raw != st["confirmed"]:
             old = st["confirmed"]
             if old is not None:
                 events.append(ZoneEvent(track_id, old, ZoneEventType.EXIT, timestamp))
@@ -193,3 +203,21 @@ def load_rois(
         )
 
     return rois
+
+
+def roi_source_size(path: Path | str) -> tuple[int, int]:
+    """(width, height) of the frame the ROI file was drawn on (default 1280x720)."""
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    return int(data.get("frame_width", 1280)), int(data.get("frame_height", 720))
+
+
+def fit_rois_to_frame(rois: list[LaneROI], roi_path: Path | str | None, frame_w: int, frame_h: int) -> list[LaneROI]:
+    """Scale ROIs drawn at the preset's resolution to the actual video frame size.
+
+    ROIs are pixel polygons; a 1280x720 preset used on a 768x432 clip falls
+    partly outside the frame and silently changes the counts.
+    """
+    if roi_path is None or not frame_w or not frame_h:
+        return rois
+    src_w, src_h = roi_source_size(roi_path)
+    return scale_rois_to_resolution(rois, int(frame_w), int(frame_h), source_width=src_w, source_height=src_h)

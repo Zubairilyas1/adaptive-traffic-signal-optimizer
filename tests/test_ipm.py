@@ -48,7 +48,7 @@ def test_ipm_queue_length_meters():
 
     total_queue_m = transformer.compute_queue_length_meters([box_near, box_far])
     assert total_queue_m == dist_far
-    assert total_queue_m > 10.0
+    assert total_queue_m > 5.0  # default heuristic plane is 30 m deep (was 50 m)
 
 
 def test_ipm_warp_perspective_and_draw():

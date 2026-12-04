@@ -507,3 +507,44 @@ def purge_all_data(db_path: Path | str | None = None) -> None:
         conn.execute("DELETE FROM digital_twin_logs;")
         conn.execute("DELETE FROM intersections;")
         conn.commit()
+
+
+def persist_session(
+    intersection_id: str,
+    timeline: list[Any],
+    events: list[Any] | None = None,
+    db_path: Path | str | None = None,
+) -> tuple[int, int]:
+    """Save a session's per-approach telemetry snapshots and actuation events.
+
+    Returns (telemetry_rows, event_rows). Errors propagate to the caller (the
+    old inline code swallowed them with `except: pass`, so nothing was ever saved).
+    """
+    init_db(db_path)
+    rows = []
+    for snap in timeline:
+        for app, h_pcu in snap.approach_halted_pcu.items():
+            rows.append({
+                "intersection_id": intersection_id,
+                "timestamp": snap.timestamp,
+                "approach": app,
+                "halted_pcu": h_pcu,
+                "flowing_pcu": getattr(snap, "approach_flowing_pcu", {}).get(app, 0.0),
+                "queue_length_m": getattr(snap, "approach_queue_m", {}).get(app, 0.0),
+            })
+    log_telemetry_batch(rows, db_path=db_path)
+    n_events = 0
+    for e in events or []:
+        log_actuation_event(
+            intersection_id=intersection_id,
+            timestamp=e.timestamp,
+            from_phase=e.from_phase,
+            to_phase=e.to_phase,
+            aspect=e.aspect.value.upper() if hasattr(e.aspect, "value") else str(e.aspect),
+            reason=e.reason.name if hasattr(e.reason, "name") else str(e.reason),
+            message=e.message,
+            waiting_queue_pcu=e.waiting_queue_pcu,
+            db_path=db_path,
+        )
+        n_events += 1
+    return len(rows), n_events

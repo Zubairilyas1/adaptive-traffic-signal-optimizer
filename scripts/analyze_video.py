@@ -108,6 +108,12 @@ def main() -> int:
         counts = counts_from_frames(frames, rois, fps=args.fps)
         print("mode      : synthetic")
     else:
+        import cv2
+
+        cap = cv2.VideoCapture(str(args.video))
+        vw, vh = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+        cap.release()
+        rois = load_rois(args.rois, vw, vh)  # scale ROIs drawn at another resolution
         from src.models import load_detector
         detector = load_detector(weights=args.weights, device=args.device)
         from src.inference.analyze_video import count_clip
