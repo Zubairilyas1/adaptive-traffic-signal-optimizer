@@ -43,3 +43,7 @@ kaggle.json
 Thumbs.db
 .vscode/
 .idea/
+
+# Downloaded test videos (CC BY, re-downloadable; see docs/manual)
+data/youtube/*.mp4
+docs/manual/.edge_profile/

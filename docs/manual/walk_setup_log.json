@@ -1,0 +1,47 @@
+[
+ {
+  "shot": "01_hub",
+  "exceptions": [],
+  "errors": []
+ },
+ {
+  "shot": "02_studio01_start",
+  "exceptions": [],
+  "errors": []
+ },
+ {
+  "shot": "03_roi_table",
+  "exceptions": [],
+  "errors": []
+ },
+ {
+  "shot": "04_roi_preview",
+  "exceptions": [],
+  "errors": []
+ },
+ {
+  "shot": "05_video_uploaded",
+  "exceptions": [],
+  "errors": []
+ },
+ {
+  "shot": "06_calibration_panel",
+  "exceptions": [],
+  "errors": []
+ },
+ {
+  "shot": "07_calibration_points",
+  "exceptions": [],
+  "errors": []
+ },
+ {
+  "shot": "08_calibration_preview",
+  "exceptions": [],
+  "errors": []
+ },
+ {
+  "shot": "09_calibration_saved",
+  "exceptions": [],
+  "errors": []
+ }
+]

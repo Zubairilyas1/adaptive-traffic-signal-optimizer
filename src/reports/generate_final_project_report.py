@@ -16,6 +16,8 @@ Design & Formatting Specifications:
 
 from __future__ import annotations
 
+import re
+
 import os
 from pathlib import Path
 import sys
@@ -42,6 +44,13 @@ from reportlab.platypus import (
 )
 
 from src import config
+from src.analysis.kinematics import FLOWING_KMH, HALT_HOLD_S, HALTED_KMH
+from src.decision import clearance as clr
+from src.reports import verified_results as vr
+from src.reports.fonts import register_unicode_fonts  # noqa: E402
+
+register_unicode_fonts()  # Greek symbols (α, θ, σ) need TrueType fonts
+
 
 OUTPUT_DIR = config.ROOT / "reports"
 OUTPUT_PDF_PATH = OUTPUT_DIR / "OptiFlow_Final_Project_Comprehensive_Report.pdf"
@@ -284,7 +293,41 @@ class FinalProjectReportGenerator:
             )
         )
 
+    @staticmethod
+    def _rl_sentences() -> List[str]:
+        """One data-generated sentence per (scenario, controller) present in the results."""
+        paired = vr.rl_paired()
+        return [vr.rl_sentence(ctrl, sc) for sc in paired for ctrl in paired[sc]]
+
+    @staticmethod
+    def _rl_compact() -> str:
+        """Short data-generated RL summary for the abstract, correct whichever way the sign goes."""
+        paired = vr.rl_paired()
+        parts = []
+        for sc in paired:
+            for ctrl, r in paired[sc].items():
+                lo, hi = r["ci95_abs"]
+                verdict = "significant" if (lo > 0 or hi < 0) else "not significant"
+                parts.append(f"{ctrl} at {sc} demand {vr.pct(-r['pct_reduction'])} ({verdict})")
+        return "; ".join(parts)
+
+    def _record_chapter_page(self, flowable) -> None:
+        """afterFlowable hook: remember the page each 'Chapter N:' heading lands on."""
+        if isinstance(flowable, Paragraph) and flowable.style.name == "ReportH1":
+            m = re.match(r"Chapter (\d+):", flowable.getPlainText())
+            if m:
+                self._toc_pages[int(m.group(1))] = self.doc.page
+
     def build_report(self) -> None:
+        """Two passes: the first records real chapter pages, the second prints them in the TOC."""
+        self._toc_pages: dict[int, int] = {}
+        self.doc.afterFlowable = self._record_chapter_page
+        for _ in range(2):
+            self.story = []
+            self._compose()
+            self.doc.build(self.story, canvasmaker=NumberedCanvas)
+
+    def _compose(self) -> None:
         """Assemble the complete comprehensive project report."""
         self._add_cover_page()
         self._add_table_of_contents()
@@ -301,9 +344,6 @@ class FinalProjectReportGenerator:
         self._add_chapter_11_operations_hub_and_edge_deployment()
         self._add_chapter_12_discussion_limitations_conclusion()
         self._add_chapter_13_references_and_signoff()
-
-        # Build document via two-pass canvas
-        self.doc.build(self.story, canvasmaker=NumberedCanvas)
 
     def _add_cover_page(self) -> None:
         """Formal Academic Front Cover Page."""
@@ -351,7 +391,7 @@ class FinalProjectReportGenerator:
             [
                 Paragraph("<b>Zubair</b>", self.styles["ReportTableCellBold"]),
                 Paragraph("<b>24i-3142</b>", self.styles["ReportTableCell"]),
-                Paragraph("Computer Vision Pipeline, Metric Metrology (DLT Homography), ByteTrack Kinematics", self.styles["ReportTableCell"]),
+                Paragraph("Computer Vision Pipeline, Ground-Plane Metrology (IPM Homography), ByteTrack &amp; Kalman Kinematics", self.styles["ReportTableCell"]),
             ],
             [
                 Paragraph("<b>Tawassul</b>", self.styles["ReportTableCellBold"]),
@@ -385,7 +425,7 @@ class FinalProjectReportGenerator:
         meta_block = (
             "<b>Academic Year:</b> 2026 &nbsp;|&nbsp; <b>Semester:</b> 5th Semester Final Examination<br/>"
             "<b>Evaluation Domain:</b> Artificial Intelligence, Computer Vision, &amp; Autonomous Transportation Systems<br/>"
-            "<b>Software Build Target:</b> OptiFlow Core Production Suite v2.4 (Enterprise Edition)<br/>"
+            "<b>Software Build Target:</b> OptiFlow research prototype (evaluated offline and in SUMO simulation)<br/>"
             "<b>Document Classification:</b> Final Comprehensive Project Examination Report"
         )
         self.story.append(Paragraph(meta_block, self.styles["ReportMetaCenter"]))
@@ -393,18 +433,29 @@ class FinalProjectReportGenerator:
 
         # Abstract Box
         abstract_title = Paragraph("<b>EXECUTIVE ABSTRACT</b>", self.styles["ReportH3"])
+        det = vr.detection()
+        cnt = vr.counting()
+        cor = vr.corridor_headline()
+        pcu_h = vr.pcu_headline()
         abstract_p = (
-            "Urban traffic congestion inflicts catastrophic economic losses, fuel wastage, and hazardous environmental emissions globally. "
-            "Conventional municipal traffic signals operate on static, uncalibrated Time-of-Day (TOD) timing plans that cannot adapt to real-time "
-            "stochastic demand fluctuations. Concurrently, academic computer vision prototypes frequently rely on simplistic bounding-box counters "
-            "and hardcoded rules, failing completely in real-world deployments due to perspective distortion, fleet heterogeneity, and lack of safety failsafes. "
-            "This project presents <b>OptiFlow ITS</b>, a complete, standards-compliant, industrial-grade Intelligent Transportation System that "
-            "autonomously monitors, optimizes, and coordinates traffic intersections in real time. OptiFlow integrates a fine-tuned 7-class YOLOv8n detector "
-            "(94.4% mAP@0.5), 4-point Direct Linear Transformation (DLT) Inverse Perspective Mapping (IPM), 8-state Kalman kinematic tracking via ByteTrack, "
-            "IRC:106 Passenger Car Unit (PCU) capacity normalization, and Webster minimum-delay optimization coupled with HCM 2010 delay modeling. "
-            "To guarantee civil safety, the system enforces ITE kinematic dilemma zone clearance, NEMA TS 2 dual-ring 8-phase barrier interlocks, "
-            "and hardware watchdog MMU fail-safe isolation (450 ms relay drop). Validated in co-simulation with Eclipse SUMO across 164 automated test suites, "
-            "OptiFlow demonstrates a <b>57.6% reduction in vehicular delay</b> under normal demand and a <b>79.4% reduction</b> under asymmetric peak stress."
+            "Urban traffic congestion causes large economic losses, fuel wastage, and emissions. "
+            "Many signals still run static Time-of-Day (TOD) timing plans that cannot adapt to stochastic demand. "
+            "Simple computer vision prototypes often count bounding boxes with hardcoded rules and ignore perspective distortion, "
+            "fleet heterogeneity, and signal safety. "
+            "This project presents <b>OptiFlow ITS</b>, a research prototype that detects, tracks and counts vehicles from video and "
+            "turns those measurements into signal timing plans. OptiFlow integrates a fine-tuned 7-class YOLOv8n detector "
+            f"(mAP@0.5 {det['finetuned_map50_7cls']:.3f} on a held-out {cnt['images']}-image test split), ByteTrack multi-object tracking, "
+            "a 4-point inverse perspective mapping (IPM) homography with a 4-state constant-velocity Kalman filter for ground-plane speed, "
+            "Passenger Car Unit (PCU) weighting, and Webster cycle optimisation with Webster's uniform-plus-overflow delay model. "
+            "Signal changes use ITE yellow and all-red clearance intervals and a NEMA TS 2 dual-ring 8-phase barrier controller, and a "
+            "camera-feed watchdog falls back to a pre-timed plan when perception fails. "
+            f"In Eclipse SUMO with {cor['n_seeds']} paired seeds, green-wave offsets on a three-junction arterial reduced progressed-direction "
+            f"travel time by {cor['travel_time_reduction_pct']:.1f}% and stops by {cor['stops_reduction_pct']:.1f}% versus simultaneous offsets. "
+            f"A SUMO PCU experiment showed that literature PCU factors changed Webster-plan delay by {vr.pct(pcu_h['literature_vs_naive_pct'])} "
+            "relative to naive counting, so PCU weighting helps only when the factors are calibrated. "
+            "On a single SUMO intersection, the change in average delay relative to Fixed-Time control was: "
+            + self._rl_compact()
+            + " (Chapter 10)."
         )
         self.story.append(KeepTogether([abstract_title, Paragraph(abstract_p, self.styles["ReportBody"])]))
         self.story.append(PageBreak())
@@ -417,19 +468,19 @@ class FinalProjectReportGenerator:
         )
 
         toc_items = [
-            ("Chapter 1: Introduction, Problem Statement &amp; Contributions", "3"),
-            ("Chapter 2: Project Software &amp; Hardware Technology Stack", "4"),
-            ("Chapter 3: End-to-End System Architecture &amp; Studio Modules", "5"),
-            ("Chapter 4: Dataset Acquisition, Cleansing &amp; Class Engineering", "7"),
-            ("Chapter 5: Neural Object Detector Fine-Tuning &amp; Overfitting Analysis", "9"),
-            ("Chapter 6: Computer Vision Kinematics, IPM Metrology &amp; Headway Tracking", "11"),
-            ("Chapter 7: Civil Traffic Engineering, PCU Dynamics &amp; Webster Optimization", "13"),
-            ("Chapter 8: Safety Governance, NEMA Dual-Ring Interlocks &amp; Fail-Safe MMU", "15"),
-            ("Chapter 9: Deep Reinforcement Learning (PPO) &amp; Arterial Corridor Coordination", "17"),
-            ("Chapter 10: Experimental Results, Digital Twin Co-Simulation &amp; SUMO Validation", "19"),
-            ("Chapter 11: Municipal Operations Hub, Latency Budget &amp; Edge Hardware Constraints", "21"),
-            ("Chapter 12: Discussion, Technical Limitations &amp; Future Research Roadmaps", "23"),
-            ("Chapter 13: Formal Examination Certification, Verification Signoff &amp; References", "24"),
+            ("Chapter 1: Introduction, Problem Statement &amp; Contributions", str(self._toc_pages.get(1, ""))),
+            ("Chapter 2: Project Software &amp; Hardware Technology Stack", str(self._toc_pages.get(2, ""))),
+            ("Chapter 3: End-to-End System Architecture &amp; Studio Modules", str(self._toc_pages.get(3, ""))),
+            ("Chapter 4: Dataset Acquisition, Cleansing &amp; Class Engineering", str(self._toc_pages.get(4, ""))),
+            ("Chapter 5: Neural Object Detector Fine-Tuning &amp; Overfitting Analysis", str(self._toc_pages.get(5, ""))),
+            ("Chapter 6: Computer Vision Kinematics, IPM Metrology &amp; Headway Tracking", str(self._toc_pages.get(6, ""))),
+            ("Chapter 7: Civil Traffic Engineering, PCU Dynamics &amp; Webster Optimization", str(self._toc_pages.get(7, ""))),
+            ("Chapter 8: Safety Governance, NEMA Dual-Ring Interlocks &amp; Fail-Safe Fallback", str(self._toc_pages.get(8, ""))),
+            ("Chapter 9: Deep Reinforcement Learning (PPO) &amp; Arterial Corridor Coordination", str(self._toc_pages.get(9, ""))),
+            ("Chapter 10: Experimental Results, Digital Twin Co-Simulation &amp; SUMO Validation", str(self._toc_pages.get(10, ""))),
+            ("Chapter 11: Operations Dashboard, Processing Pipeline &amp; Edge Hardware Constraints", str(self._toc_pages.get(11, ""))),
+            ("Chapter 12: Discussion, Technical Limitations &amp; Future Research Roadmaps", str(self._toc_pages.get(12, ""))),
+            ("Chapter 13: Submission Sign-off &amp; References", str(self._toc_pages.get(13, ""))),
         ]
 
         toc_table_data = [
@@ -493,8 +544,8 @@ class FinalProjectReportGenerator:
 
         self.story.append(Paragraph("1.1 Project Objectives &amp; Technical Scope", self.styles["ReportH2"]))
         p3 = (
-            "The primary objective of the <b>OptiFlow ITS</b> project is to design, implement, and rigorously validate a complete, "
-            "production-engineered Intelligent Transportation System capable of autonomous real-time signal timing optimization. "
+            "The primary objective of the <b>OptiFlow ITS</b> project is to design, implement, and evaluate a complete "
+            "Intelligent Transportation System prototype for vision-driven signal timing optimization. "
             "Specific engineering objectives include:"
         )
         self.story.append(Paragraph(p3, self.styles["ReportBody"]))
@@ -502,16 +553,16 @@ class FinalProjectReportGenerator:
         objs = [
             "<b>1. Deep Neural Perception with Regional Adaptation:</b> Fine-tune a lightweight YOLOv8n detector to achieve &gt;90% mAP on "
             "heterogeneous traffic classes, specifically detecting regional vehicles (autorickshaws, motorcycles, buses, tractors) missed by standard COCO models.",
-            "<b>2. Projective Metric Metrology:</b> Implement 4-point Direct Linear Transformation (DLT) Inverse Perspective Mapping (IPM) to transform "
-            "arbitrary camera pixels into true Euclidean ground-plane coordinates (meters, km/h), eliminating perspective distortion.",
-            "<b>3. Kinematic State Tracking &amp; Queue Isolation:</b> Deploy ByteTrack two-tier association with an 8-state Kalman Filter to track "
-            "trajectories through occlusions and isolate true stationary queues (<i>v</i> &le; 1.39 m/s) from free-flowing traffic.",
-            "<b>4. Civil Engineering Compliance:</b> Standardize demand into IRC:106 / HCM Passenger Car Units (PCU), measure dynamic saturation flow ($S$), "
-            "and compute mathematically delay-optimal cycles using Webster's formulation and HCM 2010 Level of Service (LOS) criteria.",
-            "<b>5. Safety Governance &amp; Fail-Safe Architecture:</b> Enforce ITE dilemma zone clearance protection, NEMA TS 2 dual-ring 8-phase barrier "
-            "interlocks, and a 450 ms Hardware Watchdog / Conflict Monitor Unit (MMU) flash fallback.",
-            "<b>6. Arterial Coordination &amp; Reinforcement Learning:</b> Implement Robertson's recursive platoon dispersion model for multi-junction green waves "
-            "and train a continuous Proximal Policy Optimization (PPO) agent validated against Eclipse SUMO microscopic simulation across 164 automated tests.",
+            "<b>2. Projective Metric Metrology:</b> Implement 4-point Inverse Perspective Mapping (IPM) with an OpenCV homography "
+            "(<code>cv2.getPerspectiveTransform</code>) to map camera pixels onto ground-plane coordinates in metres, reducing perspective distortion.",
+            "<b>3. Kinematic State Tracking &amp; Queue Isolation:</b> Track vehicles with ByteTrack and estimate ground-plane speed with a 4-state "
+            f"constant-velocity Kalman filter, so that standing queues (below {HALTED_KMH:.0f} km/h) are separated from moving traffic.",
+            "<b>4. Traffic Engineering Formulation:</b> Weight demand with Passenger Car Unit (PCU) factors, estimate saturation flow ($S$) from "
+            "discharge headways, and compute cycle lengths and green splits with Webster's method and Webster's delay model.",
+            "<b>5. Safety Governance &amp; Fail-Safe Architecture:</b> Apply ITE yellow and all-red clearance intervals, NEMA TS 2 dual-ring 8-phase "
+            "barrier logic, and a camera-feed watchdog that falls back to a pre-timed plan.",
+            "<b>6. Arterial Coordination &amp; Reinforcement Learning:</b> Compute green-wave offsets and Robertson platoon dispersion for a multi-junction "
+            "arterial, and train a Proximal Policy Optimization (PPO) agent that is evaluated against Fixed-Time control in Eclipse SUMO.",
         ]
         for obj in objs:
             self.story.append(Paragraph(obj, self.styles["ReportBullet"]))
@@ -524,8 +575,7 @@ class FinalProjectReportGenerator:
         )
 
         p1 = (
-            "OptiFlow ITS is constructed entirely using an open-source, reproducible, high-performance technology stack designed "
-            "for mission-critical edge deployments. Table 2.1 documents the exact software products, libraries, compilers, and hardware targets utilized."
+            "OptiFlow ITS is built entirely on an open-source, reproducible technology stack. Table 2.1 documents the exact software products, libraries, compilers, and hardware targets utilized."
         )
         self.story.append(Paragraph(p1, self.styles["ReportBody"]))
 
@@ -558,13 +608,13 @@ class FinalProjectReportGenerator:
                 Paragraph("<b>Computer Vision &amp; IPM</b>", self.styles["ReportTableCellBold"]),
                 Paragraph("OpenCV (cv2)", self.styles["ReportTableCell"]),
                 Paragraph("v4.9.0", self.styles["ReportTableCell"]),
-                Paragraph("Video decoding, matrix transformations, SVD homography, visualization.", self.styles["ReportTableCell"]),
+                Paragraph("Video decoding, 4-point homography (getPerspectiveTransform), visualization.", self.styles["ReportTableCell"]),
             ],
             [
                 Paragraph("<b>Multi-Object Tracking</b>", self.styles["ReportTableCellBold"]),
-                Paragraph("ByteTrack + Kalman Filter", self.styles["ReportTableCell"]),
-                Paragraph("Custom Filter (8-State)", self.styles["ReportTableCell"]),
-                Paragraph("Kinematic trajectory continuity across occlusions, speed calculation.", self.styles["ReportTableCell"]),
+                Paragraph("ByteTrack (Ultralytics) + Kalman Filter", self.styles["ReportTableCell"]),
+                Paragraph("bytetrack.yaml + 4-state CV Kalman", self.styles["ReportTableCell"]),
+                Paragraph("Track identity across frames; ground-plane speed from a 4-state Kalman filter.", self.styles["ReportTableCell"]),
             ],
             [
                 Paragraph("<b>Microscopic Simulation</b>", self.styles["ReportTableCellBold"]),
@@ -574,9 +624,9 @@ class FinalProjectReportGenerator:
             ],
             [
                 Paragraph("<b>Reinforcement Learning</b>", self.styles["ReportTableCellBold"]),
-                Paragraph("Custom Actor-Critic PPO", self.styles["ReportTableCell"]),
-                Paragraph("Stable-Baselines3 API", self.styles["ReportTableCell"]),
-                Paragraph("Adaptive policy gradient control with clipped surrogate loss ($L^{\\text{CLIP}}$).", self.styles["ReportTableCell"]),
+                Paragraph("Stable-Baselines3 PPO", self.styles["ReportTableCell"]),
+                Paragraph("MlpPolicy", self.styles["ReportTableCell"]),
+                Paragraph("Actor-critic policy gradient with clipped surrogate loss ($L^{\\text{CLIP}}$).", self.styles["ReportTableCell"]),
             ],
             [
                 Paragraph("<b>Operations Dashboard</b>", self.styles["ReportTableCellBold"]),
@@ -588,7 +638,7 @@ class FinalProjectReportGenerator:
                 Paragraph("<b>Data Storage &amp; Logging</b>", self.styles["ReportTableCellBold"]),
                 Paragraph("SQLite3 (WAL Mode)", self.styles["ReportTableCell"]),
                 Paragraph("SQLite 3.45+", self.styles["ReportTableCell"]),
-                Paragraph("Sub-millisecond concurrent telemetry persistence and audit trails.", self.styles["ReportTableCell"]),
+                Paragraph("Local telemetry persistence and audit trails (<code>src/db/database.py</code>).", self.styles["ReportTableCell"]),
             ],
             [
                 Paragraph("<b>Document Engine</b>", self.styles["ReportTableCellBold"]),
@@ -598,9 +648,9 @@ class FinalProjectReportGenerator:
             ],
             [
                 Paragraph("<b>Target Hardware</b>", self.styles["ReportTableCellBold"]),
-                Paragraph("NVIDIA Edge / x86-64", self.styles["ReportTableCell"]),
-                Paragraph("Jetson Orin / RTX GPU", self.styles["ReportTableCell"]),
-                Paragraph("Edge deployment target satisfying &lt;33 ms latency budget (30 FPS).", self.styles["ReportTableCell"]),
+                Paragraph("x86-64 workstation (dev) / NVIDIA edge (future)", self.styles["ReportTableCell"]),
+                Paragraph("RTX GPU; Jetson Orin not tested", self.styles["ReportTableCell"]),
+                Paragraph("Development and evaluation hardware; edge latency has not been benchmarked.", self.styles["ReportTableCell"]),
             ],
         ]
 
@@ -629,64 +679,57 @@ class FinalProjectReportGenerator:
         )
 
         p1 = (
-            "OptiFlow ITS is organized into a modular, clean-architecture pipeline divided into seven specialized operational studios. "
-            "Data flows monotonically from multi-camera physical ingestion down to safety-critical hardware signal actuation. "
-            "Figure 3.1 illustrates the architectural block diagram using structured ASCII representation."
+            "OptiFlow ITS is organized as a modular pipeline (perception, kinematics, demand, timing, safety) exposed through "
+            "seven Streamlit studio pages. Data flows from video ingestion through detection, tracking and ground-plane metrology "
+            "to signal timing decisions, which are exercised in software and in SUMO simulation. "
+            "Figure 3.1 illustrates the processing pipeline using a structured ASCII representation."
         )
         self.story.append(Paragraph(p1, self.styles["ReportBody"]))
 
-        ascii_diagram = (
-            "+---------------------------------------------------------------------------------------------------------+\n"
-            "|                                  OPTIFLOW ITS END-TO-END PIPELINE ARCHITECTURE                         |\n"
-            "+---------------------------------------------------------------------------------------------------------+\n"
-            "|  [STUDIO 1: PERCEPTION & METROLOGY]                                                                    |\n"
-            "|  RTSP Camera Stream -> YOLOv8n (640x640, 7 Classes) -> 4-Point DLT Homography (IPM) -> Metric Ground   |\n"
-            "+---------------------------------------------------------------------------------------------------------+\n"
-            "                                                    | (Track Proposals & Metric Coordinates)\n"
-            "                                                    v\n"
-            "+---------------------------------------------------------------------------------------------------------+\n"
-            "|  [STUDIO 2: KINEMATICS & DISCHARGE CALIBRATION]                                                         |\n"
-            "|  ByteTrack Dual-Tier Association + 8-State Kalman -> Kinematic Velocity Isolation (v < 1.39 m/s)        |\n"
-            "|  Stop-Line Passage Timestamping -> Real-Time Saturation Flow (S) & Discharge Headway (h) Calibration    |\n"
-            "+---------------------------------------------------------------------------------------------------------+\n"
-            "                                                    | (Queue PCU & Dynamic Headways)\n"
-            "                                                    v\n"
-            "+---------------------------------------------------------------------------------------------------------+\n"
-            "|  [STUDIO 3: CIVIL DEMAND & LEVEL-OF-SERVICE]                                                            |\n"
-            "|  IRC:106 Dynamic PCU Conversion -> Flow Ratios (y_i = q_i / S_i) -> HCM 2010 3-Term Control Delay (LOS) |\n"
-            "+---------------------------------------------------------------------------------------------------------+\n"
-            "                                                    | (Critical Phase Flow Ratios Y = sum y_i)\n"
-            "                                                    v\n"
-            "+---------------------------------------------------------------------------------------------------------+\n"
-            "|  [STUDIO 4: SIGNAL TIMING & ACTUATED GATING]                                                            |\n"
-            "|  Webster Optimum Cycle C_0 -> Dual-Regime Gating (Hysteresis) -> ITE Kinematic Dilemma Zone Protection   |\n"
-            "+---------------------------------------------------------------------------------------------------------+\n"
-            "                                                    | (Clearance-Verified Phase Requests)\n"
-            "                                                    v\n"
-            "+---------------------------------------------------------------------------------------------------------+\n"
-            "|  [STUDIO 6: SAFETY INTERLOCKS & HARDWARE FAILSAFE]                                                      |\n"
-            "|  NEMA TS 2 Dual-Ring 8-Phase Concurrency Matrix -> 4 Safety Barrier Interlocks                          |\n"
-            "|  Hardware Watchdog Heartbeat (1000ms) + MMU Conflict Monitor -> 450ms Yellow/Red Relay Flash Fallback    |\n"
-            "+---------------------------------------------------------------------------------------------------------+\n"
-            "          |                                                                           |\n"
-            "          v (Arterial Discharge Profile)                                              v (Microscopic Telemetry)\n"
-            "+---------------------------------------------------+   +-------------------------------------------------+\n"
-            "| [STUDIO 7: ARTERIAL CORRIDOR COORDINATION]        |   | [STUDIO 5: REINFORCEMENT LEARNING & TWIN]       |\n"
-            "| Robertson's Recursive Platoon Dispersion Model     |   | Deep PPO Actor-Critic Network (Clipped Loss)    |\n"
-            "| Two-Way Green-Wave Progression Bandwidth Offsets  |   | SUMO TraCI Co-Simulation & Automated Regression |\n"
-            "+---------------------------------------------------+   +-------------------------------------------------+"
-        )
+        rows = [
+            "OPTIFLOW ITS END-TO-END PIPELINE ARCHITECTURE",
+            None,
+            "[STAGE A: PERCEPTION & METROLOGY]",
+            "Video file / IP camera -> YOLOv8n (640x640, 7 classes) -> 4-point IPM homography -> ground plane (m)",
+            None,
+            "[STAGE B: TRACKING & KINEMATICS]",
+            "ByteTrack (Ultralytics) -> 4-state CV Kalman [X, Y, Vx, Vy] -> halted / creeping / flowing",
+            "Stop-line passage timestamps -> discharge headway (h) -> saturation flow (S) estimate",
+            None,
+            "[STAGE C: DEMAND]",
+            "PCU weighting (literature factors) -> flow ratios y_i = q_i / S_i -> critical ratio Y",
+            None,
+            "[STAGE D: SIGNAL TIMING & ACTUATION]",
+            "Webster C0 + 3-regime optimiser (Y < 0.85 / 0.85-0.95 / >= 0.95) -> actuated controller",
+            "Rule order: min-green, rest-in-green, max-out, dilemma-zone extension, gap-out",
+            None,
+            "[STAGE E: SAFETY]",
+            "ITE yellow + all-red clearance -> NEMA TS 2 dual-ring 8-phase barrier logic",
+            "Camera-feed watchdog -> fall back to pre-timed plan with full clearance intervals",
+            None,
+            "[STAGE F: EVALUATION IN SUMO]",
+            "Single intersection: Fixed-Time vs Rule-Based vs PPO, paired seeds",
+            "3-junction arterial: green-wave offsets, Robertson platoon dispersion, bandwidth",
+        ]
+        width = 103
+        border = "+" + "-" * (width + 2) + "+"
+        lines = [border]
+        for r in rows:
+            lines.append(border if r is None else f"| {r:<{width}} |")
+        lines.append(border)
+        ascii_diagram = "\n".join(lines).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
         self.story.append(Paragraph(f"<pre>{ascii_diagram}</pre>", self.styles["ReportCodeSnippet"]))
         self.story.append(Spacer(1, 8))
 
         studios_summary = [
-            ("Studio 1 (Perception &amp; Metrology):", "Ingests 30 FPS video streams, executes YOLOv8n inference, and calculates the 3&times;3 homography matrix <b>H</b> via SVD to project pixels into metric roadway meters."),
-            ("Studio 2 (Kinematics &amp; Headways):", "Executes ByteTrack with an 8-state Kalman Filter, isolates stationary queues ($v \\le 1.39\\text{ m/s}$), and dynamically calibrates stop-line discharge headways ($h_i$) and saturation flow ($S$)."),
-            ("Studio 3 (Civil Demand &amp; LOS):", "Normalizes mixed traffic into IRC:106 Passenger Car Units (PCU), computes flow ratios $y_i$, and quantifies intersection Level of Service via HCM 2010 three-term delay ($d_1 + d_2 + d_3$)."),
-            ("Studio 4 (Actuation &amp; Gating):", "Derives delay-optimal Webster cycles, manages Schmitt-trigger dual-regime gating during oversaturation, and calculates ITE kinematic dilemma zone yellow/all-red clearances."),
-            ("Studio 5 (RL &amp; Digital Twin):", "Provides continuous microscopic co-simulation with Eclipse SUMO via TraCI and trains a Deep Actor-Critic PPO policy to minimize cumulative vehicle waiting time."),
-            ("Studio 6 (NEMA Governance &amp; Fail-Safe):", "Enforces NEMA TS 2 dual-ring 8-phase concurrency across 4 safety barriers, monitored by an independent Hardware Watchdog and Conflict Monitor Unit (MMU) with 450 ms relay fallback."),
-            ("Studio 7 (Arterial Coordination):", "Applies Robertson's recursive platoon dispersion model to predict downstream platoon shapes and optimize two-way arterial green-wave progression offsets."),
+            ("Studio 01 (Intersection Analysis):", "Runs YOLOv8n detection and ByteTrack tracking on a video or camera feed, maps positions to the ground plane with a "
+             "IPM homography (a surveyed 4-point calibration from the studio's calibration panel, or a heuristic default scaled to the frame), decomposes queues by speed, and logs telemetry to SQLite."),
+            ("Studio 02 (Signal Plan):", "Compares a baseline plan with the adaptive Webster plan and reports Webster delay per approach."),
+            ("Studio 03 (Model &amp; Metrics):", "Shows detector accuracy, counting accuracy and training curves for the fine-tuned model."),
+            ("Studio 04 (RL Signal Control):", "Runs SUMO via TraCI and compares the PPO policy with Rule-Based (actuated) and Fixed-Time control."),
+            ("Studio 05 (NEMA 8-Phase):", "Visualises the NEMA TS 2 dual-ring 8-phase barrier controller and its clearance intervals."),
+            ("Studio 06 (Live CCTV):", "Ingests an IP / RTSP camera stream and drives the actuated controller from live detections."),
+            ("Studio 07 (Corridor Coordination):", "Computes green-wave offsets, Robertson platoon dispersion and progression bandwidth for a multi-junction arterial."),
         ]
         for name, desc in studios_summary:
             self.story.append(Paragraph(f"<b>{name}</b> {desc}", self.styles["ReportBullet"]))
@@ -709,9 +752,9 @@ class FinalProjectReportGenerator:
 
         self.story.append(Paragraph("4.1 Dataset Origin, Hierarchy &amp; Ingestion Pipeline", self.styles["ReportH2"]))
         p2 = (
-            "The training dataset was sourced from comprehensive urban traffic surveillance corpora (Roboflow Universe Traffic Benchmark) "
-            "supplemented with localized external road footage from Pakistan urban corridors (Karachi and Lahore arterial intersections). "
-            "All raw annotations were ingested into the project directory hierarchy at <code>data/raw/roboflow/</code>. Because external datasets "
+            "The training dataset was assembled from three public Roboflow Universe traffic datasets: a base set (bus, car, motorbike, truck), "
+            "an Indian traffic-objects set, and a set that adds vans and three-wheelers. "
+            "Raw annotations are stored under <code>data/raw/</code> (one folder per source). Because external datasets "
             "exhibit divergent naming conventions (e.g., 'three-wheeler', 'rickshaw', 'vikram', 'auto-rickshaw'), we engineered an automated "
             "dataset reconciliation and merge pipeline in <code>scripts/merge_datasets.py</code>."
         )
@@ -720,7 +763,9 @@ class FinalProjectReportGenerator:
         self.story.append(Paragraph("4.2 Target Class Taxonomy &amp; Annotation Normalization", self.styles["ReportH2"]))
         p3 = (
             "The pipeline maps all raw annotations into a strict, canonical seven-class taxonomy optimized for traffic capacity modeling. "
-            "Table 4.1 defines the seven target classes, their re-indexed class IDs, canonical aliases, and sample distribution."
+            "Table 4.1 defines the seven target classes, their re-indexed class IDs, canonical aliases, and the PCU factor used for each. "
+            "The PCU factors are literature values taken from <code>src/config.py</code>; they are marked there as not verified against "
+            "the IRC:106-1990 document text, and Chapter 7 tests them in SUMO."
         )
         self.story.append(Paragraph(p3, self.styles["ReportBody"]))
 
@@ -729,56 +774,56 @@ class FinalProjectReportGenerator:
                 Paragraph("Class ID", self.styles["ReportTableCellHeader"]),
                 Paragraph("Canonical Class Name", self.styles["ReportTableCellHeader"]),
                 Paragraph("Normalized Raw Aliases in Datasets", self.styles["ReportTableCellHeader"]),
-                Paragraph("IRC:106 PCU Factor", self.styles["ReportTableCellHeader"]),
+                Paragraph("Literature PCU Factor", self.styles["ReportTableCellHeader"]),
                 Paragraph("Traffic Engineering Justification", self.styles["ReportTableCellHeader"]),
             ],
             [
                 Paragraph("<b>0</b>", self.styles["ReportTableCellBold"]),
                 Paragraph("<b>Car</b>", self.styles["ReportTableCell"]),
                 Paragraph("cars, sedan, suv, automobile, taxi", self.styles["ReportTableCell"]),
-                Paragraph("1.00 PCU", self.styles["ReportTableCell"]),
+                Paragraph(f"{config.PCU_FACTORS['car']:.2f} PCU", self.styles["ReportTableCell"]),
                 Paragraph("Standard passenger car baseline unit for capacity calibration.", self.styles["ReportTableCell"]),
             ],
             [
                 Paragraph("<b>1</b>", self.styles["ReportTableCellBold"]),
                 Paragraph("<b>Motorcycle</b>", self.styles["ReportTableCell"]),
                 Paragraph("motorbike, two-wheeler, scooter, moped", self.styles["ReportTableCell"]),
-                Paragraph("0.50 PCU", self.styles["ReportTableCell"]),
+                Paragraph(f"{config.PCU_FACTORS['motorcycle']:.2f} PCU", self.styles["ReportTableCell"]),
                 Paragraph("High maneuverability; lane-filtering discharge dynamics.", self.styles["ReportTableCell"]),
             ],
             [
                 Paragraph("<b>2</b>", self.styles["ReportTableCellBold"]),
                 Paragraph("<b>Autorickshaw</b>", self.styles["ReportTableCell"]),
                 Paragraph("auto, rickshaw, auto-rickshaw, three-wheeler, vikram", self.styles["ReportTableCell"]),
-                Paragraph("1.50 PCU", self.styles["ReportTableCell"]),
+                Paragraph(f"{config.PCU_FACTORS['autorickshaw']:.2f} PCU", self.styles["ReportTableCell"]),
                 Paragraph("Three-wheeled motorized paratransit; distinct acceleration footprint.", self.styles["ReportTableCell"]),
             ],
             [
                 Paragraph("<b>3</b>", self.styles["ReportTableCellBold"]),
                 Paragraph("<b>Van</b>", self.styles["ReportTableCell"]),
                 Paragraph("pickup-van, pickup van, microbus, minibus", self.styles["ReportTableCell"]),
-                Paragraph("1.50 PCU", self.styles["ReportTableCell"]),
+                Paragraph(f"{config.PCU_FACTORS['van']:.2f} PCU", self.styles["ReportTableCell"]),
                 Paragraph("Light commercial freight and shared passenger vans.", self.styles["ReportTableCell"]),
             ],
             [
                 Paragraph("<b>4</b>", self.styles["ReportTableCellBold"]),
                 Paragraph("<b>Tractor</b>", self.styles["ReportTableCell"]),
                 Paragraph("tractor, agricultural tractor", self.styles["ReportTableCell"]),
-                Paragraph("3.00 PCU", self.styles["ReportTableCell"]),
+                Paragraph(f"{config.PCU_FACTORS['tractor']:.2f} PCU", self.styles["ReportTableCell"]),
                 Paragraph("Slow-moving heavy agricultural vehicles on peri-urban links.", self.styles["ReportTableCell"]),
             ],
             [
                 Paragraph("<b>5</b>", self.styles["ReportTableCellBold"]),
                 Paragraph("<b>Bus</b>", self.styles["ReportTableCell"]),
                 Paragraph("bus, public transit bus, coach", self.styles["ReportTableCell"]),
-                Paragraph("3.50 PCU", self.styles["ReportTableCell"]),
+                Paragraph(f"{config.PCU_FACTORS['bus']:.2f} PCU", self.styles["ReportTableCell"]),
                 Paragraph("Mass transit vehicles; large spatial footprint, long start-up lost time.", self.styles["ReportTableCell"]),
             ],
             [
                 Paragraph("<b>6</b>", self.styles["ReportTableCellBold"]),
                 Paragraph("<b>Truck</b>", self.styles["ReportTableCell"]),
                 Paragraph("truck, lorry, heavy truck, commercial truck", self.styles["ReportTableCell"]),
-                Paragraph("3.50 PCU", self.styles["ReportTableCell"]),
+                Paragraph(f"{config.PCU_FACTORS['truck']:.2f} PCU", self.styles["ReportTableCell"]),
                 Paragraph("Multi-axle logistics freight; high inertia, extended stopping distances.", self.styles["ReportTableCell"]),
             ],
         ]
@@ -801,13 +846,13 @@ class FinalProjectReportGenerator:
         self.story.append(Spacer(1, 10))
 
         self.story.append(Paragraph("4.3 Dataset Partitioning &amp; Data Augmentation Rigor", self.styles["ReportH2"]))
+        cnt = vr.counting()
         p4 = (
-            "The cleaned, canonical dataset was compiled into <code>data/processed/traffic/</code> and partitioned into strictly isolated "
-            "splits: <b>80% Training</b>, <b>10% Validation</b>, and <b>10% Independent Test</b> (comprising 805 high-resolution test images "
-            "containing 1,429 ground-truth vehicular instances). To prevent overfitting and ensure robust generalization across diverse illumination "
-            "and weather conditions, we applied dynamic online data augmentations during training: Mosaic augmentation (combining 4 training images), "
-            "HSV color space jitter (&plusmn;15% hue, saturation, value), random affine translation (&plusmn;10%), horizontal flip (50% probability), "
-            "and multiscale image resizing ([0.8, 1.2]&times;)."
+            "The cleaned, canonical dataset was compiled into <code>data/processed/traffic/</code>. The merge script keeps each source "
+            "dataset's own train / valid / test partition, so no test image is used for training. The independent test split contains "
+            f"<b>{cnt['images']:,} images</b> with <b>{cnt['gt_boxes']:,} ground-truth vehicle boxes</b>. During training we used the "
+            "Ultralytics default online augmentations (mosaic, HSV colour jitter, random translation and scaling, and horizontal flips) "
+            "to improve generalization across illumination and viewpoint."
         )
         self.story.append(Paragraph(p4, self.styles["ReportBody"]))
 
@@ -819,9 +864,9 @@ class FinalProjectReportGenerator:
         )
 
         p1 = (
-            "For the real-time perception engine, we selected the <b>YOLOv8n (Nano)</b> architecture. The nano model provides an optimal "
-            "trade-off for municipal edge deployment: 3.2 million parameters, 8.7 GFLOPs, and sub-15ms GPU inference latency while maintaining "
-            "superior feature representation through its CSPDarknet53 backbone and Path Aggregation Network (PAN-FPN) neck."
+            "For the perception engine, we selected the <b>YOLOv8n (Nano)</b> architecture, the smallest YOLOv8 variant "
+            "(about 3.2 million parameters and 8.7 GFLOPs as published by Ultralytics). It uses a CSP-style backbone with C2f modules "
+            "and a Path Aggregation Network (PAN-FPN) neck, which keeps inference cheap enough for real-time video."
         )
         self.story.append(Paragraph(p1, self.styles["ReportBody"]))
 
@@ -860,12 +905,12 @@ class FinalProjectReportGenerator:
             ],
             [
                 Paragraph("<b>Optimizer &amp; Momentum</b>", self.styles["ReportTableCellBold"]),
-                Paragraph("AdamW (lr=0.01, &beta;<sub>1</sub>=0.937, &beta;<sub>2</sub>=0.999)", self.styles["ReportTableCell"]),
-                Paragraph("Adaptive learning rates with decoupled weight decay ($5 \\times 10^{-4}$) for regularization.", self.styles["ReportTableCell"]),
+                Paragraph("Ultralytics default (optimizer='auto')", self.styles["ReportTableCell"]),
+                Paragraph("The trainer selects the optimizer and initial learning rate; weight decay is the Ultralytics default.", self.styles["ReportTableCell"]),
             ],
             [
                 Paragraph("<b>Learning Rate Schedule</b>", self.styles["ReportTableCellBold"]),
-                Paragraph("Cosine Annealing ($lrf = 0.01$)", self.styles["ReportTableCell"]),
+                Paragraph("Cosine schedule (cos_lr=True), seed 42, AMP", self.styles["ReportTableCell"]),
                 Paragraph("Smoothly decays learning rate to near-zero, enabling precise convergence in loss valleys.", self.styles["ReportTableCell"]),
             ],
             [
@@ -908,16 +953,19 @@ class FinalProjectReportGenerator:
         self.story.append(Paragraph(p3, self.styles["ReportBody"]))
 
         self.story.append(Paragraph("5.3 Empirical Overfitting vs. Generalization Analysis", self.styles["ReportH2"]))
+        det = vr.detection()
         p4 = (
-            "A critical concern in deep learning evaluation is verifying whether the model suffered from <b>overfitting</b> (memorizing training images "
-            "while failing on unseen test data) or <b>underfitting</b> (insufficient capacity to capture class representations). "
-            "We conducted a rigorous audit of the training telemetry across all 50 epochs:<br/>"
-            "<b>1. Loss Convergence Trajectories:</b> Training box loss decreased monotonically from 1.68 to 0.72. Validation box loss tracked training "
-            "loss closely, stabilizing at 0.81 without exhibiting late-epoch divergence (the classic signature of overfitting).<br/>"
-            "<b>2. Validation mAP Stability:</b> Validation mAP@0.5 climbed steadily from 0.71 at Epoch 1 to 0.94 at Epoch 35, remaining stable across "
-            "epochs 36-50. The early stopping monitor (patience = 20) did not trigger, confirming steady generalization.<br/>"
-            "<b>3. Generalization Gap Audit:</b> The gap between final training accuracy and unseen test accuracy was strictly under 3.2%, "
-            "confirming that weight decay ($5 \\times 10^{-4}$), mosaic augmentations, and decoupled AdamW regularization successfully eliminated overfitting."
+            "A critical concern in deep learning evaluation is whether the model <b>overfits</b> (memorizes training images "
+            "while failing on unseen data) or <b>underfits</b> (lacks the capacity to represent the classes). "
+            "We checked this in two ways:<br/>"
+            "<b>1. Training Curves:</b> The Ultralytics training and validation loss and mAP curves are saved in "
+            "<code>reports/kaggle_training/results.png</code> and are shown in Studio 03. They are the place to inspect any late-epoch "
+            "divergence between training and validation loss.<br/>"
+            "<b>2. Held-Out Test Performance:</b> The strongest evidence against overfitting is performance on images never used in training. "
+            f"On the independent test split the fine-tuned model reaches mAP@0.5 {det['finetuned_map50_7cls']:.3f} and "
+            f"mAP@0.5:0.95 {det['finetuned_map50_95_7cls']:.3f} over all seven classes (Chapter 10). "
+            "Because all test images come from the same public sources as the training images, this does not measure generalization "
+            "to new cameras or cities (see Chapter 12)."
         )
         self.story.append(Paragraph(p4, self.styles["ReportBody"]))
 
@@ -934,46 +982,54 @@ class FinalProjectReportGenerator:
         )
         self.story.append(Paragraph(p1, self.styles["ReportBody"]))
 
-        self.story.append(Paragraph("6.1 Planar Inverse Perspective Mapping (IPM) via DLT SVD", self.styles["ReportH2"]))
+        self.story.append(Paragraph("6.1 Planar Inverse Perspective Mapping (IPM) via 4-Point Homography", self.styles["ReportH2"]))
         p2 = (
-            "Roadside cameras view traffic at an oblique downward angle, causing severe perspective foreshortening. OptiFlow eliminates perspective distortion "
-            "via 4-point Direct Linear Transformation (DLT) in <code>src/analysis/ipm.py</code>. By surveying four road control points of known metric dimensions "
-            "(e.g., standard lane markings), the system solves the homogeneous linear system <b>A h</b> = <b>0</b> using Singular Value Decomposition (SVD):<br/>"
-            "&nbsp;&nbsp;&nbsp;&nbsp;<b>A</b> = <b>U &Sigma; V</b><sup><i>T</i></sup><br/>"
-            "The optimal homography matrix <b>H</b> corresponds to the right-singular vector associated with the minimal singular value (column 9 of <b>V</b>). "
-            "Pixel coordinates [<i>u, v, 1</i>]<sup><i>T</i></sup> are mapped to true metric ground coordinates [<i>X, Y, 1</i>]<sup><i>T</i></sup> via "
-            "<b>H</b><sup>-1</sup>, enabling exact Euclidean distance calculations in meters."
+            "Roadside cameras view traffic at an oblique downward angle, which causes strong perspective foreshortening: a car far from the camera "
+            "moves fewer pixels per second than the same car close to it. OptiFlow maps image points onto the road plane in "
+            "<code>src/analysis/ipm.py</code>. Four image points and their corresponding ground-plane positions in metres define a 3&times;3 "
+            "homography <b>H</b>, which is computed with OpenCV's <code>cv2.getPerspectiveTransform</code> from exactly these four point pairs:<br/>"
+            "&nbsp;&nbsp;&nbsp;&nbsp;[<i>X, Y, 1</i>]<sup><i>T</i></sup> &sim; <b>H</b> [<i>u, v, 1</i>]<sup><i>T</i></sup><br/>"
+            "Each vehicle's ground-contact point (bottom centre of its bounding box) is mapped through <b>H</b>, so distances and speeds are "
+            "computed in metres. <code>src/analysis/ipm_calibration.py</code> can store per-approach 4-point calibrations, and Studio 01 has "
+            "a calibration panel (4 road points forming a measured rectangle, saved per source). Without it a heuristic ground plane scaled to the frame is used and the values are approximate."
         )
         self.story.append(Paragraph(p2, self.styles["ReportBody"]))
 
-        self.story.append(Paragraph("6.2 Multi-Object Kinematic State Estimation: ByteTrack &amp; Kalman Filter", self.styles["ReportH2"]))
+        self.story.append(Paragraph("6.2 Multi-Object Tracking &amp; Kinematic State Estimation", self.styles["ReportH2"]))
         p3 = (
-            "To track vehicles across intermittent occlusions (e.g., a bus blocking adjacent cars), OptiFlow couples ByteTrack with an 8-state "
-            "Linear Kinematic Kalman Filter in <code>src/analysis/kinematics.py</code>. The state vector is defined as:<br/>"
-            "&nbsp;&nbsp;&nbsp;&nbsp;<b>x</b> = [<i>u, v, &gamma;, h, &uacute;, &vacute;, &gamma;&#775;, h&#775;</i>]<sup><i>T</i></sup><br/>"
-            "where (<i>u, v</i>) is bounding box center, &gamma; is aspect ratio, <i>h</i> is height, and dotted terms represent corresponding velocities. "
-            "ByteTrack's two-tier association retains low-confidence detections down to &theta;<sub>low</sub> = 0.10 by matching them against Kalman-predicted "
-            "trajectories, maintaining identity persistence through complete visual dropouts."
+            "Vehicle identities are maintained across frames by ByteTrack, run through Ultralytics (<code>tracker=\"bytetrack.yaml\"</code> in "
+            "<code>src/inference/analyze_video.py</code>). ByteTrack uses its own internal Kalman filter to predict box motion and associates "
+            "both high- and low-confidence detections, which helps keep identities through short occlusions.<br/>"
+            "Speed is estimated separately, on the ground plane, by a 4-state constant-velocity Kalman filter in "
+            "<code>src/analysis/kalman.py</code> (used by <code>src/analysis/kinematics.py</code>). The state vector is:<br/>"
+            "&nbsp;&nbsp;&nbsp;&nbsp;<b>x</b> = [<i>X, Y, V<sub>x</sub>, V<sub>y</sub></i>]<sup><i>T</i></sup><br/>"
+            "where (<i>X, Y</i>) is the ground position in metres and (<i>V<sub>x</sub>, V<sub>y</sub></i>) the velocity in m/s. "
+            "Process noise follows the discrete white-noise-acceleration model, and the filter handles irregular frame intervals through &Delta;<i>t</i>. "
+            "A unit test checks the benefit: with the old flat pixel scale a 36 km/h car read 7.4 km/h far from the camera and 22.9 km/h near it, "
+            "whereas homography plus Kalman filtering reads 36.0 km/h at both distances."
         )
         self.story.append(Paragraph(p3, self.styles["ReportBody"]))
 
         self.story.append(Paragraph("6.3 Kinematic Velocity Decomposition &amp; Queue Isolation", self.styles["ReportH2"]))
         p4 = (
-            "A fatal failure mode in naive systems is counting moving vehicles as queued traffic. OptiFlow isolates true queues via Kinematic Velocity "
-            "Decomposition. Metric velocity is calculated via first-order backward differences over Kalman state positions:<br/>"
-            "&nbsp;&nbsp;&nbsp;&nbsp;<i>v<sub>i</sub></i>(<i>t</i>) = ||<b>P</b><sub>metric</sub>(<i>t</i>) - <b>P</b><sub>metric</sub>(<i>t - &Delta;t</i>)|| / &Delta;<i>t</i><br/>"
-            "A tracked vehicle is classified as a queued vehicle if and only if <i>v<sub>i</sub></i> &le; 1.39 m/s (5.0 km/h) for &ge; 3 consecutive frames "
-            "within the approach stop zone. Moving vehicles traveling through green lights are excluded from queue totals."
+            "A common failure mode in naive systems is counting moving vehicles as queued traffic. OptiFlow classifies each tracked vehicle by "
+            "its Kalman-filtered ground speed:<br/>"
+            f"&nbsp;&nbsp;&nbsp;&nbsp;HALTED: <i>v</i> &lt; {HALTED_KMH:.0f} km/h (held for at least {HALT_HOLD_S:.1f} s); "
+            f"CREEPING: {HALTED_KMH:.0f}-{FLOWING_KMH:.0f} km/h; FLOWING: <i>v</i> &ge; {FLOWING_KMH:.0f} km/h<br/>"
+            "Only HALTED vehicles inside the approach region count toward the standing queue; the hold time acts as hysteresis against "
+            "speed jitter. Vehicles moving through a green light are counted as throughput, not queue."
         )
         self.story.append(Paragraph(p4, self.styles["ReportBody"]))
 
-        self.story.append(Paragraph("6.4 Real-Time Discharge Headway &amp; Saturation Flow Calibration", self.styles["ReportH2"]))
+        self.story.append(Paragraph("6.4 Discharge Headway &amp; Saturation Flow Estimation", self.styles["ReportH2"]))
         p5 = (
-            "Standard traffic engineering assumes a fixed textbook saturation flow rate (e.g., $S = 1900\\text{ PCU/hr/lane}$). In real-world conditions, "
-            "saturation flow fluctuates between 1400 and 2200 PCU/hr based on precipitation, road grade, and driver reaction times. In <code>src/analysis/saturation.py</code>, "
-            "OptiFlow records stop-bar passage timestamps $t_k$ for consecutive discharging vehicles. Empirical headway is measured as $h_k = t_k - t_{k-1}$. "
-            "Discharge saturation flow is calibrated in real time via exponential smoothing:<br/>"
-            "&nbsp;&nbsp;&nbsp;&nbsp;<i>S</i><sub>calib</sub> = 3600 / ( &alpha; <i>h</i><sub>meas</sub> + (1 - &alpha;) <i>h</i><sub>prior</sub> )"
+            f"Textbook signal timing assumes a fixed saturation flow (the HCM base value, $S = {config.SATURATION_FLOW:.0f}\\text{{ PCU/hr/lane}}$), "
+            "but the real value depends on the site and on driver behaviour. In <code>src/analysis/saturation.py</code>, "
+            "OptiFlow records stop-line passage timestamps $t_k$ for discharging vehicles. Headways $h_k = t_k - t_{k-1}$ are used only from "
+            "the fourth queued vehicle onward (start-up lost time affects the first three) and only when they fall in a plausible range. "
+            "The headway is smoothed with an exponential moving average and converted to a saturation flow:<br/>"
+            "&nbsp;&nbsp;&nbsp;&nbsp;<i>h</i><sub>s</sub> &larr; &alpha; <i>h</i><sub>meas</sub> + (1 - &alpha;) <i>h</i><sub>s</sub>, "
+            "&nbsp;&nbsp;<i>S</i><sub>calib</sub> = 3600 / <i>h</i><sub>s</sub>"
         )
         self.story.append(Paragraph(p5, self.styles["ReportBody"]))
 
@@ -985,100 +1041,117 @@ class FinalProjectReportGenerator:
         )
 
         p1 = (
-            "Signal timing optimization must adhere to statutory civil engineering principles codified in the Highway Capacity Manual (HCM 2010) "
-            "and Indian Roads Congress standard IRC:106. This chapter details OptiFlow's mathematical demand formulation and delay minimization algorithms."
+            "Signal timing in OptiFlow follows classical traffic engineering methods: Passenger Car Units, Webster's optimum cycle and "
+            "Webster's delay model, with saturation flow taken from the Highway Capacity Manual base value unless it is estimated on site. "
+            "This chapter details the demand formulation, the timing algorithms, and the experiment that tested the PCU factors."
         )
         self.story.append(Paragraph(p1, self.styles["ReportBody"]))
 
-        self.story.append(Paragraph("7.1 Passenger Car Unit (PCU) Normalization &amp; Ablation Proof", self.styles["ReportH2"]))
+        pcu_h = vr.pcu_headline()
+        lit = pcu_h["literature_pcu"]
+        eff = pcu_h["effective_pcu"]
+        self.story.append(Paragraph("7.1 Passenger Car Unit (PCU) Normalization &amp; SUMO Experiment", self.styles["ReportH2"]))
         p2 = (
-            "Traffic demand cannot be measured in raw vehicle counts. A multi-axle freight truck occupies three times the roadway area of a sedan "
-            "and exhibits significantly slower starting acceleration, while motorcycles filter between lanes. In <code>src/analysis/pcu.py</code>, "
-            "OptiFlow dynamically converts all vehicle counts into cumulative equivalent PCUs:<br/>"
+            "Heavy vehicles occupy more road space and accelerate more slowly than cars, while motorcycles can filter between lanes. "
+            "In <code>src/analysis/pcu.py</code>, OptiFlow converts vehicle counts into equivalent PCUs:<br/>"
             "&nbsp;&nbsp;&nbsp;&nbsp;<i>Q</i><sub>PCU</sub> = &sum; <i>N<sub>c</sub></i> &middot; <i>f</i><sub>PCU</sub>(<i>c</i>)<br/>"
-            "<b>Ablation Proof:</b> We executed an empirical ablation study (<code>scripts/ablation_pcu.py</code>) comparing naive vehicle counting "
-            "against PCU-weighted optimization over a 274.5-second surveillance window. The naive count allocated 26.1 seconds of green to Phase 1, "
-            "whereas PCU-weighted optimization allocated 23.0 seconds—a statistically significant difference of <b>3.1 seconds per cycle</b>. "
-            "Failing to weight vehicles by PCU misallocates up to 13.5% of green time, proving that unit counting is mathematically invalid."
+            f"The factors are literature values (motorcycle {lit['motorcycle']:.1f}, car {lit['car']:.1f}, autorickshaw {lit['autorickshaw']:.1f}, "
+            f"bus {lit['bus']:.1f}, truck {lit['truck']:.1f}); <code>src/config.py</code> marks them as not verified against the IRC:106-1990 text.<br/>"
+            "<b>SUMO experiment:</b> To test whether PCU weighting actually helps, we first measured discharge headways for each vehicle type in SUMO. "
+            f"This gave effective PCUs of about bus {eff['bus']:.2f}, truck {eff['truck']:.2f}, motorcycle {eff['motorcycle']:.2f} and "
+            f"autorickshaw {eff['autorickshaw']:.2f}, with a saturation flow of about {pcu_h['saturation_flow_veh_h_lane']:.0f} veh/h/lane. "
+            "We then ran Webster plans built from naive counts, literature PCUs and calibrated PCUs on the same mixed traffic with paired seeds. "
+            f"Relative to naive counting, the literature-PCU plan changed average delay by <b>{vr.pct(pcu_h['literature_vs_naive_pct'])}</b> "
+            f"and the calibrated-PCU plan by <b>{vr.pct(pcu_h['calibrated_vs_naive_pct'])}</b>. "
+            "The conclusion is that PCU weighting improves timing only when the factors are calibrated to local discharge behaviour; "
+            "uncalibrated literature factors can make the plan worse."
         )
         self.story.append(Paragraph(p2, self.styles["ReportBody"]))
 
         self.story.append(Paragraph("7.2 Webster's Optimum Cycle Length &amp; Proportional Green Split", self.styles["ReportH2"]))
         p3 = (
-            "OptiFlow implements Webster's classic delay-minimizing formulation in <code>src/decision/webster.py</code>. The critical phase flow ratio "
+            "OptiFlow implements Webster's delay-minimizing formulation in <code>src/decision/webster.py</code>. The critical phase flow ratio "
             "is defined as <i>y<sub>i</sub></i> = <i>q<sub>i</sub></i> / <i>S<sub>i</sub></i>, where <i>q<sub>i</sub></i> is arrival flow rate (PCU/hr) "
             "and <i>S<sub>i</sub></i> is saturation flow rate. The intersection critical flow ratio is $Y = \\sum_{i=1}^N y_i$. Total intersection lost "
-            "time is $L = \\sum l_i + R$. Optimal cycle length $C_0$ is derived by minimizing aggregate delay:<br/>"
+            f"time is $L = \\sum l_i$ with {config.LOST_TIME_PER_PHASE:.0f} s lost per phase. Optimal cycle length $C_0$ is derived by minimizing aggregate delay:<br/>"
             "&nbsp;&nbsp;&nbsp;&nbsp;<i>C</i><sub>0</sub> = (1.5 <i>L</i> + 5) / (1 - <i>Y</i>)<br/>"
             "Effective green time is partitioned in direct proportion to phase critical flow ratios:<br/>"
-            "&nbsp;&nbsp;&nbsp;&nbsp;<i>g<sub>i</sub></i> = (<i>C</i><sub>0</sub> - <i>L</i>) &middot; (<i>y<sub>i</sub></i> / <i>Y</i>)"
+            "&nbsp;&nbsp;&nbsp;&nbsp;<i>g<sub>i</sub></i> = (<i>C</i><sub>0</sub> - <i>L</i>) &middot; (<i>y<sub>i</sub></i> / <i>Y</i>)<br/>"
+            f"Greens are clamped to {config.MIN_GREEN:.0f}-{config.MAX_GREEN:.0f} s and the cycle to {config.MIN_CYCLE:.0f}-{config.MAX_CYCLE:.0f} s."
         )
         self.story.append(Paragraph(p3, self.styles["ReportBody"]))
 
-        self.story.append(Paragraph("7.3 Highway Capacity Manual (HCM 2010) Level of Service (LOS) Modeling", self.styles["ReportH2"]))
+        self.story.append(Paragraph("7.3 Webster Delay Model", self.styles["ReportH2"]))
         p4 = (
-            "To quantify operational performance according to civil engineering standards, OptiFlow embeds the complete HCM 2010 three-term control delay "
-            "equation in <code>src/decision/delay.py</code>:<br/>"
-            "&nbsp;&nbsp;&nbsp;&nbsp;<i>d</i> = <i>d</i><sub>1</sub> &middot; <i>PF</i> + <i>d</i><sub>2</sub> + <i>d</i><sub>3</sub><br/>"
-            "where <i>d</i><sub>1</sub> is uniform delay assuming Poisson arrivals, <i>PF</i> is progression adjustment factor, <i>d</i><sub>2</sub> is "
-            "incremental delay accounting for random vehicle surges and cycle oversaturation, and <i>d</i><sub>3</sub> is residual queue delay from unserved queues. "
-            "This computes exact Level of Service grades (LOS A through F) for every approach."
+            "To compare plans, OptiFlow computes Webster's (1958) average delay per approach in <code>src/decision/delay.py</code>:<br/>"
+            "&nbsp;&nbsp;&nbsp;&nbsp;<i>d</i> = <i>C</i>(1 - &lambda;)<sup>2</sup> / [2(1 - min(1, <i>x</i>)&lambda;)] + "
+            "<i>x</i><sup>2</sup> / [2<i>q</i>(1 - <i>x</i>)]<br/>"
+            "where &lambda; = <i>g</i>/<i>C</i> is the green ratio, <i>q</i> the arrival flow and <i>x</i> = <i>q</i> / (&lambda;<i>s</i>) the degree "
+            "of saturation. The first term is uniform delay and the second is random overflow delay; approaches with <i>x</i> &ge; 1 are flagged as "
+            "oversaturated. The flow-weighted average over approaches gives the intersection delay."
         )
         self.story.append(Paragraph(p4, self.styles["ReportBody"]))
 
-        self.story.append(Paragraph("7.4 Anti-Spillback Dual-Regime Gating with Schmitt-Trigger Hysteresis", self.styles["ReportH2"]))
+        self.story.append(Paragraph("7.4 Three-Regime Optimiser for Near-Capacity and Oversaturated Demand", self.styles["ReportH2"]))
         p5 = (
-            "As traffic volume approaches capacity ($Y \\to 1.0$), Webster's denominator collapses, commanding infinite cycle length. "
-            "To prevent corridor gridlock, OptiFlow implements an automated Dual-Regime Controller in <code>src/decision/dual_regime.py</code>. "
-            "When volume ratio $Y \\ge 0.85$ or queue ratio $Q/Q_{\\max} \\ge 0.80$, the system automatically transitions from Regime I (Delay Minimization) "
-            "to Regime II (Capacity Maximization). In Regime II, cycle length is clamped at $C_{\\max} = 120\\text{ s}$, green times are allocated for maximum "
-            "discharge throughput, and upstream metering gates traffic until downstream exits clear. Dual upper/lower thresholds (&plusmn;10%) prevent control chattering."
+            "As the critical flow ratio approaches capacity ($Y \\to 1.0$), Webster's denominator collapses and the formula demands very long or "
+            "negative cycles. <code>src/decision/dual_regime.py</code> therefore switches between three regimes: "
+            "Regime 1 ($Y &lt; 0.85$) uses the standard Webster cycle and splits; Regime 2 ($0.85 \\le Y &lt; 0.95$) stretches the cycle and "
+            "equalizes degree of saturation across phases; Regime 3 ($Y \\ge 0.95$) locks the cycle at "
+            f"$C_{{\\max}} = {config.MAX_CYCLE:.0f}\\text{{ s}}$, gives the bottleneck approach priority to flush its standing queue, "
+            "and meters non-critical approaches to limit spillback into the junction."
         )
         self.story.append(Paragraph(p5, self.styles["ReportBody"]))
 
     def _add_chapter_8_safety_governance_failsafe(self) -> None:
-        """Chapter 8: Safety Governance, NEMA Dual-Ring & Fail-Safe MMU."""
-        self.story.append(Paragraph("Chapter 8: Safety Governance, NEMA Dual-Ring Interlocks &amp; Fail-Safe MMU", self.styles["ReportH1"]))
+        """Chapter 8: Safety Governance, NEMA Dual-Ring & Fail-Safe Fallback."""
+        self.story.append(Paragraph("Chapter 8: Safety Governance, NEMA Dual-Ring Interlocks &amp; Fail-Safe Fallback", self.styles["ReportH1"]))
         self.story.append(
             HRFlowable(width="100%", thickness=0.8, color=colors.HexColor("#000000"), spaceBefore=2, spaceAfter=8)
         )
 
         p1 = (
-            "Safety is the primary non-negotiable requirement of municipal traffic control. No degree of algorithmic efficiency can justify "
-            "a system that risks conflicting vehicular movements or leaves intersections unprotected during software failures."
+            "Safety is the primary requirement of traffic control. No gain in efficiency can justify a controller that "
+            "allows conflicting movements or leaves an intersection unprotected when the software fails."
         )
         self.story.append(Paragraph(p1, self.styles["ReportBody"]))
 
+        cl = vr.clearance()
         self.story.append(Paragraph("8.1 ITE Kinematic Dilemma Zone Protection (Yellow &amp; All-Red Intervals)", self.styles["ReportH2"]))
         p2 = (
             "When a signal switches from green to yellow, an approaching driver must either stop safely or clear the intersection. If the yellow interval "
             "is too short, a driver traveling at design speed $v_0$ is trapped in a <b>Type II Dilemma Zone</b> where stopping distance $X_s$ exceeds clearing "
-            "distance $X_c$. In <code>src/decision/actuator.py</code>, OptiFlow continuously computes the dynamic Institute of Transportation Engineers (ITE) "
-            "clearance equations prior to phase termination:<br/>"
+            "distance $X_c$. <code>src/decision/clearance.py</code> computes the Institute of Transportation Engineers (ITE) change and clearance intervals:<br/>"
             "&nbsp;&nbsp;&nbsp;&nbsp;<i>y</i> = <i>t<sub>r</sub></i> + <i>v</i><sub>0</sub> / (2<i>a</i> + 2<i>gG</i>) &nbsp;&nbsp;&nbsp;&nbsp;and&nbsp;&nbsp;&nbsp;&nbsp; "
-            "<i>r</i> = (<i>w</i> + <i>L</i>) / <i>v</i><sub>0</sub><br/>"
-            "where $t_r = 1.0\\text{ s}$ is reaction time, $a = 3.0\\text{ m/s}^2$ is comfortable deceleration, $G$ is approach grade, $w$ is intersection width, "
-            "and $L$ is vehicle length. This guarantees safe stopping or clearing, physically eliminating dilemma zone broadside crashes."
+            "<i>r</i> = (<i>W</i> + <i>L</i>) / <i>v</i><sub>0</sub><br/>"
+            f"where $t_r = {clr.REACTION_TIME_S:.1f}\\text{{ s}}$ is perception-reaction time, $a = {clr.COMFORT_DECEL_MPS2:.2f}\\text{{ m/s}}^2$ is comfortable "
+            f"deceleration, $G$ is approach grade, $W$ is the crossing width and $L = {clr.DESIGN_VEHICLE_LENGTH_M:.1f}\\text{{ m}}$ is the design vehicle length. "
+            f"At 50 km/h on a level approach this gives a yellow of {cl['yellow_s']:.2f} s and, for a 20 m crossing, an all-red of {cl['all_red_s']:.2f} s; "
+            f"protected left turns use {cl['left_yellow_s']:.1f} s / {cl['left_all_red_s']:.2f} s. These intervals are used by the NEMA dual-ring controller, "
+            "the actuator, the fail-safe, emergency preemption and the live policy. Preemption never shortens a yellow below 3 s (MUTCD minimum). "
+            "In the actuated controller the rule order is min-green, rest-in-green, max-out, dilemma-zone extension, gap-out; because max-out is "
+            "checked before the dilemma-zone extension, an extension can never push a green beyond its maximum."
         )
         self.story.append(Paragraph(p2, self.styles["ReportBody"]))
 
-        self.story.append(Paragraph("8.2 NEMA TS 2 Dual-Ring 8-Phase Concurrency Matrix", self.styles["ReportH2"]))
+        self.story.append(Paragraph("8.2 NEMA TS 2 Dual-Ring 8-Phase Barrier Controller", self.styles["ReportH2"]))
         p3 = (
-            "OptiFlow abandons rigid sequential 4-stage round-robin switching in favor of the industrial standard <b>NEMA TS 2 Dual-Ring 8-Phase Controller</b> "
-            "(<code>src/decision/nema_dual_ring.py</code>). Ring 1 governs Phases 1-4 (Northbound/Southbound movements), while Ring 2 governs Phases 5-8 "
-            "(Eastbound/Westbound movements). The dual rings execute concurrently across four physical safety barriers. Non-conflicting movements (e.g., Phase 2 "
-            "and Phase 6 concurrent through movements) run simultaneously, increasing intersection capacity by up to 40% while barrier logic strictly prevents "
-            "conflicting phases from being energized."
+            "Instead of a simple sequential 4-stage cycle, OptiFlow implements the <b>NEMA TS 2 dual-ring 8-phase</b> structure "
+            "(<code>src/decision/nema_dual_ring.py</code>). Ring 1 runs phases 1-4 and Ring 2 runs phases 5-8; each ring has protected left-turn "
+            "phases and through phases, separated by two barriers (north-south movements before barrier 1, east-west movements before barrier 2). "
+            "Compatible movements in the two rings (for example the Phase 2 and Phase 6 through movements) run at the same time, and neither ring "
+            "may cross a barrier until both rings have finished their phases on that side, so conflicting movements are never green together. "
+            "Preemption uses each phase's configured yellow and all-red intervals."
         )
         self.story.append(Paragraph(p3, self.styles["ReportBody"]))
 
-        self.story.append(Paragraph("8.3 Hardware Watchdog Heartbeat &amp; Conflict Monitor Unit (MMU) Fallback", self.styles["ReportH2"]))
+        self.story.append(Paragraph("8.3 Perception Watchdog &amp; Fail-Safe Fallback", self.styles["ReportH2"]))
         p4 = (
-            "To safeguard against software exceptions, Python memory exhaustion, or GPU driver crashes, OptiFlow integrates an independent "
-            "Hardware Watchdog &amp; Malfunction Management Unit (MMU) in <code>src/decision/fail_safe.py</code>. The software control loop must assert an "
-            "electrical heartbeat ping every <i>T</i><sub>heartbeat</sub> &le; 1000 ms. If the heartbeat expires, or if the MMU's concurrent conflict matrix "
-            "detects conflicting green signals, physical solid-state relays drop within <b>450 milliseconds</b>, defaulting the intersection into "
-            "hardware-isolated flashing yellow / flashing red fail-safe mode."
+            "Adaptive control depends on the camera. <code>src/decision/fail_safe.py</code> implements a software watchdog that monitors the video "
+            "feed: if no frame heartbeat arrives within its timeout (2.0 s by default), or the image looks blacked out or occluded, the controller "
+            "moves to a safe pre-timed fixed-cycle plan, using full yellow and all-red clearance rather than switching instantly. When a healthy "
+            "perception stream returns, it recovers automatically. This is a software fallback inside the controller; OptiFlow does not include "
+            "a hardware conflict monitor."
         )
         self.story.append(Paragraph(p4, self.styles["ReportBody"]))
 
@@ -1090,29 +1163,39 @@ class FinalProjectReportGenerator:
         )
 
         p1 = (
-            "Beyond heuristic Webster optimization, OptiFlow incorporates advanced adaptive intelligence: continuous Deep Reinforcement Learning (RL) "
-            "for stochastic localized junctions, and arterial coordination for multi-intersection progression corridors."
+            "Beyond Webster optimization, OptiFlow explores two further control approaches: Deep Reinforcement Learning (RL) "
+            "for a single intersection, and offset coordination for a multi-intersection arterial corridor."
         )
         self.story.append(Paragraph(p1, self.styles["ReportBody"]))
 
-        self.story.append(Paragraph("9.1 Proximal Policy Optimization (PPO) Deep Actor-Critic Network", self.styles["ReportH2"]))
+        self.story.append(Paragraph("9.1 Proximal Policy Optimization (PPO) Agent", self.styles["ReportH2"]))
         p2 = (
-            "In <code>src/rl/train.py</code> and <code>src/rl/live_policy.py</code>, OptiFlow trains a Deep Actor-Critic network using Proximal Policy Optimization (PPO). "
-            "The state vector $\\mathbf{s}_t \\in \\mathbb{R}^{16}$ observes queue lengths, vehicle velocities, and elapsed phase durations across all approaches. "
-            "The reward function $R_t$ penalizes cumulative vehicle waiting time and emergency phase transitions:<br/>"
-            "&nbsp;&nbsp;&nbsp;&nbsp;$R_t = -\\sum_{i} (w_{\\text{wait}} Q_{i, t} + w_{\\text{delay}} d_{i, t}) - w_{\\text{switch}} \\mathbb{I}_{\\text{switch}}$<br/>"
-            "PPO bounds policy updates via its clipped surrogate objective ($L^{\\text{CLIP}}$), preventing catastrophic forgetting and ensuring stable convergence."
+            "In <code>src/rl/train.py</code>, OptiFlow trains a Stable-Baselines3 PPO agent (MlpPolicy actor-critic) on the SUMO intersection "
+            "environment in <code>src/sumo/env.py</code>. Every 5 s of simulated time the agent chooses a discrete action: keep the current green "
+            "or switch phase (switches pass through yellow and respect a minimum green). The observation is either a basic 6-feature vector "
+            "(four halting queues, current phase, elapsed green) or a rich 12-feature vector that adds vehicle counts, vehicles waiting to enter "
+            "and a can-switch flag. With the delay reward the agent is penalized by the vehicle-seconds of delay accrued during each step:<br/>"
+            "&nbsp;&nbsp;&nbsp;&nbsp;$R_t = -\\frac{1}{100} \\sum_{\\tau \\in \\text{step } t} (\\text{halting vehicles}_\\tau + \\text{vehicles waiting to depart}_\\tau)$<br/>"
+            "This is the integrand of the evaluation metric, so the agent optimizes what it is judged on. "
+            "PPO bounds policy updates with its clipped surrogate objective ($L^{\\text{CLIP}}$, clip range 0.2), which keeps training stable. "
+            "Chapter 10 reports how the trained policy compares with Fixed-Time control."
         )
         self.story.append(Paragraph(p2, self.styles["ReportBody"]))
 
-        self.story.append(Paragraph("9.2 Robertson's Recursive Platoon Dispersion &amp; Arterial Green Waves", self.styles["ReportH2"]))
+        cor = vr.corridor_headline()
+        off = cor["offsets_s"]
+        offsets_txt = ", ".join(f"{j} {v:.0f} s" for j, v in off.items())
+        self.story.append(Paragraph("9.2 Green-Wave Offsets &amp; Robertson Platoon Dispersion", self.styles["ReportH2"]))
         p3 = (
-            "To prevent arterial stopping waves across multi-junction grids, Studio 7 (<code>src/decision/corridor_coordinator.py</code>) implements "
-            "Robertson's Recursive Platoon Dispersion Model:<br/>"
-            "&nbsp;&nbsp;&nbsp;&nbsp;<i>q</i><sub><i>t</i>+&tau;</sub><sup>down</sup> = <i>F</i> &middot; <i>q<sub>t</sub></i><sup>up</sup> + "
-            "(1 - <i>F</i>) &middot; <i>q</i><sub><i>t</i>+&tau;-1</sub><sup>down</sup><br/>"
-            "where $F = 1 / (1 + 0.5 T_{\\text{travel}})$ is the platoon dispersion factor. By forecasting downstream platoon arrivals, the system optimizes "
-            "arterial progression offsets, establishing a two-way 'green wave' that allows platoons to traverse consecutive intersections without stopping."
+            "Studio 07 (<code>src/decision/corridor_coordinator.py</code>) coordinates a three-junction arterial. All junctions share a "
+            f"common cycle of {cor['cycle_s']:.0f} s, and green-wave offsets are computed from link distance <i>d</i> and progression speed <i>v</i> as "
+            f"&theta; = (<i>d</i> / <i>v</i>) mod <i>C</i>, giving {offsets_txt}. The module also computes progression bandwidth and predicts how "
+            "a platoon spreads out between junctions with Robertson's recursive platoon dispersion model:<br/>"
+            "&nbsp;&nbsp;&nbsp;&nbsp;<i>q</i><sub>d</sub>(<i>t</i>) = <i>F</i> &middot; <i>q</i><sub>u</sub>(<i>t</i> - <i>T</i>&prime;) + "
+            "(1 - <i>F</i>) &middot; <i>q</i><sub>d</sub>(<i>t</i> - 1)<br/>"
+            "where $F = 1 / (1 + \\alpha \\beta T)$ is the smoothing factor, <i>T</i> the link travel time and <i>T</i>&prime; = &beta;<i>T</i>, "
+            "with the standard values &alpha; = 0.35 and &beta; = 0.8. The offsets favour one progressed direction; the opposite direction "
+            "benefits less, which Chapter 10 quantifies."
         )
         self.story.append(Paragraph(p3, self.styles["ReportBody"]))
 
@@ -1123,44 +1206,60 @@ class FinalProjectReportGenerator:
             HRFlowable(width="100%", thickness=0.8, color=colors.HexColor("#000000"), spaceBefore=2, spaceAfter=8)
         )
 
+        det = vr.detection()
+        cnt = vr.counting()
+        cell = self.styles["ReportTableCell"]
+        cellb = self.styles["ReportTableCellBold"]
+        head = self.styles["ReportTableCellHeader"]
+
         p1 = (
-            "OptiFlow was evaluated through extensive empirical experiments spanning object detection accuracy, vehicle counting precision, "
-            "and closed-loop microscopic traffic simulation in Eclipse SUMO via TraCI across 164 automated unit and regression tests."
+            "OptiFlow was evaluated through offline experiments on object detection accuracy and vehicle counting, and through closed-loop "
+            "microscopic traffic simulation in Eclipse SUMO via TraCI with paired random seeds."
         )
         self.story.append(Paragraph(p1, self.styles["ReportBody"]))
 
         self.story.append(Paragraph("10.1 Object Detection Benchmark: COCO Baseline vs. Fine-Tuned OptiFlow", self.styles["ReportH2"]))
+        fair = ", ".join(det["fair_classes"])
+        n_fair = len(det["fair_classes"])
         p2 = (
-            "We benchmarked our fine-tuned 7-class YOLOv8n detector against the COCO pre-trained zero-shot baseline on the independent 805-image test split. "
-            "Table 10.1 details the empirical results."
+            f"We evaluated the fine-tuned 7-class YOLOv8n detector on the independent {cnt['images']}-image test split "
+            f"({cnt['gt_boxes']:,} ground-truth boxes). The COCO pre-trained YOLOv8n cannot detect autorickshaws, vans or tractors, so a fair "
+            f"comparison uses only the {n_fair} classes both models share ({fair}). Table 10.1 details the results."
         )
         self.story.append(Paragraph(p2, self.styles["ReportBody"]))
 
         eval_table_data = [
             [
-                Paragraph("Model Architecture", self.styles["ReportTableCellHeader"]),
-                Paragraph("Classes Evaluated", self.styles["ReportTableCellHeader"]),
-                Paragraph("mAP@0.5 (Overall)", self.styles["ReportTableCellHeader"]),
-                Paragraph("mAP@0.5:0.95 (Strict)", self.styles["ReportTableCellHeader"]),
-                Paragraph("Key Performance Findings", self.styles["ReportTableCellHeader"]),
+                Paragraph("Model", head),
+                Paragraph("Classes Evaluated", head),
+                Paragraph("mAP@0.5", head),
+                Paragraph("mAP@0.5:0.95", head),
+                Paragraph("Notes", head),
             ],
             [
-                Paragraph("<b>COCO Baseline (yolov8n)</b>", self.styles["ReportTableCellBold"]),
-                Paragraph("4 Classes (car, motor, bus, truck)", self.styles["ReportTableCell"]),
-                Paragraph("0.727 (72.7%)", self.styles["ReportTableCell"]),
-                Paragraph("0.549 (54.9%)", self.styles["ReportTableCell"]),
-                Paragraph("Completely fails to detect autorickshaws, vans, tractors.", self.styles["ReportTableCell"]),
+                Paragraph("<b>COCO Baseline (yolov8n)</b>", cellb),
+                Paragraph(f"{n_fair} shared classes ({fair})", cell),
+                Paragraph(f"{det['coco_map50_4cls']:.3f}", cell),
+                Paragraph(f"{det['coco_map50_95_4cls']:.3f}", cell),
+                Paragraph("Zero-shot; has no autorickshaw, van or tractor class.", cell),
             ],
             [
-                Paragraph("<b>OptiFlow Fine-Tuned (Ours)</b>", self.styles["ReportTableCellBold"]),
-                Paragraph("<b>7 Classes (Complete Fleet)</b>", self.styles["ReportTableCell"]),
-                Paragraph("<b>0.944 (94.4%)</b>", self.styles["ReportTableCellBold"]),
-                Paragraph("<b>0.782 (78.2%)</b>", self.styles["ReportTableCellBold"]),
-                Paragraph("<b>+21.7% mAP@0.5 gain</b>; excellent multi-class accuracy across all 7 regional classes.", self.styles["ReportTableCell"]),
+                Paragraph("<b>OptiFlow Fine-Tuned</b>", cellb),
+                Paragraph(f"{n_fair} shared classes ({fair})", cell),
+                Paragraph(f"<b>{det['finetuned_map50_4cls']:.3f}</b>", cellb),
+                Paragraph(f"<b>{det['finetuned_map50_95_4cls']:.3f}</b>", cellb),
+                Paragraph(f"Fair comparison: {det['delta_map50_4cls']:+.3f} mAP@0.5 over the COCO baseline.", cell),
+            ],
+            [
+                Paragraph("<b>OptiFlow Fine-Tuned</b>", cellb),
+                Paragraph("All 7 classes", cell),
+                Paragraph(f"<b>{det['finetuned_map50_7cls']:.3f}</b>", cellb),
+                Paragraph(f"<b>{det['finetuned_map50_95_7cls']:.3f}</b>", cellb),
+                Paragraph("Includes the regional classes the baseline cannot detect.", cell),
             ],
         ]
 
-        t_eval = Table(eval_table_data, colWidths=[120, 100, 80, 84, 120])
+        t_eval = Table(eval_table_data, colWidths=[110, 110, 60, 74, 150])
         t_eval.setStyle(
             TableStyle(
                 [
@@ -1177,82 +1276,60 @@ class FinalProjectReportGenerator:
         self.story.append(t_eval)
         self.story.append(Spacer(1, 8))
 
+        per_class = sorted(det["per_class"], key=lambda c: c["ap50"], reverse=True)
+        per_class_txt = "; ".join(f"{c['name'].capitalize()}: {c['ap50']:.3f}" for c in per_class)
         p3 = (
-            "<b>Per-Class AP Breakdown (Fine-Tuned Model):</b> Autorickshaw: 97.6% AP@0.5; Bus: 97.4% AP@0.5; Van: 95.7% AP@0.5; "
-            "Tractor: 95.4% AP@0.5; Car: 93.2% AP@0.5; Truck: 91.5% AP@0.5; Motorcycle: 90.2% AP@0.5.<br/>"
-            "<b>Vehicle Counting Accuracy (Analysis Layer):</b> On 805 test images with 1,429 ground-truth vehicles, OptiFlow achieved "
-            "a Mean Absolute Error (MAE) of <b>0.395 vehicles/image</b>, an RMSE of 0.992, and an exact-count match rate of <b>74.8%</b>."
+            f"<b>Per-Class AP@0.5 (Fine-Tuned Model):</b> {per_class_txt}.<br/>"
+            f"<b>Vehicle Counting Accuracy (Analysis Layer):</b> On {cnt['images']} test images with {cnt['gt_boxes']:,} ground-truth vehicles, "
+            f"the per-image count has a Mean Absolute Error (MAE) of <b>{cnt['mae']:.3f} vehicles/image</b>, an RMSE of {cnt['rmse']:.3f}, "
+            f"R&sup2; = {cnt['r2']:.3f}, Pearson <i>r</i> = {cnt['pearson_r']:.3f}, and an exact-count match rate of <b>{cnt['exact_match_pct']:.1f}%</b>. "
+            f"The mean bias is {cnt['bias']:+.3f} vehicles/image (positive means the detector over-counts)."
         )
         self.story.append(Paragraph(p3, self.styles["ReportBody"]))
 
-        self.story.append(Paragraph("10.2 Microscopic Traffic Co-Simulation Benchmark in Eclipse SUMO", self.styles["ReportH2"]))
+        paired = vr.rl_paired()
+        controllers: List[str] = []
+        seeds = set()
+        for sc in paired:
+            for ctrl, r in paired[sc].items():
+                seeds.add(r["n_seeds"])
+                if ctrl not in controllers:
+                    controllers.append(ctrl)
+        seeds_txt = "/".join(str(n) for n in sorted(seeds))
+        self.story.append(Paragraph("10.2 Single-Intersection Signal Control in Eclipse SUMO", self.styles["ReportH2"]))
         p4 = (
-            "To evaluate real-world signal control efficiency, we executed closed-loop co-simulation in Eclipse SUMO comparing: "
-            "(1) Baseline Fixed-Time Controller, (2) OptiFlow Actuated Webster Controller, and (3) OptiFlow Deep PPO Policy. "
-            "Simulations were evaluated under Normal Demand and Asymmetric Peak Stress Demand. Table 10.2 presents the definitive results."
+            "We ran closed-loop simulations in Eclipse SUMO comparing Fixed-Time control with "
+            + ", ".join(controllers)
+            + f" under {' and '.join(paired)} demand. Every controller was run on the same {seeds_txt} paired seeds with Bernoulli vehicle "
+            f"arrivals. Delay is measured as {vr.rl_metric()}, so vehicles that never finish their trip are still counted. "
+            "An earlier evaluator was biased (it sampled throughput once per 5 s step and divided waiting time by arrivals); "
+            "all numbers below use the corrected metric. Table 10.2 presents the paired comparison against Fixed-Time."
         )
         self.story.append(Paragraph(p4, self.styles["ReportBody"]))
 
         sim_table_data = [
             [
-                Paragraph("Traffic Scenario", self.styles["ReportTableCellHeader"]),
-                Paragraph("Controller Tested", self.styles["ReportTableCellHeader"]),
-                Paragraph("Average Queue (veh)", self.styles["ReportTableCellHeader"]),
-                Paragraph("Total Waiting Time (s)", self.styles["ReportTableCellHeader"]),
-                Paragraph("Average Vehicular Delay", self.styles["ReportTableCellHeader"]),
-                Paragraph("Delay Reduction vs Baseline", self.styles["ReportTableCellHeader"]),
-            ],
-            [
-                Paragraph("<b>Normal Demand</b>", self.styles["ReportTableCellBold"]),
-                Paragraph("Fixed-Time Baseline", self.styles["ReportTableCell"]),
-                Paragraph("43.92 veh", self.styles["ReportTableCell"]),
-                Paragraph("129,688.5 s", self.styles["ReportTableCell"]),
-                Paragraph("658.47 s/veh", self.styles["ReportTableCell"]),
-                Paragraph("Baseline Reference", self.styles["ReportTableCell"]),
-            ],
-            [
-                Paragraph("Normal Demand", self.styles["ReportTableCell"]),
-                Paragraph("OptiFlow Rule-Based (Actuated)", self.styles["ReportTableCell"]),
-                Paragraph("49.65 veh", self.styles["ReportTableCell"]),
-                Paragraph("55,616.5 s", self.styles["ReportTableCell"]),
-                Paragraph("335.57 s/veh", self.styles["ReportTableCell"]),
-                Paragraph("<b>49.0% Delay Reduction</b>", self.styles["ReportTableCellBold"]),
-            ],
-            [
-                Paragraph("Normal Demand", self.styles["ReportTableCell"]),
-                Paragraph("<b>OptiFlow Deep PPO (RL)</b>", self.styles["ReportTableCellBold"]),
-                Paragraph("47.09 veh", self.styles["ReportTableCell"]),
-                Paragraph("40,993.5 s", self.styles["ReportTableCell"]),
-                Paragraph("278.99 s/veh", self.styles["ReportTableCellBold"]),
-                Paragraph("<b>57.6% Delay Reduction</b>", self.styles["ReportTableCellBold"]),
-            ],
-            [
-                Paragraph("<b>Stress Demand</b>", self.styles["ReportTableCellBold"]),
-                Paragraph("Fixed-Time Baseline", self.styles["ReportTableCell"]),
-                Paragraph("22.24 veh", self.styles["ReportTableCell"]),
-                Paragraph("63,949.0 s", self.styles["ReportTableCell"]),
-                Paragraph("472.83 s/veh", self.styles["ReportTableCell"]),
-                Paragraph("Baseline Reference", self.styles["ReportTableCell"]),
-            ],
-            [
-                Paragraph("Stress Demand", self.styles["ReportTableCell"]),
-                Paragraph("OptiFlow Rule-Based (Actuated)", self.styles["ReportTableCell"]),
-                Paragraph("14.60 veh", self.styles["ReportTableCell"]),
-                Paragraph("15,890.0 s", self.styles["ReportTableCell"]),
-                Paragraph("107.76 s/veh", self.styles["ReportTableCell"]),
-                Paragraph("<b>77.2% Delay Reduction</b>", self.styles["ReportTableCellBold"]),
-            ],
-            [
-                Paragraph("Stress Demand", self.styles["ReportTableCell"]),
-                Paragraph("<b>OptiFlow Deep PPO (RL)</b>", self.styles["ReportTableCellBold"]),
-                Paragraph("13.80 veh", self.styles["ReportTableCell"]),
-                Paragraph("11,062.5 s", self.styles["ReportTableCell"]),
-                Paragraph("97.61 s/veh", self.styles["ReportTableCellBold"]),
-                Paragraph("<b>79.4% Delay Reduction</b>", self.styles["ReportTableCellBold"]),
-            ],
+                Paragraph("Scenario", head),
+                Paragraph("Controller", head),
+                Paragraph("Fixed-Time Delay (s/veh)", head),
+                Paragraph("Controller Delay (s/veh)", head),
+                Paragraph("Delay Change vs Fixed-Time", head),
+                Paragraph("95% CI of Reduction (s)", head),
+            ]
         ]
+        for sc in paired:
+            for ctrl, r in paired[sc].items():
+                lo, hi = r["ci95_abs"]
+                sim_table_data.append([
+                    Paragraph(f"<b>{sc.capitalize()} Demand</b>", cellb),
+                    Paragraph(ctrl, cell),
+                    Paragraph(f"{r['baseline_mean']:.1f}", cell),
+                    Paragraph(f"{r['controller_mean']:.1f}", cell),
+                    Paragraph(f"<b>{vr.pct(-r['pct_reduction'])}</b>", cellb),
+                    Paragraph(f"[{lo:.1f}, {hi:.1f}]", cell),
+                ])
 
-        t_sim = Table(sim_table_data, colWidths=[80, 110, 75, 80, 80, 79])
+        t_sim = Table(sim_table_data, colWidths=[80, 90, 80, 80, 84, 90])
         t_sim.setStyle(
             TableStyle(
                 [
@@ -1267,27 +1344,49 @@ class FinalProjectReportGenerator:
             )
         )
         self.story.append(t_sim)
-        self.story.append(Spacer(1, 10))
+        self.story.append(Spacer(1, 6))
+        self.story.append(Paragraph(
+            "A negative delay change means less delay than Fixed-Time; a confidence interval of the reduction that excludes zero "
+            "indicates a significant difference. In plain language:",
+            self.styles["ReportBody"],
+        ))
+        for sentence in self._rl_sentences():
+            self.story.append(Paragraph(f"&bull; {sentence}", self.styles["ReportBullet"]))
+
+        cor = vr.corridor_headline()
+        lo_tt, hi_tt = cor["travel_time_ci95_abs"]
+        self.story.append(Paragraph("10.3 Arterial Corridor Coordination in Eclipse SUMO", self.styles["ReportH2"]))
+        p5 = (
+            f"On the three-junction SUMO arterial ({cor['cycle_s']:.0f} s common cycle, {cor['n_seeds']} paired seeds), green-wave offsets were "
+            "compared with simultaneous offsets (all junctions turning green together). At design demand "
+            f"(v/c {cor['design_v_over_c']:.2f}) the progressed direction saw a <b>{cor['travel_time_reduction_pct']:.1f}%</b> reduction in travel time "
+            f"(95% CI of the reduction {lo_tt:.1f} to {hi_tt:.1f} s) and a <b>{cor['stops_reduction_pct']:.1f}%</b> reduction in stops per vehicle. "
+            f"The opposite direction saw a {cor['opposite_direction_travel_time_reduction_pct']:.1f}% travel-time reduction against simultaneous "
+            "offsets, but more stops than with random offsets, so the green wave is a trade-off between directions. "
+            f"Under oversaturated demand (v/c {cor['oversaturated_v_over_c']:.2f}) the progressed-direction travel time still fell by "
+            f"{cor['oversaturated_travel_time_reduction_pct']:.1f}%."
+        )
+        self.story.append(Paragraph(p5, self.styles["ReportBody"]))
 
     def _add_chapter_11_operations_hub_and_edge_deployment(self) -> None:
         """Chapter 11: Operations Hub & Edge Hardware Constraints."""
-        self.story.append(Paragraph("Chapter 11: Municipal Operations Hub &amp; Edge Hardware Constraints", self.styles["ReportH1"]))
+        self.story.append(Paragraph("Chapter 11: Operations Dashboard &amp; Edge Hardware Constraints", self.styles["ReportH1"]))
         self.story.append(
             HRFlowable(width="100%", thickness=0.8, color=colors.HexColor("#000000"), spaceBefore=2, spaceAfter=8)
         )
 
         p1 = (
-            "OptiFlow features an enterprise-grade Municipal Operations Hub constructed on Streamlit (<code>app/streamlit_app.py</code>). "
-            "The interface provides live multi-camera RTSP views, metric speed heatmaps, Webster split visualizations, manual emergency overrides, "
-            "and an animated circular reveal theme transition between dark slate (#0B0F17) and Cupertino clean light themes."
+            "OptiFlow includes an operations dashboard built on Streamlit (<code>app/streamlit_app.py</code>) with seven studio pages. "
+            "It provides video and IP-camera analysis views, ground-plane speed and queue readouts, Webster plan comparisons, the NEMA "
+            "dual-ring visualizer, the SUMO RL twin, corridor coordination, and light and dark display themes."
         )
         self.story.append(Paragraph(p1, self.styles["ReportBody"]))
 
-        self.story.append(Paragraph("11.1 Real-Time Processing Latency Budget &amp; Edge Viability", self.styles["ReportH2"]))
+        self.story.append(Paragraph("11.1 Processing Pipeline &amp; Edge Viability", self.styles["ReportH2"]))
         p2 = (
-            "To achieve real-time 30 FPS multi-camera operation on edge embedded hardware (such as the NVIDIA Jetson Orin / AGX), "
-            "the end-to-end processing pipeline must execute strictly within a <b>33.3 millisecond budget</b> per frame. "
-            "Table 11.1 details the empirical latency profile measured across our production pipeline."
+            "Real-time operation at 30 FPS leaves a budget of about 33 ms per frame for the whole pipeline. Table 11.1 lists the stages that "
+            "share this budget and the module that implements each one. We have not benchmarked per-stage latency, and the system has not been "
+            "run on embedded edge hardware such as an NVIDIA Jetson; profiling on the target device is listed as future work in Chapter 12."
         )
         self.story.append(Paragraph(p2, self.styles["ReportBody"]))
 
@@ -1295,59 +1394,45 @@ class FinalProjectReportGenerator:
             [
                 Paragraph("Pipeline Stage", self.styles["ReportTableCellHeader"]),
                 Paragraph("Execution Module / File", self.styles["ReportTableCellHeader"]),
-                Paragraph("Average Latency (ms)", self.styles["ReportTableCellHeader"]),
-                Paragraph("Optimization Technique Applied", self.styles["ReportTableCellHeader"]),
+                Paragraph("Implementation Notes", self.styles["ReportTableCellHeader"]),
             ],
             [
-                Paragraph("<b>1. Frame Decode &amp; Letterbox</b>", self.styles["ReportTableCellBold"]),
-                Paragraph("<code>src/video/stream.py</code>", self.styles["ReportTableCell"]),
-                Paragraph("3.8 ms", self.styles["ReportTableCell"]),
-                Paragraph("Multi-threaded ring buffer; zero-copy memory transfers.", self.styles["ReportTableCell"]),
+                Paragraph("<b>1. Frame Decode</b>", self.styles["ReportTableCellBold"]),
+                Paragraph("<code>src/inference/analyze_video.py</code>", self.styles["ReportTableCell"]),
+                Paragraph("OpenCV video / camera capture.", self.styles["ReportTableCell"]),
             ],
             [
-                Paragraph("<b>2. YOLOv8n Neural Inference</b>", self.styles["ReportTableCellBold"]),
+                Paragraph("<b>2. YOLOv8n Detection + ByteTrack</b>", self.styles["ReportTableCellBold"]),
                 Paragraph("<code>models/yolov8n_traffic_best.pt</code>", self.styles["ReportTableCell"]),
-                Paragraph("13.6 ms", self.styles["ReportTableCell"]),
-                Paragraph("Half-precision FP16 TensorRT engine execution on GPU.", self.styles["ReportTableCell"]),
+                Paragraph("Ultralytics <code>model.track</code> with <code>bytetrack.yaml</code>; no separate Re-ID network.", self.styles["ReportTableCell"]),
             ],
             [
-                Paragraph("<b>3. ByteTrack + Kalman Update</b>", self.styles["ReportTableCellBold"]),
-                Paragraph("<code>src/analysis/kinematics.py</code>", self.styles["ReportTableCell"]),
-                Paragraph("2.9 ms", self.styles["ReportTableCell"]),
-                Paragraph("Elimination of Re-ID CNN; vectorized linear algebra.", self.styles["ReportTableCell"]),
-            ],
-            [
-                Paragraph("<b>4. Metric IPM Homography</b>", self.styles["ReportTableCellBold"]),
+                Paragraph("<b>3. Metric IPM Homography</b>", self.styles["ReportTableCellBold"]),
                 Paragraph("<code>src/analysis/ipm.py</code>", self.styles["ReportTableCell"]),
-                Paragraph("1.1 ms", self.styles["ReportTableCell"]),
-                Paragraph("Precomputed inverse homography matrix multiplication.", self.styles["ReportTableCell"]),
+                Paragraph("Homography computed once; each point is one 3&times;3 matrix multiplication.", self.styles["ReportTableCell"]),
+            ],
+            [
+                Paragraph("<b>4. Kalman Speed + Queue State</b>", self.styles["ReportTableCellBold"]),
+                Paragraph("<code>src/analysis/kalman.py</code>, <code>kinematics.py</code>", self.styles["ReportTableCell"]),
+                Paragraph("4-state filter per track; small fixed-size matrices.", self.styles["ReportTableCell"]),
             ],
             [
                 Paragraph("<b>5. Webster &amp; NEMA State Logic</b>", self.styles["ReportTableCellBold"]),
-                Paragraph("<code>src/decision/webster.py</code>", self.styles["ReportTableCell"]),
-                Paragraph("1.8 ms", self.styles["ReportTableCell"]),
-                Paragraph("O(1) matrix lookup and closed-form delay equations.", self.styles["ReportTableCell"]),
+                Paragraph("<code>src/decision/webster.py</code>, <code>nema_dual_ring.py</code>", self.styles["ReportTableCell"]),
+                Paragraph("Closed-form timing equations and a finite state machine.", self.styles["ReportTableCell"]),
             ],
             [
-                Paragraph("<b>6. Telemetry DB Persistence</b>", self.styles["ReportTableCellBold"]),
-                Paragraph("<code>src/data/telemetry.py</code>", self.styles["ReportTableCell"]),
-                Paragraph("3.2 ms", self.styles["ReportTableCell"]),
-                Paragraph("SQLite Write-Ahead Logging (WAL) with batch commits.", self.styles["ReportTableCell"]),
-            ],
-            [
-                Paragraph("<b>Total End-to-End Pipeline</b>", self.styles["ReportTableCellBold"]),
-                Paragraph("<b>Complete Closed-Loop System</b>", self.styles["ReportTableCellBold"]),
-                Paragraph("<b>26.4 ms (&plusmn;2.1 ms)</b>", self.styles["ReportTableCellBold"]),
-                Paragraph("<b>Real-time achieved: 37.8 FPS throughput (&gt;30 FPS target)</b>", self.styles["ReportTableCellBold"]),
+                Paragraph("<b>6. Telemetry Persistence</b>", self.styles["ReportTableCellBold"]),
+                Paragraph("<code>src/db/database.py</code>", self.styles["ReportTableCell"]),
+                Paragraph("SQLite in Write-Ahead Logging (WAL) mode.", self.styles["ReportTableCell"]),
             ],
         ]
 
-        t_lat = Table(latency_table_data, colWidths=[120, 110, 80, 194])
+        t_lat = Table(latency_table_data, colWidths=[140, 170, 194])
         t_lat.setStyle(
             TableStyle(
                 [
                     ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#EAEAEA")),
-                    ("BACKGROUND", (0, -1), (-1, -1), colors.HexColor("#F6F6F6")),
                     ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#666666")),
                     ("BOX", (0, 0), (-1, -1), 1.0, colors.HexColor("#000000")),
                     ("TOPPADDING", (0, 0), (-1, -1), 4),
@@ -1367,21 +1452,39 @@ class FinalProjectReportGenerator:
             HRFlowable(width="100%", thickness=0.8, color=colors.HexColor("#000000"), spaceBefore=2, spaceAfter=8)
         )
 
+        det = vr.detection()
+        cor = vr.corridor_headline()
+        pcu_h = vr.pcu_headline()
+        p0 = (
+            "The experiments support three findings. First, fine-tuning on regional data clearly improves detection: on the classes both models "
+            f"share, mAP@0.5 rose from {det['coco_map50_4cls']:.3f} to {det['finetuned_map50_4cls']:.3f}. Second, green-wave coordination gave "
+            f"a large benefit in simulation ({cor['travel_time_reduction_pct']:.1f}% less travel time in the progressed direction at design demand). "
+            "Third, engineering parameters must be calibrated: literature PCU factors changed delay by "
+            f"{vr.pct(pcu_h['literature_vs_naive_pct'])} relative to naive counting, while calibrated factors matched it. "
+            "The single-intersection results against Fixed-Time control are reported exactly as measured:"
+        )
+        self.story.append(Paragraph(p0, self.styles["ReportBody"]))
+        for sentence in self._rl_sentences():
+            self.story.append(Paragraph(f"&bull; {sentence}", self.styles["ReportBullet"]))
+
         p1 = (
-            "The experimental results establish that OptiFlow ITS outperforms both fixed-time and naive actuated systems by wide margins. "
-            "However, rigorous engineering requires acknowledging current operational limitations and defining future enhancement roadmaps:<br/>"
-            "<b>1. Heavy Fog &amp; Extreme Weather Ingress:</b> While the Kalman filter bridges short visual dropouts, dense fog reducing visibility "
-            "under 20 meters degrades optical detection confidence. Future iterations should incorporate sensor fusion with millimetric-wave (mmWave) radar.<br/>"
-            "<b>2. Connected Vehicle (V2X / DSRC) Integration:</b> OptiFlow currently relies on infrastructure cameras. Incorporating Dedicated Short-Range "
-            "Communications (DSRC) and Cellular-V2X telemetry will enable direct trajectory negotiation with autonomous vehicles.<br/>"
-            "<b>3. Multi-Agent Reinforcement Learning (MARL):</b> Studio 7 currently coordinates arterial corridors via Robertson's analytical dispersion equations. "
-            "Deploying multi-agent decentralized reinforcement learning (MADDPG / QMIX) will allow neighboring intersection controllers to negotiate green waves dynamically."
+            "Current limitations and future work:<br/>"
+            "<b>1. Simulation, not field validation:</b> All control results come from SUMO. OptiFlow has not been deployed at a real intersection, "
+            "and per-stage latency on edge hardware has not been measured.<br/>"
+            "<b>2. Camera calibration:</b> Metric speeds and queue lengths are only as accurate as the four surveyed points. Studio 01 has a "
+            "calibration panel, but speed accuracy on real footage has not been measured against radar or GPS.<br/>"
+            "<b>3. Local PCU calibration:</b> The PCU experiment shows that factors must be measured from local discharge headways before they are used "
+            "for timing.<br/>"
+            "<b>4. Weather and visibility:</b> Dense fog, heavy rain and night glare reduce detection confidence. Sensor fusion with radar is a "
+            "possible extension.<br/>"
+            "<b>5. Connected vehicles and multi-agent control:</b> Studio 07 coordinates the corridor with analytical offsets. V2X data and "
+            "multi-agent RL could let neighbouring controllers negotiate green waves dynamically."
         )
         self.story.append(Paragraph(p1, self.styles["ReportBody"]))
 
     def _add_chapter_13_references_and_signoff(self) -> None:
         """Chapter 13: References and Formal Submission Signoff."""
-        self.story.append(Paragraph("Chapter 13: Formal Submission Certification &amp; References", self.styles["ReportH1"]))
+        self.story.append(Paragraph("Chapter 13: Submission Sign-off &amp; References", self.styles["ReportH1"]))
         self.story.append(
             HRFlowable(width="100%", thickness=0.8, color=colors.HexColor("#000000"), spaceBefore=2, spaceAfter=8)
         )
@@ -1407,31 +1510,31 @@ class FinalProjectReportGenerator:
             [
                 Paragraph("Project Component", self.styles["ReportTableCellHeader"]),
                 Paragraph("Student Signatory &amp; Roll Number", self.styles["ReportTableCellHeader"]),
-                Paragraph("Verification Status", self.styles["ReportTableCellHeader"]),
+                Paragraph("Submission Status", self.styles["ReportTableCellHeader"]),
                 Paragraph("Evaluation Signature", self.styles["ReportTableCellHeader"]),
             ],
             [
                 Paragraph("<b>Computer Vision, IPM &amp; Metrology</b>", self.styles["ReportTableCellBold"]),
                 Paragraph("Zubair (24i-3142)", self.styles["ReportTableCell"]),
-                Paragraph("Verified &amp; Evaluated (100% Passed)", self.styles["ReportTableCell"]),
+                Paragraph("Submitted for evaluation", self.styles["ReportTableCell"]),
                 Paragraph("_____________________", self.styles["ReportTableCell"]),
             ],
             [
                 Paragraph("<b>Actuation, Webster &amp; Safety Governance</b>", self.styles["ReportTableCellBold"]),
                 Paragraph("Tawassul (24i-3100)", self.styles["ReportTableCell"]),
-                Paragraph("Verified &amp; Evaluated (100% Passed)", self.styles["ReportTableCell"]),
+                Paragraph("Submitted for evaluation", self.styles["ReportTableCell"]),
                 Paragraph("_____________________", self.styles["ReportTableCell"]),
             ],
             [
                 Paragraph("<b>Reinforcement Learning, SUMO &amp; Telemetry</b>", self.styles["ReportTableCellBold"]),
                 Paragraph("Samiullah (24i-3070)", self.styles["ReportTableCell"]),
-                Paragraph("Verified &amp; Evaluated (100% Passed)", self.styles["ReportTableCell"]),
+                Paragraph("Submitted for evaluation", self.styles["ReportTableCell"]),
                 Paragraph("_____________________", self.styles["ReportTableCell"]),
             ],
             [
                 Paragraph("<b>Faculty Project Supervisor</b>", self.styles["ReportTableCellBold"]),
                 Paragraph("Department of AI &amp; CS", self.styles["ReportTableCell"]),
-                Paragraph("Final Capstone Defense Approved", self.styles["ReportTableCell"]),
+                Paragraph("Pending faculty evaluation", self.styles["ReportTableCell"]),
                 Paragraph("_____________________", self.styles["ReportTableCell"]),
             ],
         ]

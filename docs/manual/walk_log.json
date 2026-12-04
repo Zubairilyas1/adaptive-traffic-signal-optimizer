@@ -1,0 +1,182 @@
+[
+ {
+  "shot": "01_hub",
+  "exceptions": [],
+  "errors": []
+ },
+ {
+  "shot": "02_studio01_start",
+  "exceptions": [],
+  "errors": []
+ },
+ {
+  "shot": "03_roi_table",
+  "exceptions": [],
+  "errors": []
+ },
+ {
+  "shot": "04_roi_preview",
+  "exceptions": [],
+  "errors": []
+ },
+ {
+  "shot": "05_video_uploaded",
+  "exceptions": [],
+  "errors": []
+ },
+ {
+  "shot": "06_calibration_panel",
+  "exceptions": [],
+  "errors": []
+ },
+ {
+  "shot": "07_calibration_points",
+  "exceptions": [],
+  "errors": []
+ },
+ {
+  "shot": "08_calibration_preview",
+  "exceptions": [],
+  "errors": []
+ },
+ {
+  "shot": "09_calibration_saved",
+  "exceptions": [],
+  "errors": []
+ },
+ {
+  "shot": "10_running",
+  "exceptions": [],
+  "errors": []
+ },
+ {
+  "shot": "11_results_kpis",
+  "exceptions": [],
+  "errors": [
+   "Oversaturated (Anti-Spillback Bottleneck Gating) \u2014 Oversaturated (Y=1.232 \u2265 0.95). Cycle locked at 120s for the smallest lost-time fraction; greens equalise saturation so no approach is starved (max x = 1.32). Bottleneck phase: 'P1'."
+  ]
+ },
+ {
+  "shot": "12_results_video_and_timeline",
+  "exceptions": [],
+  "errors": [
+   "Oversaturated (Anti-Spillback Bottleneck Gating) \u2014 Oversaturated (Y=1.232 \u2265 0.95). Cycle locked at 120s for the smallest lost-time fraction; greens equalise saturation so no approach is starved (max x = 1.32). Bottleneck phase: 'P1'."
+  ]
+ },
+ {
+  "shot": "13_queue_3d",
+  "exceptions": [],
+  "errors": [
+   "Oversaturated (Anti-Spillback Bottleneck Gating) \u2014 Oversaturated (Y=1.232 \u2265 0.95). Cycle locked at 120s for the smallest lost-time fraction; greens equalise saturation so no approach is starved (max x = 1.32). Bottleneck phase: 'P1'."
+  ]
+ },
+ {
+  "shot": "14_tab_spatial",
+  "exceptions": [],
+  "errors": [
+   "Oversaturated (Anti-Spillback Bottleneck Gating) \u2014 Oversaturated (Y=1.232 \u2265 0.95). Cycle locked at 120s for the smallest lost-time fraction; greens equalise saturation so no approach is starved (max x = 1.32). Bottleneck phase: 'P1'."
+  ]
+ },
+ {
+  "shot": "15_tab_secondbysecond",
+  "exceptions": [],
+  "errors": [
+   "Oversaturated (Anti-Spillback Bottleneck Gating) \u2014 Oversaturated (Y=1.232 \u2265 0.95). Cycle locked at 120s for the smallest lost-time fraction; greens equalise saturation so no approach is starved (max x = 1.32). Bottleneck phase: 'P1'."
+  ]
+ },
+ {
+  "shot": "16_tab_dualregime",
+  "exceptions": [],
+  "errors": [
+   "Oversaturated (Anti-Spillback Bottleneck Gating) \u2014 Oversaturated (Y=1.232 \u2265 0.95). Cycle locked at 120s for the smallest lost-time fraction; greens equalise saturation so no approach is starved (max x = 1.32). Bottleneck phase: 'P1'."
+  ]
+ },
+ {
+  "shot": "17_tab_redlight",
+  "exceptions": [],
+  "errors": [
+   "Oversaturated (Anti-Spillback Bottleneck Gating) \u2014 Oversaturated (Y=1.232 \u2265 0.95). Cycle locked at 120s for the smallest lost-time fraction; greens equalise saturation so no approach is starved (max x = 1.32). Bottleneck phase: 'P1'."
+  ]
+ },
+ {
+  "shot": "18_tab_data",
+  "exceptions": [],
+  "errors": [
+   "Oversaturated (Anti-Spillback Bottleneck Gating) \u2014 Oversaturated (Y=1.232 \u2265 0.95). Cycle locked at 120s for the smallest lost-time fraction; greens equalise saturation so no approach is starved (max x = 1.32). Bottleneck phase: 'P1'."
+  ]
+ },
+ {
+  "shot": "20_signal_plan",
+  "exceptions": [],
+  "errors": [
+   "Oversaturated (Anti-Spillback Bottleneck Gating) \u2014 Oversaturated (Y=1.232 \u2265 0.95). Cycle locked at 120s for the smallest lost-time fraction; greens equalise saturation so no approach is starved (max x = 1.32). Bottleneck phase: 'P1'."
+  ]
+ },
+ {
+  "shot": "21_signal_plan_math",
+  "exceptions": [],
+  "errors": [
+   "Oversaturated (Anti-Spillback Bottleneck Gating) \u2014 Oversaturated (Y=1.232 \u2265 0.95). Cycle locked at 120s for the smallest lost-time fraction; greens equalise saturation so no approach is starved (max x = 1.32). Bottleneck phase: 'P1'."
+  ]
+ },
+ {
+  "shot": "22_model_evaluation",
+  "exceptions": [],
+  "errors": []
+ },
+ {
+  "shot": "23_live_cctv_streaming",
+  "exceptions": [],
+  "errors": []
+ },
+ {
+  "shot": "24_live_cctv_preemption",
+  "exceptions": [],
+  "errors": []
+ },
+ {
+  "shot": "25_live_cctv_telemetry",
+  "exceptions": [],
+  "errors": []
+ },
+ {
+  "shot": "26_rl_twin",
+  "exceptions": [],
+  "errors": []
+ },
+ {
+  "shot": "27_rl_playground",
+  "exceptions": [],
+  "errors": []
+ },
+ {
+  "shot": "28_rl_benchmarks",
+  "exceptions": [],
+  "errors": []
+ },
+ {
+  "shot": "29_rl_replay",
+  "exceptions": [],
+  "errors": []
+ },
+ {
+  "shot": "30_nema",
+  "exceptions": [],
+  "errors": []
+ },
+ {
+  "shot": "31_nema_demand",
+  "exceptions": [],
+  "errors": []
+ },
+ {
+  "shot": "32_corridor_tsd",
+  "exceptions": [],
+  "errors": []
+ },
+ {
+  "shot": "33_corridor_audit",
+  "exceptions": [],
+  "errors": []
+ }
+]

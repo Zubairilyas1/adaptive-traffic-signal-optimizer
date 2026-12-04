@@ -1,13 +1,17 @@
-"""OptiFlow ITS - Industrial-Grade Architectural Specification & Non-Toy Production Systems Defense Whitepaper.
+"""OptiFlow ITS - Industrial-Grade Architectural Specification & Non-Toy Systems Defense Whitepaper.
 
-Compiled according to academic and municipal engineering standards:
+Layout:
 - Strictly Monochrome / Black & White palette (zero decorative color tints)
 - Times New Roman typography hierarchy (16pt Title, 14pt H2, 13pt H3, 12pt Body)
 - Comprehensive comparative analysis: 10 Architectural Differentiators (Toy vs Industrial)
 - Complete subsystem breakdown across all 7 operational studios
-- Mathematical proofs: DLT SVD, Kalman, Webster divergence, ITE dilemma zones, Robertson dispersion, PPO clipping
-- 20 confrontational Examiner/Senior Viva Defense questions & answers
+- Formulations: 4-point homography, 4-state Kalman, Webster divergence, ITE clearance, Robertson dispersion, PPO clipping
+- 20 Examiner/Senior Viva Defense questions & answers
 - Two-pass NumberedCanvas for 'Page X of Y' dynamic stamping
+
+Every result number is read at build time from src.reports.verified_results
+(reports/results_summary.json); design constants are read from the modules
+that use them. Do not type result numbers into this file.
 """
 
 from __future__ import annotations
@@ -38,6 +42,11 @@ from reportlab.platypus import (
 )
 
 from src import config
+from src.reports import verified_results as vr
+from src.reports.fonts import register_unicode_fonts  # noqa: E402
+
+register_unicode_fonts()  # Greek symbols (α, θ, σ) need TrueType fonts
+
 
 OUTPUT_DIR = config.ROOT / "reports"
 OUTPUT_PDF_PATH = OUTPUT_DIR / "OptiFlow_Non_Toy_Industrial_Defense_Whitepaper.pdf"
@@ -68,7 +77,7 @@ class NumberedCanvas(canvas.Canvas):
             self.saveState()
             self.setFont("Times-Roman", 9)
             self.setFillColor(colors.HexColor("#333333"))
-            self.drawString(54, 36, "OptiFlow ITS · Industrial Systems Specification & Production Defense Whitepaper")
+            self.drawString(54, 36, "OptiFlow ITS · Industrial-Grade Systems Specification & Non-Toy Defense Whitepaper")
             self.drawRightString(612 - 54, 36, f"Page 1 of {total_pages}")
             self.setStrokeColor(colors.HexColor("#666666"))
             self.setLineWidth(0.5)
@@ -89,7 +98,7 @@ class NumberedCanvas(canvas.Canvas):
 
         # Running Bottom Footer
         self.setFont("Times-Roman", 8.5)
-        self.drawString(54, 36, "INTELLIGENT TRANSPORTATION SYSTEMS (ITS) RESEARCH GROUP · MUNICIPAL SPECIFICATION")
+        self.drawString(54, 36, "OPTIFLOW ITS · UNIVERSITY AI PROJECT · RESULTS READ FROM RESULTS_SUMMARY.JSON")
         page_str = f"Page {self._pageNumber} of {total_pages}"
         self.drawRightString(612 - 54, 36, page_str)
         self.setStrokeColor(colors.HexColor("#888888"))
@@ -306,6 +315,7 @@ class NonToyDefenseDocGenerator:
 
     def build_whitepaper(self) -> None:
         """Construct the entire document structure."""
+        self.f = _load_facts()
         self._add_title_and_metadata()
         self._add_chapter_1_executive_defense()
         self._add_chapter_2_ten_differentiators()
@@ -322,14 +332,14 @@ class NonToyDefenseDocGenerator:
         """Cover Title and Metadata Block."""
         self.story.append(
             Paragraph(
-                "OPTIFLOW ITS: INDUSTRIAL-GRADE ARCHITECTURAL SPECIFICATION &amp; NON-TOY PRODUCTION SYSTEMS DEFENSE",
+                "OPTIFLOW ITS: INDUSTRIAL-GRADE ARCHITECTURAL SPECIFICATION &amp; NON-TOY SYSTEMS DEFENSE",
                 self.styles["AcademicDocTitle"],
             )
         )
         self.story.append(
             Paragraph(
-                "A Rigorous Technical Specification Delineating Actuated Municipal Infrastructure from Naive Academic Prototypes: "
-                "Inverse Perspective Metrology, NEMA TS 2 Safety Interlocks, Dual-Regime Actuation, and Edge Reliability",
+                "A Technical Specification Separating a Safety-Aware Signal Control System from Naive Academic Prototypes: "
+                "Inverse Perspective Mapping, NEMA Dual-Ring Interlocks, ITE Clearance, Multi-Regime Timing and Fail-Safe Fallback",
                 self.styles["AcademicDocSubtitle"],
             )
         )
@@ -337,10 +347,11 @@ class NonToyDefenseDocGenerator:
             HRFlowable(width="100%", thickness=1.5, color=colors.HexColor("#000000"), spaceBefore=4, spaceAfter=8)
         )
         meta_text = (
-            "<b>Principal Author:</b> Traffic Systems Engineering &amp; AI Research Group &nbsp;|&nbsp; "
-            "<b>Document Classification:</b> Production Engineering Specification<br/>"
-            "<b>Standard Compliance:</b> NEMA TS 2-2016, ITE Traffic Engineering Handbook, HCM 2010/2016, IRC:106 &nbsp;|&nbsp; "
-            "<b>Engine Release:</b> OptiFlow Production Suite v2.4 (Enterprise Edition)"
+            "<b>Author:</b> OptiFlow University AI Project Team &nbsp;|&nbsp; "
+            "<b>Document Type:</b> Architecture Specification &amp; Viva Defense<br/>"
+            "<b>Engineering References (formulas implemented in code; no compliance testing performed):</b> NEMA TS 2 dual-ring concept, ITE clearance "
+            "formulas, Webster (1958), HCM base saturation flow &nbsp;|&nbsp; "
+            "<b>Validation:</b> Held-out image test split and SUMO microsimulation (paired seeds)"
         )
         self.story.append(Paragraph(meta_text, self.styles["AcademicMetaCenter"]))
         self.story.append(
@@ -349,6 +360,7 @@ class NonToyDefenseDocGenerator:
 
     def _add_chapter_1_executive_defense(self) -> None:
         """Chapter 1: The Executive Defense & The Litmus Test."""
+        f = self.f
         self.story.append(Paragraph("Chapter 1: The Executive Defense &amp; The Industrial Litmus Test", self.styles["AcademicH1"]))
         self.story.append(
             HRFlowable(width="100%", thickness=0.8, color=colors.HexColor("#000000"), spaceBefore=2, spaceAfter=8)
@@ -356,238 +368,256 @@ class NonToyDefenseDocGenerator:
 
         p1 = (
             "A frequent and justifiable critique leveled against academic computer vision projects in the intelligent transportation "
-            "domain is that they represent <b>'toy implementations'</b>: simplistic, fragile scripts that stitch an off-the-shelf "
+            "domain is that they represent <b>'toy implementations'</b>: simplistic scripts that stitch an off-the-shelf "
             "object detector (e.g., standard YOLOv8) to a hardcoded conditional loop (e.g., <i>'if car_count &gt; 5 then green_time = 30'</i>). "
-            "In traffic engineering reality, such naive prototypes are completely non-viable, un-deployable, and hazardous to public safety. "
-            "Deploying a naive counting script onto an actual signalized intersection would induce catastrophic failure modes within "
-            "minutes: extreme gridlock due to unconstrained cycle bloat, fatal broadside collisions due to the absence of dilemma zone protection, "
-            "and complete junction paralysis upon software crash or camera occlusion."
+            "Such a script has no answer to the failure modes a real signal controller must handle: unbounded cycle lengths under heavy demand, "
+            "unsafe phase changes without clearance intervals, and a frozen signal when the camera or the software stops working."
         )
         self.story.append(Paragraph(p1, self.styles["AcademicBody"]))
 
         p2 = (
-            "<b>OptiFlow ITS</b> is explicitly engineered to bridge and eliminate the chasm between superficial computer vision demos "
-            "and mission-critical municipal infrastructure. The system is designed from first principles around the statutory standards "
-            "codified by the <b>National Electrical Manufacturers Association (NEMA TS 2)</b>, the <b>Institute of Transportation Engineers (ITE)</b>, "
-            "the <b>Highway Capacity Manual (HCM 2010/2016)</b>, and the <b>Indian Roads Congress (IRC:106)</b>. OptiFlow does not count "
-            "cars to toggle lights; it constructs a dynamic metric state space of the physical intersection, models discharge kinematics, "
-            "optimizes aggregate user delay, guarantees fail-safe electrical isolation, and coordinates arterial progression across multi-junction grids."
+            "<b>OptiFlow ITS</b> is built to address those failure modes in code. It implements formulas and controller structures taken "
+            "from established traffic engineering practice: the <b>NEMA TS 2 dual-ring, eight-phase barrier structure</b>, the "
+            "<b>Institute of Transportation Engineers (ITE)</b> yellow and all-red clearance formulas, <b>Webster's</b> optimum cycle and "
+            "delay model, and literature Passenger Car Unit (PCU) factors. It has not been tested for compliance with any of these standards, "
+            "and it has not been deployed at a real intersection. What it does provide is a detection-to-actuation pipeline with explicit "
+            "safety logic, a software fail-safe, arterial coordination, and validation measured in SUMO microsimulation rather than asserted."
         )
         self.story.append(Paragraph(p2, self.styles["AcademicBody"]))
 
-        self.story.append(Paragraph("1.1 The Municipal ITS Litmus Test: Six Mandatory Criteria", self.styles["AcademicH2"]))
+        self.story.append(Paragraph("1.1 The ITS Litmus Test: Six Criteria", self.styles["AcademicH2"]))
         p3 = (
-            "Any traffic signal management software submitted for production municipal deployment must satisfy six non-negotiable engineering criteria. "
-            "An implementation failing even one criterion is categorized as an academic prototype or toy:"
+            "We use six engineering criteria to separate a signal control system from a toy. Each criterion below is matched, in "
+            "Chapter 2, to the code that addresses it:"
         )
         self.story.append(Paragraph(p3, self.styles["AcademicBody"]))
 
         c1 = (
-            "<b>1. Spatial Metric Calibration (Not Screen Coordinates):</b> Control logic cannot operate on arbitrary 2D pixel bounding boxes. "
-            "It must project screen coordinates onto a calibrated metric ground plane (meters, m/s) via projective homography to account for perspective foreshortening."
+            "<b>1. Spatial Metric Calibration (Not Screen Coordinates):</b> Speeds and distances measured in pixels are distorted by perspective: "
+            "a far vehicle moves fewer pixels per metre than a near one. Measurements should be projected onto a ground plane in metres."
         )
         c2 = (
-            "<b>2. Dynamic Heterogeneous Fleet Physics (Passenger Car Units):</b> Real traffic is non-homogeneous. A multi-axle freight truck or articulated bus "
-            "imposes three to four times the spatial occupancy and starting headway of an economy sedan. Raw vehicle counting treats a scooter and a semi-truck identically, "
-            "fatally skewing green time allocation."
+            "<b>2. Heterogeneous Fleet (Passenger Car Units):</b> Real traffic is mixed. A bus or truck does not discharge like a car, and a "
+            "motorcycle does not either. Raw vehicle counting treats them identically; PCU weighting is the standard attempt to correct this, "
+            "and it only helps if its factors match local discharge behaviour (Chapter 2, Pillar 3)."
         )
         c3 = (
-            "<b>3. Kinematic Dilemma Zone &amp; Clearance Protection:</b> An automated controller cannot switch a high-speed approach from green to red without evaluating "
-            "vehicle stopping distances and intersection clearance intervals. Failing to calculate the ITE kinematic dilemma zone forces drivers into impossible stopping decisions, "
-            "causing fatal rear-end collisions or T-bone impacts."
+            "<b>3. Dilemma Zone &amp; Clearance Protection:</b> A controller cannot switch a high-speed approach from green to red without "
+            "a yellow change interval and an all-red clearance interval sized for approach speed and crossing width; otherwise drivers face "
+            "an impossible stop-or-go decision."
         )
         c4 = (
-            "<b>4. Anti-Spillback Dual-Regime Gating:</b> Theoretical delay optimization algorithms (such as Webster's equation) experience mathematical singularities "
-            "as traffic volume approaches intersection capacity ($Y &rarr; 1.0$), demanding infinite cycle lengths. A production controller must embed dual-regime "
-            "hysteresis gating to transition from delay minimization to queue-flushing saturation gating before gridlock occurs."
+            "<b>4. Behaviour Near and Above Capacity:</b> Webster's optimum cycle diverges as the critical flow ratio approaches 1.0 "
+            "(<i>Y</i> &rarr; 1.0). A usable controller must bound the cycle and change strategy as demand approaches capacity."
         )
         c5 = (
-            "<b>5. NEMA TS 2 Dual-Ring Concurrency &amp; Barrier Interlocks:</b> Traffic movements must be partitioned across concurrent dual rings separated by "
-            "rigid safety barriers. A system restricted to sequential 4-phase loops wastes up to 40% of junction capacity, while a system lacking barrier interlocks risks "
-            "authorizing conflicting vehicular movements simultaneously."
+            "<b>5. Dual-Ring Concurrency &amp; Barrier Interlocks:</b> Movements should be partitioned across concurrent rings separated by "
+            "barriers, so non-conflicting movements can run together while conflicting movements can never be green at the same time."
         )
         c6 = (
-            "<b>6. Hardware Watchdog Heartbeats &amp; MMU Fail-Safe Isolation:</b> If the host operating system hangs, python garbage collection pauses execution, "
-            "or the neural inference engine crashes with out-of-memory errors, the physical intersection must not remain frozen in green. An independent hardware Conflict "
-            "Monitor Unit (MMU) / Malfunction Management Unit must detect heartbeat loss within 450 ms and drop hardware relays to flashing yellow/red fail-safe mode."
+            "<b>6. Fail-Safe Behaviour on Sensor Loss:</b> If the video feed stops or the lens is blocked, the adaptive controller has no valid "
+            "input. The signal must not freeze; it must fall back to a safe pre-timed plan that still uses proper clearance intervals."
         )
-        self.story.append(Paragraph(c1, self.styles["AcademicBullet"]))
-        self.story.append(Paragraph(c2, self.styles["AcademicBullet"]))
-        self.story.append(Paragraph(c3, self.styles["AcademicBullet"]))
-        self.story.append(Paragraph(c4, self.styles["AcademicBullet"]))
-        self.story.append(Paragraph(c5, self.styles["AcademicBullet"]))
-        self.story.append(Paragraph(c6, self.styles["AcademicBullet"]))
+        for c in (c1, c2, c3, c4, c5, c6):
+            self.story.append(Paragraph(c, self.styles["AcademicBullet"]))
 
     def _add_chapter_2_ten_differentiators(self) -> None:
         """Chapter 2: The 10 Fundamental Engineering Differentiators."""
+        f = self.f
         self.story.append(Paragraph("Chapter 2: The Ten Fundamental Engineering Differentiators", self.styles["AcademicH1"]))
         self.story.append(
             HRFlowable(width="100%", thickness=0.8, color=colors.HexColor("#000000"), spaceBefore=2, spaceAfter=8)
         )
 
         intro = (
-            "The following section establishes a comprehensive, side-by-side comparative analysis of the ten architectural pillars "
-            "separating a standard student or hobbyist prototype from OptiFlow ITS. Each subsection contrasts the naive methodology, "
-            "its fatal real-world failure mode, OptiFlow's mathematical implementation, and the exact codebase verification."
+            "The following section compares, pillar by pillar, a standard student or hobbyist prototype with OptiFlow ITS. Each "
+            "subsection contrasts the naive methodology, its real-world failure mode, what OptiFlow implements, and where in the codebase "
+            "it can be checked. Where a result is quoted it is read from <code>reports/results_summary.json</code> when this document is built."
         )
         self.story.append(Paragraph(intro, self.styles["AcademicBody"]))
 
+        lit = f["pcu"]["literature_pcu"]
+        eff = f["pcu"]["effective_pcu"]
+        cor = f["cor"]
+        clr = f["clr"]
+        rob = f["robertson"]
+
         differentiators = [
             (
-                "Pillar 1: Screen Pixel Heuristics vs. Metric Planar Metrology (DLT Homography)",
+                "Pillar 1: Screen Pixel Heuristics vs. Ground-Plane Metric Mapping (4-Point IPM Homography)",
                 "Naive Approach:",
-                "Counting pixels, measuring 2D bounding box areas, or defining static polygons in camera pixel space.",
+                "Counting pixels, measuring 2D bounding box areas, or estimating speed from pixel displacement with one flat scale factor.",
                 "Real-World Failure Mode:",
-                "Severe perspective foreshortening. A single compact car positioned 5 meters from a roadside camera occupies over 25,000 pixels, "
-                "whereas a heavy commercial bus positioned 65 meters upstream occupies fewer than 4,000 pixels. Area-based and pixel-based heuristics "
-                "over-estimate foreground demand by up to 600% while completely ignoring critical queue formation upstream.",
+                "Perspective foreshortening. A vehicle far from the camera covers far fewer pixels per metre than one near the stop line, so a "
+                "flat pixel-to-metre scale under-reads far vehicles and over-reads near ones, and pixel areas over-weight foreground vehicles.",
                 "OptiFlow Engineering Solution:",
-                "OptiFlow implements 4-point Direct Linear Transformation (DLT) Inverse Perspective Mapping (IPM). Using surveyor ground-truth "
-                "control markers, it calculates a 3&times;3 homography matrix <b>H</b> via Singular Value Decomposition (SVD), mapping distorted camera "
-                "coordinates (<i>u, v</i>) to bird's-eye Euclidean ground-plane coordinates (<i>X, Y</i>) in physical meters. All tracking, distance, and speed "
-                "measurements occur strictly in metric ground space.",
+                "OptiFlow implements Inverse Perspective Mapping (IPM) from four image-to-ground point correspondences. The 3&times;3 homography "
+                "<b>H</b> is computed with OpenCV's <code>cv2.getPerspectiveTransform</code>, which solves exactly for the eight unknowns of <b>H</b> "
+                "from the four point pairs. Bounding-box ground-contact points are mapped to road coordinates (<i>X, Y</i>) in metres, and "
+                "queue lengths and speeds are computed there. Studio 01 has a calibration panel (four surveyed road points, saved per source); "
+                "without it a heuristic 7 m &times; 50 m plane scaled to the frame is used. Per-approach calibrations can also be stored through "
+                "<code>MultiApproachIPM</code>.",
                 "Verified Code Location:",
-                "<code>src/analysis/ipm.py</code> &rarr; <code>IPMTransformer</code>, <code>compute_homography_matrix()</code>",
+                "<code>src/analysis/ipm.py</code> &rarr; <code>IPMTransformer</code>, <code>pixel_to_ground()</code>; "
+                "<code>src/analysis/ipm_calibration.py</code> &rarr; <code>MultiApproachIPM</code>",
             ),
             (
-                "Pillar 2: Naive Per-Frame Detections vs. Kinematic Multi-Object Tracking (ByteTrack + 8-State Kalman)",
+                "Pillar 2: Naive Per-Frame Detections vs. Tracking + Ground-Plane Kalman Filtering",
                 "Naive Approach:",
-                "Calling <code>yolo.predict()</code> on isolated frames and summing bounding boxes, with zero identity persistence across time.",
+                "Calling <code>yolo.predict()</code> on isolated frames and summing bounding boxes, with no identity persistence across time.",
                 "Real-World Failure Mode:",
-                "Intermittent visual occlusions and detector flickering. When a high-cube truck or bus passes through the camera field of view, "
-                "it occludes adjacent vehicles for 2 to 5 seconds. Per-frame detectors drop these vehicles entirely, causing the signal controller to "
-                "falsely perceive an empty lane and prematurely drop the green phase, stranding queued motorists.",
+                "Intermittent occlusion and detector flicker. When a large vehicle passes in front of the camera, smaller vehicles disappear "
+                "for several frames; a per-frame counter loses them and cannot measure their speed at all.",
                 "OptiFlow Engineering Solution:",
-                "OptiFlow integrates ByteTrack multi-object tracking coupled with an 8-state Linear Kinematic Kalman Filter. State vector "
-                "<b>x</b> = [<i>u, v, &gamma;, h, &uacute;, &vacute;, &gamma;&#775;, h&#775;</i>] maintains kinematic continuity during complete visual "
-                "dropouts. ByteTrack's two-tier association retains low-confidence detection proposals (&theta;<sub>low</sub> = 0.10) using spatial-temporal "
-                "motion prediction, recovering occluded vehicles that single-frame detectors discard.",
+                "OptiFlow uses ByteTrack through Ultralytics (<code>tracker=\"bytetrack.yaml\"</code>) to keep track identities across frames; "
+                "ByteTrack has its own internal Kalman filter for bounding-box motion. Separately, OptiFlow runs its own "
+                "<b>4-state constant-velocity Kalman filter</b> per track in ground coordinates, state <b>x</b> = [<i>X, Y, V<sub>x</sub>, "
+                "V<sub>y</sub></i>] in metres and metres per second, with a white-noise-acceleration process model and a variable time step. "
+                "Speed is read directly from the filtered velocity state. A unit test checks that a vehicle at constant speed reads the same speed "
+                "near and far from the camera with homography + Kalman, which the old flat pixel scale did not.",
                 "Verified Code Location:",
-                "<code>src/analysis/kinematics.py</code> &rarr; <code>ByteTrack</code>, <code>KalmanFilter</code>, <code>TrackState</code>",
+                "<code>src/analysis/kalman.py</code> &rarr; <code>ConstantVelocityKalman</code>; "
+                "<code>src/analysis/kinematics.py</code> &rarr; <code>VehicleKinematics</code>; <code>src/models/detector.py</code> (ByteTrack)",
             ),
             (
-                "Pillar 3: Raw Unit Vehicle Counts vs. Civil Passenger Car Unit (PCU) Normalization",
+                "Pillar 3: Raw Unit Vehicle Counts vs. Passenger Car Unit (PCU) Weighting, Tested in SUMO",
                 "Naive Approach:",
                 "Treating every detected object as a single, identical integer unit (Count = 1).",
                 "Real-World Failure Mode:",
-                "A 16-meter articulated transit bus or heavy multi-axle freight truck requires three to four times the road surface, exhibits a starting "
-                "acceleration delay of 3.8 to 5.2 seconds, and discharges at a fraction of passenger car speed. Conversely, two-wheelers filter between lanes "
-                "and discharge instantaneously. An algorithm counting 5 trucks and 5 motorcycles as '10 units' allocates completely erroneous green intervals, "
-                "causing massive intersection spillback.",
+                "Buses and trucks start and discharge more slowly than cars, and motorcycles occupy less road space. Counting them identically "
+                "can allocate green time that does not match the time each queue actually needs to clear.",
                 "OptiFlow Engineering Solution:",
-                "OptiFlow applies dynamic Passenger Car Unit (PCU) weighting based on the Indian Roads Congress standard IRC:106 and the Highway Capacity "
-                "Manual. Every tracked object is dynamically weighted: Motorcycle = 0.50 PCU, Passenger Car = 1.00 PCU, Light Commercial Van = 1.40 PCU, "
-                "Transit Bus / Multi-Axle Truck = 3.00 PCU. All signal optimization models operate strictly on cumulative equivalent PCU demand.",
+                f"OptiFlow converts class counts to PCU using literature factors stored in <code>src/config.py</code> "
+                f"(motorcycle {lit['motorcycle']:.1f}, car {lit['car']:.1f}, autorickshaw {lit['autorickshaw']:.1f}, "
+                f"bus {lit['bus']:.1f}, truck {lit['truck']:.1f}). These factors are marked NOT VERIFIED against the IRC:106 document text. "
+                f"We therefore tested them: calibrating discharge headways in SUMO gives effective PCUs of about bus {eff['bus']:.2f}, "
+                f"truck {eff['truck']:.2f}, motorcycle {eff['motorcycle']:.2f} and autorickshaw {eff['autorickshaw']:.2f}, with a saturation "
+                f"flow of about {f['pcu']['saturation_flow_veh_h_lane']:.0f} veh/h/lane. On the same mixed traffic, the Webster plan built with "
+                f"the literature factors gave {f['pcu']['literature_vs_naive_pct']:+.1f}% delay relative to naive counting, while the plan built "
+                f"with calibrated factors gave {f['pcu']['calibrated_vs_naive_pct']:+.1f}%. PCU weighting is therefore only useful when its "
+                f"factors are calibrated to local discharge behaviour.",
                 "Verified Code Location:",
-                "<code>src/analysis/pcu.py</code> &rarr; <code>PCUConverter</code>, <code>DEFAULT_PCU_MAP</code>",
+                "<code>src/config.py</code> &rarr; <code>PCU_FACTORS</code>, <code>pcu_for()</code>; "
+                "<code>src/analysis/pcu.py</code> &rarr; <code>counts_to_pcu()</code>, <code>approach_pcu()</code>",
             ),
             (
-                "Pillar 4: Arbitrary Polygon Box Counting vs. Kinematic Velocity Queue Isolation",
+                "Pillar 4: Polygon Box Counting vs. Velocity-Aware Queue Decomposition",
                 "Naive Approach:",
-                "Summing all detected vehicles whose bounding box centers intersect a static region-of-interest (ROI) polygon.",
+                "Summing all detected vehicles whose bounding box centres lie inside a static region-of-interest (ROI) polygon.",
                 "Real-World Failure Mode:",
-                "False queue triggering. Vehicles traversing an approach at 60 km/h under an active green light pass directly through the ROI polygon. "
-                "A naive spatial counter registers these freely moving vehicles as 'queued demand', indefinitely extending the green phase and starving "
-                "cross-street traffic that has been stationary for minutes.",
+                "False queue triggering. Vehicles moving freely through the ROI on green are counted as 'queued demand', so the green is "
+                "extended for traffic that does not need it while the cross street waits.",
                 "OptiFlow Engineering Solution:",
-                "OptiFlow decouples free-flowing arrivals from stationary queues via Kinematic Velocity Decomposition. A vehicle is classified into the "
-                "queue accumulation vector <i>Q<sub>app</sub></i> if and only if its metric ground velocity <i>v<sub>i</sub></i> falls below the threshold "
-                "<i>v</i><sub>crit</sub> &le; 1.39 m/s (5.0 km/h) for a sustained period of <i>k</i> &ge; 3 consecutive frames within the metric stop-line approach zone.",
+                f"OptiFlow classifies each tracked vehicle by its Kalman-filtered ground speed. A vehicle is <b>HALTED</b> (part of the standing "
+                f"queue) when its speed stays below {f['halted_kmh']:.0f} km/h for at least {f['halt_hold_s']:.1f} s, <b>FLOWING</b> at or above "
+                f"{f['flowing_kmh']:.0f} km/h, and <b>CREEPING</b> in between. Halted queue PCU and flowing throughput PCU are reported "
+                f"separately per lane.",
                 "Verified Code Location:",
-                "<code>src/analysis/kinematics.py</code> &rarr; <code>compute_speeds()</code>, <code>is_queued()</code>",
+                "<code>src/analysis/kinematics.py</code> &rarr; <code>VehicleKinematics.update()</code>, <code>KinematicLaneCounter</code>",
             ),
             (
-                "Pillar 5: Arbitrary If-Else Timers vs. Webster Delay Minimization & HCM 2010 Three-Term Modeling",
+                "Pillar 5: Arbitrary If-Else Timers vs. Webster Cycle Optimisation &amp; Webster Delay Model",
                 "Naive Approach:",
-                "Arbitrary, heuristic lookup rules: e.g., <i>'if cars &lt; 3 set 10s, else if cars &lt; 8 set 25s'</i>.",
+                "Heuristic lookup rules: e.g., <i>'if cars &lt; 3 set 10s, else if cars &lt; 8 set 25s'</i>.",
                 "Real-World Failure Mode:",
-                "Lack of mathematical optimality and complete failure under fluctuating non-stationary demand. Heuristic rules cannot establish "
-                "cycle equilibrium, minimize total vehicular delay, or calculate true Level of Service (LOS).",
+                "No relation to delay, no cycle equilibrium, and no way to compare plans quantitatively.",
                 "OptiFlow Engineering Solution:",
-                "OptiFlow executes Webster's Optimum Cycle Formulation, deriving the cycle length <i>C</i><sub>0</sub> = (1.5<i>L</i> + 5) / (1 - <i>Y</i>) "
-                "that mathematically minimizes aggregate passenger delay. It partitions green splits in direct ratio to critical phase flow ratios "
-                "<i>g<sub>i</sub></i> / <i>g<sub>j</sub></i> = <i>y<sub>i</sub></i> / <i>y<sub>j</sub></i>. Furthermore, it quantifies operational performance "
-                "using the complete HCM 2010 Three-Term Control Delay Model, tracking uniform delay <i>d</i><sub>1</sub>, incremental surge delay <i>d</i><sub>2</sub>, "
-                "and residual unserved queue delay <i>d</i><sub>3</sub>.",
+                f"OptiFlow computes Webster's optimum cycle <i>C</i><sub>0</sub> = (1.5<i>L</i> + 5) / (1 - <i>Y</i>) and splits effective "
+                f"green in proportion to critical flow ratios, <i>g<sub>i</sub></i> / <i>g<sub>j</sub></i> = <i>y<sub>i</sub></i> / "
+                f"<i>y<sub>j</sub></i>, with lost time {f['lost_time']:.0f} s per phase, base saturation flow {f['sat_flow']:.0f} PCU/h/lane, "
+                f"green clamped to [{f['min_green']:.0f}, {f['max_green']:.0f}] s and cycle to [{f['min_cycle']:.0f}, {f['max_cycle']:.0f}] s. "
+                f"Plans are evaluated with Webster's (1958) delay model: a uniform delay term, an overflow (random) delay term, and an optional "
+                f"empirical correction term.",
                 "Verified Code Location:",
-                "<code>src/decision/webster.py</code> &rarr; <code>WebsterOptimizer</code>; <code>src/decision/delay.py</code> &rarr; <code>HCMDelayCalculator</code>",
+                "<code>src/decision/webster.py</code> &rarr; <code>webster_cycle()</code>, <code>webster_greens()</code>, <code>optimize()</code>; "
+                "<code>src/decision/delay.py</code> &rarr; <code>webster_delay()</code>",
             ),
             (
-                "Pillar 6: Unconstrained Cycle Bloat vs. Anti-Spillback Dual-Regime Gating with Hysteresis",
+                "Pillar 6: Unbounded Cycle Growth vs. Three-Regime Timing",
                 "Naive Approach:",
-                "Allowing mathematical delay optimization or greedy demand loops to run unconstrained during peak traffic hours.",
+                "Running delay optimisation or greedy demand loops unconstrained during peak hours.",
                 "Real-World Failure Mode:",
-                "Mathematical divergence and corridor gridlock. As critical intersection volume-to-capacity approaches 1.0 (<i>Y &rarr; 1</i>), Webster's "
-                "denominator (1 - <i>Y</i>) collapses toward zero, calculating theoretical cycle lengths of 300 to 900 seconds. Extended green phases cause "
-                "downstream intersection exit lanes to overflow, creating catastrophic urban gridlock (spillback).",
+                "As the critical flow ratio approaches 1.0, the Webster denominator (1 - <i>Y</i>) approaches zero and the computed cycle "
+                "grows without bound; at or above 1.0 it becomes negative and meaningless. Very long greens also let queues spill back "
+                "into upstream junctions.",
                 "OptiFlow Engineering Solution:",
-                "OptiFlow embeds an automated Dual-Regime Controller with Schmitt-trigger hysteresis. When volume ratio <i>Y</i> &ge; 0.85 or queue fill "
-                "ratio <i>Q/Q</i><sub>max</sub> &ge; 0.80, the system automatically abandons delay-minimizing Webster logic and transitions to Regime II: "
-                "Capacity-Maximization Gating. Cycle lengths are capped at <i>C</i><sub>max</sub>, green times are allocated for maximum saturation discharge, "
-                "and upstream metering holds traffic until downstream links clear. Dual hysteresis thresholds prevent high-frequency control chattering.",
+                f"OptiFlow selects one of three regimes from <i>Y</i>. Regime 1 (<i>Y</i> &lt; {f['regime1']:.2f}): standard Webster cycle and "
+                f"splits. Regime 2 ({f['regime1']:.2f} &le; <i>Y</i> &lt; {f['regime2']:.2f}): a stretched, bounded cycle with greens in strict "
+                f"proportion to flow ratios to equalise degree of saturation. Regime 3 (<i>Y</i> &ge; {f['regime2']:.2f}): the cycle is locked "
+                f"to <i>C</i><sub>max</sub> = {f['max_cycle']:.0f} s, non-bottleneck phases receive metered green, and the remaining green "
+                f"goes to the bottleneck approach to flush its standing queue.",
                 "Verified Code Location:",
-                "<code>src/decision/dual_regime.py</code> &rarr; <code>DualRegimeController</code>, <code>RegimeState</code>",
+                "<code>src/decision/dual_regime.py</code> &rarr; <code>DualRegimeOptimizer</code>, <code>OptimizationRegime</code>",
             ),
             (
-                "Pillar 7: Instantaneous Signal Snapping vs. ITE Kinematic Dilemma Zone Protection",
+                "Pillar 7: Instantaneous Signal Snapping vs. ITE Clearance &amp; Dilemma-Zone Extension",
                 "Naive Approach:",
-                "Switching green signals immediately to red, or applying fixed, uncalibrated 2.0-second yellow intervals.",
+                "Switching green directly to red, or using a fixed, uncalibrated short yellow.",
                 "Real-World Failure Mode:",
-                "Creation of Type II Dilemma Zones. A driver traveling at the approach speed limit <i>v</i><sub>0</sub> who is too close to stop at a "
-                "comfortable deceleration rate (<i>a</i> &le; 3.0 m/s<sup>2</sup>) and simultaneously too far to clear the intersection curb line before the red "
-                "phase is trapped in a dilemma zone. This is the single leading cause of fatal intersection broadside (T-bone) and rear-end collisions.",
+                "Type II dilemma zones: a driver too close to stop comfortably and too far to clear the junction before red, a recognised "
+                "contributor to rear-end and right-angle crashes.",
                 "OptiFlow Engineering Solution:",
-                "OptiFlow enforces the Institute of Transportation Engineers (ITE) kinematic clearance formulation on every phase termination. It dynamically "
-                "calculates the exact required Yellow Change Interval <i>y</i> = <i>t<sub>r</sub></i> + <i>v</i><sub>0</sub> / (2<i>a</i> + 2<i>gG</i>) "
-                "and All-Red Clearance Interval <i>r</i> = (<i>w</i> + <i>L</i>) / <i>v</i><sub>0</sub> based on approach geometry and radar/vision approach speeds, "
-                "physically eliminating Type II dilemma zones prior to phase transition.",
+                f"Clearance intervals come from the ITE formulas: yellow <i>y</i> = <i>t<sub>r</sub></i> + <i>v</i> / (2<i>a</i> + 2<i>gG</i>) "
+                f"and all-red <i>r</i> = (<i>W</i> + <i>L</i>) / <i>v</i>. With the design values in code this gives {clr['yellow_s']:.2f} s "
+                f"yellow at {f['design_speed']:.0f} km/h and {clr['all_red_s']:.2f} s all-red for a {f['crossing_m']:.0f} m crossing; protected "
+                f"left turns use {clr['left_yellow_s']:.1f} s / {clr['left_all_red_s']:.2f} s. These intervals are used by the NEMA dual ring, "
+                f"the actuator, the fail-safe, preemption and the live policy. The actuated controller also extends green for a fast vehicle "
+                f"approaching the stop line, but its rule order is min-green, rest-in-green, max-out, dilemma-zone extension, gap-out, so the "
+                f"extension can never push green beyond max green.",
                 "Verified Code Location:",
-                "<code>src/decision/actuator.py</code> &rarr; <code>DilemmaZoneDetector</code>, <code>calculate_clearance_intervals()</code>",
+                "<code>src/decision/clearance.py</code> &rarr; <code>ite_yellow_s()</code>, <code>ite_all_red_s()</code>; "
+                "<code>src/decision/actuator.py</code> &rarr; <code>AdaptiveActuator.step()</code>",
             ),
             (
-                "Pillar 8: Simple Sequential 4-Phase Loops vs. NEMA TS 2 Dual-Ring 8-Phase Concurrency",
+                "Pillar 8: Simple Sequential 4-Phase Loops vs. NEMA Dual-Ring 8-Phase Concurrency",
                 "Naive Approach:",
                 "Cycling through a hardcoded, rigid four-stage sequential state machine (Phase A &rarr; Phase B &rarr; Phase C &rarr; Phase D).",
                 "Real-World Failure Mode:",
-                "Massive operational inefficiency. A sequential four-stage controller cannot run non-conflicting protected left turns and concurrent through "
-                "movements independently. If Northbound left-turn demand clears early, the sequential controller either idles or wastes green time, destroying "
-                "up to 40% of the intersection's available throughput capacity.",
+                "A sequential controller cannot run a protected left turn together with a compatible through movement, and cannot let one "
+                "ring move on when its movement has cleared early, so green time is wasted.",
                 "OptiFlow Engineering Solution:",
-                "OptiFlow implements an industrial-grade NEMA TS 2 Dual-Ring 8-Phase Controller. Ring 1 (Phases 1-4) and Ring 2 (Phases 5-8) execute "
-                "concurrently across four rigid safety barriers. The controller supports dual concurrent through movements (e.g., Phase 2 + Phase 6), lead-lag "
-                "left turns, phase skipping for zero-demand movements, and demand-actuated gap-out force-offs while maintaining barrier synchrony.",
+                "OptiFlow implements the NEMA TS 2 style dual-ring, eight-phase structure. Ring 1 (Phases 1-4) and Ring 2 (Phases 5-8) run "
+                "concurrently; two barriers separate the major-street and minor-street stages, and neither ring may cross a barrier until both "
+                "rings have finished their yellow and red clearance. Compatible pairs (e.g., Phase 2 + Phase 6, or lead-lag left/through pairs) "
+                "are listed explicitly and every other pair is rejected. Each phase has its own min/max green, gap-out extension and "
+                "ITE-derived clearance, and preemption uses each phase's configured yellow and all-red.",
                 "Verified Code Location:",
-                "<code>src/decision/nema_dual_ring.py</code> &rarr; <code>NEMAController</code>, <code>DualRingMatrix</code>",
+                "<code>src/decision/nema_dual_ring.py</code> &rarr; <code>NEMADualRingController</code>, <code>are_phases_compatible()</code>",
             ),
             (
-                "Pillar 9: Software Crash Vulnerability vs. Hardware Watchdog & MMU Conflict Fallback",
+                "Pillar 9: Software Crash Vulnerability vs. Fail-Safe Watchdog with Pre-Timed Fallback",
                 "Naive Approach:",
-                "Running a pure Python process controlling hardware actuators directly, with zero external supervisory monitoring.",
+                "Driving the signal directly from the perception loop, with no supervision of the camera feed.",
                 "Real-World Failure Mode:",
-                "Catastrophic failure upon software crash. If Python raises an unhandled exception, the GPU encounters CUDA out-of-memory, or the operating "
-                "system hangs, digital output pins to physical traffic lights freeze in their last state. If conflicting phases are held green, head-on fatal "
-                "crashes occur within seconds.",
+                "If the camera feed drops or the lens is covered, the adaptive logic acts on stale or empty data, for example holding a "
+                "green indefinitely or starving an approach that is in fact queued.",
                 "OptiFlow Engineering Solution:",
-                "OptiFlow encapsulates an independent Hardware Watchdog & Conflict Monitor Unit (MMU) emulator conforming to NEMA TS 2 Section 4. The control "
-                "process must assert a hardware heartbeat ping every <i>T</i><sub>heartbeat</sub> &le; 1000 ms. If the heartbeat expires, or if the MMU's concurrent "
-                "permissive matrix detects electrical assertion of mutually exclusive green phases, physical solid-state relays drop within 450 ms, defaulting the "
-                "entire intersection into hardware-isolated flashing yellow / flashing red fail-safe operation.",
+                f"OptiFlow runs a software watchdog modelled on NEMA fail-safe practice. Every frame is a heartbeat; if no frame arrives for more "
+                f"than {f['fs_timeout']:.1f} s, or the frame's pixel variance falls below a threshold (black screen or covered lens), the "
+                f"watchdog enters FAILSAFE_ACTIVE and drives a pre-timed fixed-cycle plan ({f['fs_green']:.0f} s green per phase) with the same "
+                f"ITE yellow and all-red intervals. It returns to adaptive control only after the feed has been healthy for "
+                f"{f['fs_recovery']:.1f} s. This is a software watchdog; it is not a hardware conflict monitor or malfunction management unit.",
                 "Verified Code Location:",
-                "<code>src/decision/fail_safe.py</code> &rarr; <code>WatchdogMonitor</code>, <code>ConflictMonitor</code>, <code>MMUState</code>",
+                "<code>src/decision/fail_safe.py</code> &rarr; <code>NEMAFailSafeWatchdog</code>, <code>HealthState</code>, <code>FailureReason</code>",
             ),
             (
-                "Pillar 10: Isolated Single-Camera Demos vs. Robertson Arterial Platoon Dispersion Coordination",
+                "Pillar 10: Isolated Single-Camera Demos vs. Arterial Green-Wave Coordination",
                 "Naive Approach:",
-                "Operating single cameras on isolated junctions in complete isolation from neighboring intersections.",
+                "Operating each junction in complete isolation from its neighbours.",
                 "Real-World Failure Mode:",
-                "Severe stop-and-go arterial wave cascades. Optimizing an isolated intersection in a vacuum releases dense vehicle platoons directly into red "
-                "signals at downstream intersections, producing arterial congestion waves, excessive fuel consumption, and high emissions.",
+                "Platoons released by one junction arrive at the next one on red, producing repeated stops along the arterial.",
                 "OptiFlow Engineering Solution:",
-                "OptiFlow incorporates Robertson's Discrete Recursive Platoon Dispersion Model. Using upstream departure flows and link travel times, it predicts "
-                "the precise arrival curve shape and dispersion of vehicle platoons reaching downstream intersections. It calculates optimal arterial cycle lengths, "
-                "splits, and phase progression offsets to guarantee two-way coordinated 'green-wave' bandwidth across multiple consecutive signalized junctions.",
+                f"OptiFlow coordinates junctions on a common cycle with green-wave offsets &theta; = (<i>d</i>/<i>v</i>) mod <i>C</i>, and "
+                f"computes Robertson platoon dispersion and progression bandwidth. In a SUMO three-junction arterial (common cycle "
+                f"{cor['cycle_s']:.0f} s, offsets J1 {cor['offsets_s']['J1']:.0f} s, J2 {cor['offsets_s']['J2']:.0f} s, J3 "
+                f"{cor['offsets_s']['J3']:.0f} s) at design demand (v/c {cor['design_v_over_c']:.2f}), the progressed direction measured "
+                f"{-cor['travel_time_reduction_pct']:+.1f}% travel time and {-cor['stops_reduction_pct']:+.1f}% stops relative to simultaneous "
+                f"offsets over {cor['n_seeds']} paired seeds. The opposite direction measured "
+                f"{-cor['opposite_direction_travel_time_reduction_pct']:+.1f}% travel time against simultaneous offsets but more stops than "
+                f"random offsets, which is the expected one-way progression trade-off.",
                 "Verified Code Location:",
-                "<code>src/decision/corridor_coordinator.py</code> &rarr; <code>RobertsonDispersionModel</code>, <code>CorridorCoordinator</code>",
+                "<code>src/decision/corridor_coordinator.py</code> &rarr; <code>RobertsonPlatoonParams</code>, <code>CorridorCoordinator</code>, "
+                "<code>progression_bandwidth_s()</code>",
             ),
         ]
 
@@ -605,80 +635,58 @@ class NonToyDefenseDocGenerator:
         # Comparative Master Table
         self.story.append(Spacer(1, 6))
         self.story.append(Paragraph("2.1 Master Architecture Comparison Matrix", self.styles["AcademicH2"]))
+        rows = [
+            ("Coordinate Metrology", "Uncalibrated 2D pixel bounding boxes; perspective distortion ignored.",
+             "4-point IPM homography (<code>cv2.getPerspectiveTransform</code>) to a metric ground plane.",
+             "<code>src/analysis/ipm.py</code><br/>Projective geometry"),
+            ("Tracking &amp; Speed", "Frame-by-frame raw detections; no identity, no speed.",
+             "ByteTrack identities + 4-state constant-velocity Kalman filter in metres.",
+             "<code>src/analysis/kalman.py</code><br/><code>src/analysis/kinematics.py</code>"),
+            ("Traffic Fleet", "Raw unit vehicle count: Bus = Car = Motorcycle = 1 unit.",
+             "PCU conversion; literature factors tested against SUMO-calibrated factors.",
+             "<code>src/config.py</code><br/><code>src/analysis/pcu.py</code>"),
+            ("Queue Quantification", "Box centre in polygon; counts moving traffic as queued.",
+             f"Speed-based HALTED / CREEPING / FLOWING states (halted &lt; {f['halted_kmh']:.0f} km/h).",
+             "<code>src/analysis/kinematics.py</code>"),
+            ("Discharge Calibration", "Assumes a fixed textbook saturation flow or none.",
+             "Headway-based saturation flow calibrator (EMA of observed departure headways).",
+             "<code>src/analysis/saturation.py</code>"),
+            ("Signal Optimisation", "Ad-hoc if-else statements (e.g. <i>if &gt; 5 set 30s</i>).",
+             "Webster optimum cycle and splits + Webster (1958) delay model.",
+             "<code>src/decision/webster.py</code><br/><code>src/decision/delay.py</code>"),
+            ("Oversaturation Control", "Unconstrained cycle growth.",
+             "Three regimes by <i>Y</i>: Webster, near-capacity equalisation, bottleneck gating at <i>C</i><sub>max</sub>.",
+             "<code>src/decision/dual_regime.py</code>"),
+            ("Intersection Safety", "Instantaneous phase toggles; no clearance calculation.",
+             "ITE yellow and all-red intervals; bounded dilemma-zone extension.",
+             "<code>src/decision/clearance.py</code><br/><code>src/decision/actuator.py</code>"),
+            ("Phase Interlocking", "Rigid 4-stage sequential loop.",
+             "NEMA dual-ring 8-phase concurrency with barrier synchronisation.",
+             "<code>src/decision/nema_dual_ring.py</code>"),
+            ("Fail-Safe Protection", "No watchdog; stale data drives the signal.",
+             f"Feed-timeout ({f['fs_timeout']:.1f} s) and occlusion watchdog with pre-timed fallback.",
+             "<code>src/decision/fail_safe.py</code>"),
+            ("Network Scalability", "Isolated single junction; no coordination.",
+             "Common cycle, green-wave offsets, Robertson dispersion; measured in SUMO.",
+             "<code>src/decision/corridor_coordinator.py</code>"),
+        ]
         table_data = [
             [
                 Paragraph("Architectural Dimension", self.styles["TableCellHeader"]),
                 Paragraph("Naive Academic 'Toy' Prototype", self.styles["TableCellHeader"]),
-                Paragraph("OptiFlow Municipal ITS Engine", self.styles["TableCellHeader"]),
-                Paragraph("Governing Standard / Code Reference", self.styles["TableCellHeader"]),
-            ],
-            [
-                Paragraph("<b>Coordinate Metrology</b>", self.styles["TableCellBold"]),
-                Paragraph("Uncalibrated 2D pixel bounding boxes; perspective distortion ignored.", self.styles["TableCell"]),
-                Paragraph("4-point DLT Inverse Perspective Mapping (IPM) to Euclidean metric ground plane.", self.styles["TableCell"]),
-                Paragraph("<code>src/analysis/ipm.py</code><br/>SVD Projective Geometry", self.styles["TableCell"]),
-            ],
-            [
-                Paragraph("<b>Tracking &amp; Identity</b>", self.styles["TableCellBold"]),
-                Paragraph("Frame-by-frame raw detections; complete loss during vehicle occlusion.", self.styles["TableCell"]),
-                Paragraph("ByteTrack two-tier association + 8-state Linear Kinematic Kalman Filter.", self.styles["TableCell"]),
-                Paragraph("<code>src/analysis/kinematics.py</code><br/>ByteTrack / Kalman", self.styles["TableCell"]),
-            ],
-            [
-                Paragraph("<b>Traffic Fleet Physics</b>", self.styles["TableCellBold"]),
-                Paragraph("Raw unit vehicle count: Bus = Car = Motorcycle = 1 unit.", self.styles["TableCell"]),
-                Paragraph("Dynamic Passenger Car Unit (PCU) conversion across 4 distinct classes.", self.styles["TableCell"]),
-                Paragraph("<code>src/analysis/pcu.py</code><br/>IRC:106 / HCM 2010", self.styles["TableCell"]),
-            ],
-            [
-                Paragraph("<b>Queue Quantification</b>", self.styles["TableCellBold"]),
-                Paragraph("Bounding box center in arbitrary polygon; counts moving traffic as queued.", self.styles["TableCell"]),
-                Paragraph("Kinematic Velocity Decomposition isolating true stationary backlog (<i>v</i> &le; 1.39 m/s).", self.styles["TableCell"]),
-                Paragraph("<code>src/analysis/kinematics.py</code><br/>Kinematic Filtering", self.styles["TableCell"]),
-            ],
-            [
-                Paragraph("<b>Discharge Calibration</b>", self.styles["TableCellBold"]),
-                Paragraph("Assumes fixed theoretical saturation flow (e.g. 1900 vphg) or none.", self.styles["TableCell"]),
-                Paragraph("Real-time empirical passage headway and saturation flow calibration.", self.styles["TableCell"]),
-                Paragraph("<code>src/analysis/saturation.py</code><br/>Empirical Calibration", self.styles["TableCell"]),
-            ],
-            [
-                Paragraph("<b>Signal Optimization</b>", self.styles["TableCellBold"]),
-                Paragraph("Ad-hoc hardcoded if-else statements (e.g. <i>if &gt; 5 set 30s</i>).", self.styles["TableCell"]),
-                Paragraph("Webster Delay Optimization + HCM 2010 Three-Term Delay quantification.", self.styles["TableCell"]),
-                Paragraph("<code>src/decision/webster.py</code><br/>Webster &amp; HCM 2010", self.styles["TableCell"]),
-            ],
-            [
-                Paragraph("<b>Oversaturation Control</b>", self.styles["TableCellBold"]),
-                Paragraph("Unconstrained cycle length bloat leading to complete gridlock.", self.styles["TableCell"]),
-                Paragraph("Dual-Regime boundary switching with hysteresis gating to prevent spillback.", self.styles["TableCell"]),
-                Paragraph("<code>src/decision/dual_regime.py</code><br/>Schmitt-Trigger Regime", self.styles["TableCell"]),
-            ],
-            [
-                Paragraph("<b>Intersection Safety</b>", self.styles["TableCellBold"]),
-                Paragraph("Instantaneous phase toggles; zero clearance calculation.", self.styles["TableCell"]),
-                Paragraph("ITE Kinematic Dilemma Zone protection (dynamic Yellow and All-Red intervals).", self.styles["TableCell"]),
-                Paragraph("<code>src/decision/actuator.py</code><br/>ITE Handbook Formulation", self.styles["TableCell"]),
-            ],
-            [
-                Paragraph("<b>Phase Interlocking</b>", self.styles["TableCellBold"]),
-                Paragraph("Rigid 4-stage sequential round-robin loop wasting up to 40% capacity.", self.styles["TableCell"]),
-                Paragraph("NEMA TS 2 Dual-Ring 8-Phase Concurrency with 4 safety barrier interlocks.", self.styles["TableCell"]),
-                Paragraph("<code>src/decision/nema_dual_ring.py</code><br/>NEMA TS 2-2016", self.styles["TableCell"]),
-            ],
-            [
-                Paragraph("<b>Fail-Safe Protection</b>", self.styles["TableCellBold"]),
-                Paragraph("Zero watchdog; software crash freezes lights, causing broadside crashes.", self.styles["TableCell"]),
-                Paragraph("Hardware Watchdog Heartbeat + Conflict Monitor (MMU) flash fallback within 450 ms.", self.styles["TableCell"]),
-                Paragraph("<code>src/decision/fail_safe.py</code><br/>NEMA Section 4 MMU", self.styles["TableCell"]),
-            ],
-            [
-                Paragraph("<b>Network Scalability</b>", self.styles["TableCellBold"]),
-                Paragraph("Isolated single-camera standalone script; zero arterial coordination.", self.styles["TableCell"]),
-                Paragraph("Robertson Platoon Dispersion Model + Arterial Green-Wave bandwidth progression.", self.styles["TableCell"]),
-                Paragraph("<code>src/decision/corridor_coordinator.py</code><br/>Robertson Dispersion", self.styles["TableCell"]),
-            ],
+                Paragraph("OptiFlow ITS Engine", self.styles["TableCellHeader"]),
+                Paragraph("Code Reference", self.styles["TableCellHeader"]),
+            ]
         ]
+        for dim, naive, opti, ref in rows:
+            table_data.append(
+                [
+                    Paragraph(f"<b>{dim}</b>", self.styles["TableCellBold"]),
+                    Paragraph(naive, self.styles["TableCell"]),
+                    Paragraph(opti, self.styles["TableCell"]),
+                    Paragraph(ref, self.styles["TableCell"]),
+                ]
+            )
 
         t = Table(table_data, colWidths=[90, 135, 165, 114])
         t.setStyle(
@@ -701,78 +709,79 @@ class NonToyDefenseDocGenerator:
 
     def _add_chapter_3_subsystem_breakdown(self) -> None:
         """Chapter 3: Subsystem Breakdown Across All Studios."""
+        f = self.f
+        det = f["det"]
+        cnt = f["cnt"]
+        cor = f["cor"]
         self.story.append(Paragraph("Chapter 3: Full Subsystem Breakdown Across Operational Studios", self.styles["AcademicH1"]))
         self.story.append(
             HRFlowable(width="100%", thickness=0.8, color=colors.HexColor("#000000"), spaceBefore=2, spaceAfter=8)
         )
 
         intro = (
-            "To prove that OptiFlow ITS is a comprehensive engineering system rather than a collection of disjointed scripts, "
-            "this chapter details the architectural placement, algorithmic logic, and input-output contracts across all operational studios "
-            "comprising the production platform."
+            "To show that OptiFlow ITS is one engineered system rather than a collection of disjointed scripts, this chapter maps "
+            "each of the seven Streamlit studios to the modules it exercises and the logic it runs."
         )
         self.story.append(Paragraph(intro, self.styles["AcademicBody"]))
 
+        rl_lines = "<br/>".join(f["rl_sentences"])
         studios = [
             (
-                "3.1 Studio 1: Video Perception, Multi-Threading &amp; Metric Space Calibration",
-                "src/video/stream.py, src/analysis/ipm.py",
-                "Studio 1 governs real-time camera ingestion and spatial calibration. Rather than using naive blocking OpenCV capture loops, "
-                "it deploys a non-blocking background ingestion worker with zero-copy ring buffers and automatic RTSP reconnect handlers. "
-                "Upon camera initialization, it receives four surveyor-calibrated ground points and calculates the 3&times;3 homography matrix "
-                "<b>H</b> using Singular Value Decomposition (SVD). Every pixel coordinate emitted by the neural detection stage is instantly "
-                "mapped into metric world coordinates (<i>X, Y</i>) on the roadway plane, establishing ground-truth metric metrology for all downstream studios.",
+                "3.1 Studio 01: Intersection Video Analysis",
+                "app/studios/1_Intersection_Analysis.py, src/inference/analyze_video.py, src/analysis/ipm.py, src/analysis/kinematics.py",
+                "Studio 01 runs the fine-tuned YOLOv8n detector with ByteTrack on an uploaded video, assigns tracks to lane ROIs, projects "
+                "ground-contact points through the IPM homography (a surveyed 4-point calibration from the studio's panel, or a heuristic default "
+                "scaled to the frame), and estimates speed with the ground-plane Kalman filter. Vehicles are split into halted queue and flowing throughput, "
+                "and class counts are converted to PCU.",
             ),
             (
-                "3.2 Studio 2: Multi-Object Kinematics, Queue Isolation &amp; Discharge Calibration",
-                "src/analysis/kinematics.py, src/analysis/saturation.py",
-                "Studio 2 transforms bounding boxes into high-fidelity physical state trajectories. It couples YOLOv8 feature proposals with ByteTrack "
-                "association and an 8-state Kalman Filter. Velocities are computed via discrete first-order backward differences over metric ground positions. "
-                "Vehicles with <i>v<sub>i</sub></i> &le; 1.39 m/s for &ge; 3 consecutive frames are isolated as stationary queue backlog, while vehicles "
-                "crossing the stop-bar with positive acceleration register their departure timestamp, enabling real-time calibration of stop-line passage "
-                "headway <i>h<sub>i</sub></i> and dynamic saturation flow rate <i>S</i>.",
+                "3.2 Studio 02: Signal Plan",
+                "app/studios/2_Signal_Plan.py, src/decision/webster.py, src/decision/dual_regime.py, src/decision/delay.py",
+                "Studio 02 turns approach PCU flows into flow ratios <i>y<sub>i</sub></i> = <i>q<sub>i</sub></i> / <i>S</i>, selects the "
+                "timing regime from <i>Y</i>, computes the cycle and green splits, and compares the plan with a fixed plan using Webster's "
+                "delay model (uniform + overflow delay).",
             ),
             (
-                "3.3 Studio 3: Civil Traffic Engineering &amp; Microscopic Demand Modeling",
-                "src/analysis/pcu.py, src/decision/webster.py, src/decision/delay.py",
-                "Studio 3 bridges computer vision and transportation civil engineering. Raw vehicle classes are converted into standardized Passenger "
-                "Car Units (PCU) adhering to IRC:106 specifications. It aggregates cumulative arrival flow rates <i>q<sub>i</sub></i> (PCU/hr) and computes "
-                "phase flow ratios <i>y<sub>i</sub></i> = <i>q<sub>i</sub></i> / <i>S<sub>i</sub></i>. It evaluates intersection performance using the Highway "
-                "Capacity Manual (HCM 2010) Level of Service (LOS) criteria, calculating uniform delay (<i>d</i><sub>1</sub>), incremental delay (<i>d</i><sub>2</sub>), "
-                "and residual queue delay (<i>d</i><sub>3</sub>) for every movement.",
+                "3.3 Studio 03: Model and Metrics",
+                "app/studios/3_Model_and_Metrics.py, reports/results_summary.json",
+                f"Studio 03 reports measured perception accuracy. On a held-out test split of {cnt['images']} images "
+                f"({cnt['gt_boxes']:,} boxes), the fine-tuned YOLOv8n reaches mAP@0.5 {det['finetuned_map50_7cls']:.3f} and mAP@0.5:0.95 "
+                f"{det['finetuned_map50_95_7cls']:.3f} over 7 classes. On the {len(det['fair_classes'])} classes shared with COCO "
+                f"({', '.join(det['fair_classes'])}), mAP@0.5 rises from {det['coco_map50_4cls']:.3f} (COCO YOLOv8n) to "
+                f"{det['finetuned_map50_4cls']:.3f} ({det['delta_map50_4cls']:+.3f}). Per-image counting: MAE {cnt['mae']:.3f} vehicles, "
+                f"RMSE {cnt['rmse']:.3f}, R&sup2; {cnt['r2']:.3f}, Pearson r {cnt['pearson_r']:.3f}, exact-count match "
+                f"{cnt['exact_match_pct']:.1f}%.",
             ),
             (
-                "3.4 Studio 4: Signal Timing Optimization &amp; Actuated Phase Logic",
-                "src/decision/webster.py, src/decision/actuator.py, src/decision/dual_regime.py",
-                "Studio 4 computes optimal green allocations and executes demand actuation. It calculates Webster's optimum cycle length <i>C</i><sub>0</sub> "
-                "and computes phase green splits. During real-time execution, the Actuated Signal Controller evaluates vehicle passage gaps: if arriving vehicle "
-                "headway exceeds the critical passage gap (gap-out) and minimum green has elapsed, the phase is gracefully terminated. Prior to phase termination, "
-                "the Dilemma Zone module computes required yellow and all-red clearance intervals, while the Dual-Regime Controller gates upstream demand "
-                "if queue fill ratios threaten corridor spillback.",
+                "3.4 Studio 04: Reinforcement Learning Signal Control (SUMO Digital Twin)",
+                "app/studios/4_RL_Signal_Control.py, src/rl/live_policy.py, src/sumo/co_simulation.py, src/rl/train.py, src/rl/evaluate.py",
+                "Studio 04 lets the user run PPO, Rule-Based (actuated) and Fixed-Time controllers against a SUMO digital twin. "
+                f"PPO (Stable-Baselines3, <code>MlpPolicy</code>, trained in <code>src/rl/train.py</code>) observes normalised queue and phase "
+                f"features and chooses each step between keeping and switching phase (min green and yellow enforced). The offline evaluation "
+                f"(<code>src/rl/evaluate.py</code>) measures delay as {f['rl_metric']}. Current paired-seed results, read from the results file:<br/>{rl_lines}",
             ),
             (
-                "3.5 Studio 5: Reinforcement Learning &amp; Digital Twin Co-Simulation",
-                "src/rl/train.py, src/rl/live_policy.py, sim/intersection.sumocfg",
-                "Studio 5 hosts OptiFlow's adaptive intelligence and microscopic simulation validation. It interfaces directly with Eclipse SUMO via TraCI "
-                "(Traffic Control Interface). A Deep Actor-Critic network trained via Proximal Policy Optimization (PPO) observes intersection metric state vectors "
-                "(queue lengths, approach speeds, elapsed phase times) and selects discrete phase transitions to minimize cumulative passenger delay. "
-                "The digital twin executes 164 automated regression tests to verify that the PPO policy and actuated heuristics outperform standard fixed-time controllers.",
+                "3.5 Studio 05: NEMA 8-Phase Dual-Ring Studio",
+                "app/studios/5_NEMA_8Phase_Studio.py, src/decision/nema_dual_ring.py, src/sumo/nema_network.py",
+                "Studio 05 runs the NEMA dual-ring, eight-phase controller with two barriers and an explicit compatibility table, so that "
+                "conflicting movements cannot be authorised together. A preemption call is served through the same controller using each "
+                "phase's configured yellow and all-red clearance.",
             ),
             (
-                "3.6 Studio 6: NEMA TS 2 Dual-Ring Governance &amp; Hardware Fail-Safe Surveillance",
-                "src/decision/nema_dual_ring.py, src/decision/fail_safe.py",
-                "Studio 6 provides the safety-critical execution kernel. It routes all phase transition requests through an industrial NEMA TS 2 Dual-Ring "
-                "8-Phase concurrency matrix with four safety barriers, ensuring that conflicting vehicle and pedestrian movements can never be authorized simultaneously. "
-                "Concurrently, the Malfunction Management Unit (MMU) and Hardware Watchdog maintain continuous heartbeat surveillance (1000 ms timeout), guaranteeing "
-                "hardware relay fallback to flashing yellow/red within 450 ms in the event of software failure.",
+                "3.6 Studio 06: Live CCTV Studio",
+                "app/studios/6_Live_CCTV_Studio.py, src/inference/rtsp_stream.py, src/decision/fail_safe.py",
+                "Studio 06 reads a live or simulated stream through a threaded frame reader and feeds each frame to the fail-safe watchdog. "
+                f"A feed gap above {f['fs_timeout']:.1f} s or a near-blank frame switches the signal to the pre-timed fallback plan with ITE "
+                "clearance intervals, and adaptive control resumes after a healthy recovery window.",
             ),
             (
-                "3.7 Studio 7: Arterial Corridor Coordination &amp; Platoon Dispersion",
-                "src/decision/corridor_coordinator.py",
-                "Studio 7 elevates control from isolated intersections to multi-junction arterial corridors. It implements Robertson's recursive discrete "
-                "platoon dispersion equation to predict vehicle arrival curves at downstream junctions based on upstream departure profiles. By synchronizing "
-                "cycle lengths and calculating dynamic green-wave progression offsets, Studio 7 establishes uninterrupted two-way arterial flow corridors, "
-                "eliminating arterial stopping cascades and minimizing corridor fuel consumption.",
+                "3.7 Studio 07: Corridor Coordination",
+                "app/studios/7_Corridor_Coordination.py, src/decision/corridor_coordinator.py, src/sumo/corridor_network.py",
+                f"Studio 07 coordinates a three-junction arterial on a common {cor['cycle_s']:.0f} s cycle with green-wave offsets. "
+                f"The measured SUMO results for this corridor are: progressed-direction travel time {-cor['travel_time_reduction_pct']:+.1f}% and stops "
+                f"{-cor['stops_reduction_pct']:+.1f}% versus simultaneous offsets at v/c {cor['design_v_over_c']:.2f}, and travel time "
+                f"{-cor['oversaturated_travel_time_reduction_pct']:+.1f}% under oversaturated demand (v/c {cor['oversaturated_v_over_c']:.2f}), "
+                f"{cor['n_seeds']} paired seeds.",
             ),
         ]
 
@@ -787,174 +796,175 @@ class NonToyDefenseDocGenerator:
 
     def _add_chapter_4_mathematical_proofs(self) -> None:
         """Chapter 4: Mathematical Derivations & Safety Proofs."""
-        self.story.append(Paragraph("Chapter 4: Mathematical Formulations &amp; Safety Proofs", self.styles["AcademicH1"]))
+        f = self.f
+        clr = f["clr"]
+        rob = f["robertson"]
+        self.story.append(Paragraph("Chapter 4: Mathematical Formulations &amp; Safety Derivations", self.styles["AcademicH1"]))
         self.story.append(
             HRFlowable(width="100%", thickness=0.8, color=colors.HexColor("#000000"), spaceBefore=2, spaceAfter=8)
         )
 
         intro = (
-            "This chapter presents the rigorous mathematical derivations proving that OptiFlow's algorithmic modules are rooted in "
-            "transportation physics, projective geometry, and optimal control theory."
+            "This chapter presents the mathematics behind OptiFlow's main modules, stated in the form the code implements, "
+            "drawing on projective geometry, state estimation, traffic flow theory and policy optimisation."
         )
         self.story.append(Paragraph(intro, self.styles["AcademicBody"]))
 
-        # Proof 1
-        p1_title = "4.1 Mathematical Proof 1: Projective Metric Homography via DLT SVD"
+        # Formulation 1
+        p1_title = "4.1 Formulation 1: Four-Point Planar Homography and Kalman Speed Estimation"
         p1_text = (
-            "<b>Objective:</b> Prove how image plane coordinates [<i>u, v, 1</i>]<sup><i>T</i></sup> map to physical Euclidean metric coordinates "
-            "[<i>X, Y, 1</i>]<sup><i>T</i></sup> on the roadway surface.<br/>"
-            "<b>Formulation:</b> The projective planar transformation is expressed as:<br/>"
-            "&nbsp;&nbsp;&nbsp;&nbsp;<i>s</i> [<i>u, v, 1</i>]<sup><i>T</i></sup> = <b>H</b> [<i>X, Y, 1</i>]<sup><i>T</i></sup><br/>"
-            "where <b>H</b> is a 3&times;3 homography matrix with 8 degrees of freedom. For each surveyor calibration ground marker <i>i</i> "
-            "(where <i>i</i> &isin; {1, 2, 3, 4}), we establish two linearly independent constraint equations:<br/>"
-            "&nbsp;&nbsp;&nbsp;&nbsp;<i>u<sub>i</sub></i> (<i>h</i><sub>31</sub> <i>X<sub>i</sub></i> + <i>h</i><sub>32</sub> <i>Y<sub>i</sub></i> + <i>h</i><sub>33</sub>) - "
-            "(<i>h</i><sub>11</sub> <i>X<sub>i</sub></i> + <i>h</i><sub>12</sub> <i>Y<sub>i</sub></i> + <i>h</i><sub>13</sub>) = 0<br/>"
-            "&nbsp;&nbsp;&nbsp;&nbsp;<i>v<sub>i</sub></i> (<i>h</i><sub>31</sub> <i>X<sub>i</sub></i> + <i>h</i><sub>32</sub> <i>Y<sub>i</sub></i> + <i>h</i><sub>33</sub>) - "
-            "(<i>h</i><sub>21</sub> <i>X<sub>i</sub></i> + <i>h</i><sub>22</sub> <i>Y<sub>i</sub></i> + <i>h</i><sub>23</sub>) = 0<br/>"
-            "Stacking equations for all 4 markers yields a homogeneous linear system <b>A h</b> = <b>0</b>, where <b>A</b> &isin; &real;<sup>8&times;9</sup>. "
-            "To solve for <b>h</b> under measurement noise, we compute the Singular Value Decomposition (SVD):<br/>"
-            "&nbsp;&nbsp;&nbsp;&nbsp;<b>A</b> = <b>U &Sigma; V</b><sup><i>T</i></sup><br/>"
-            "The optimal homography vector <b>h</b><sup>*</sup> minimizing algebraic error ||<b>A h</b>|| subject to ||<b>h</b>|| = 1 corresponds identically "
-            "to the right-singular vector associated with the minimal singular value (the 9th column of <b>V</b>). The matrix is normalized by setting "
-            "<b>H</b> = <b>H</b> / <i>h</i><sub>33</sub>. Metric ground coordinates are retrieved via the inverse transformation [<i>X, Y, 1</i>]<sup><i>T</i></sup> = "
-            "<b>H</b><sup>-1</sup> [<i>u, v, 1</i>]<sup><i>T</i></sup>. This eliminates all perspective foreshortening distortion."
+            "<b>Objective:</b> Map image coordinates [<i>u, v, 1</i>]<sup><i>T</i></sup> to road-plane coordinates "
+            "[<i>X, Y, 1</i>]<sup><i>T</i></sup> in metres, then estimate speed in metres per second.<br/>"
+            "<b>Homography:</b> For points on a plane, the mapping is projective:<br/>"
+            "&nbsp;&nbsp;&nbsp;&nbsp;<i>s</i> [<i>X, Y, 1</i>]<sup><i>T</i></sup> = <b>H</b> [<i>u, v, 1</i>]<sup><i>T</i></sup><br/>"
+            "where <b>H</b> is 3&times;3 with 8 degrees of freedom (fixing <i>h</i><sub>33</sub> = 1). Each correspondence <i>i</i> gives two "
+            "linear equations:<br/>"
+            "&nbsp;&nbsp;&nbsp;&nbsp;<i>X<sub>i</sub></i> (<i>h</i><sub>31</sub> <i>u<sub>i</sub></i> + <i>h</i><sub>32</sub> <i>v<sub>i</sub></i> + 1) = "
+            "<i>h</i><sub>11</sub> <i>u<sub>i</sub></i> + <i>h</i><sub>12</sub> <i>v<sub>i</sub></i> + <i>h</i><sub>13</sub><br/>"
+            "&nbsp;&nbsp;&nbsp;&nbsp;<i>Y<sub>i</sub></i> (<i>h</i><sub>31</sub> <i>u<sub>i</sub></i> + <i>h</i><sub>32</sub> <i>v<sub>i</sub></i> + 1) = "
+            "<i>h</i><sub>21</sub> <i>u<sub>i</sub></i> + <i>h</i><sub>22</sub> <i>v<sub>i</sub></i> + <i>h</i><sub>23</sub><br/>"
+            "Four correspondences give exactly eight equations in eight unknowns, a square linear system that "
+            "<code>cv2.getPerspectiveTransform</code> solves directly (no over-determined fit is needed or performed). The inverse "
+            "<b>H</b><sup>-1</sup> maps ground points back to the image for overlays.<br/>"
+            "<b>Kalman filter:</b> In ground coordinates each track has state <b>x</b> = [<i>X, Y, V<sub>x</sub>, V<sub>y</sub></i>]<sup><i>T</i></sup> "
+            "with constant-velocity transition <b>F</b>(&Delta;<i>t</i>) and measurement <b>z</b> = [<i>X, Y</i>]. Process noise follows the "
+            "discrete white-noise-acceleration model, per axis <b>Q</b> = &sigma;<sub>a</sub><sup>2</sup> [[&Delta;<i>t</i><sup>4</sup>/4, "
+            "&Delta;<i>t</i><sup>3</sup>/2], [&Delta;<i>t</i><sup>3</sup>/2, &Delta;<i>t</i><sup>2</sup>]], so irregular frame intervals are handled "
+            "through &Delta;<i>t</i>. Speed is |(<i>V<sub>x</sub>, V<sub>y</sub></i>)| from the filtered state, weighted by the Kalman gain rather "
+            "than a fixed smoothing constant."
         )
         self.story.append(Paragraph(p1_title, self.styles["AcademicH2"]))
         self.story.append(Paragraph(p1_text, self.styles["AcademicBody"]))
 
-        # Proof 2
-        p2_title = "4.2 Mathematical Proof 2: Webster's Optimum Cycle &amp; Oversaturation Divergence"
+        # Formulation 2
+        p2_title = "4.2 Formulation 2: Webster's Optimum Cycle &amp; Oversaturation Divergence"
         p2_text = (
-            "<b>Objective:</b> Prove Webster's delay-minimizing cycle length derivation and demonstrate why unconstrained implementations collapse "
-            "under oversaturated traffic conditions.<br/>"
-            "<b>Formulation:</b> Webster formulated overall intersection vehicle delay <i>D</i> as a function of cycle length <i>C</i> and phase green ratio "
-            "&lambda; = <i>g/C</i>:<br/>"
-            "&nbsp;&nbsp;&nbsp;&nbsp;<i>D</i> &asymp; &sum; [ <i>C</i> (1 - &lambda;<sub><i>i</i></sub>)<sup>2</sup> / (2 (1 - &lambda;<sub><i>i</i></sub> <i>x<sub>i</sub></i>)) + "
-            "<i>x<sub>i</sub></i><sup>2</sup> / (2 <i>q<sub>i</sub></i> (1 - <i>x<sub>i</sub></i>)) ]<br/>"
-            "where <i>x<sub>i</sub></i> = <i>q<sub>i</sub></i> / (&lambda;<sub><i>i</i></sub> <i>S<sub>i</sub></i>) is degree of saturation. Differentiating aggregate delay "
-            "with respect to cycle length (&part;<i>D</i> / &part;<i>C</i> = 0) yields Webster's classic formulation:<br/>"
+            "<b>Objective:</b> State Webster's delay-minimising cycle length and show why an unbounded implementation fails "
+            "under oversaturated conditions.<br/>"
+            "<b>Formulation:</b> Webster's (1958) average delay per vehicle on an approach with green ratio &lambda; = <i>g/C</i> is:<br/>"
+            "&nbsp;&nbsp;&nbsp;&nbsp;<i>d</i> = <i>C</i> (1 - &lambda;)<sup>2</sup> / (2 (1 - &lambda; <i>x</i>)) + "
+            "<i>x</i><sup>2</sup> / (2 <i>q</i> (1 - <i>x</i>)) [ - 0.65 (<i>C</i>/<i>q</i><sup>2</sup>)<sup>1/3</sup> <i>x</i><sup>(2 + 5&lambda;)</sup> ]<br/>"
+            "where <i>x</i> = <i>q</i> / (&lambda; <i>S</i>) is the degree of saturation; the bracketed correction term is optional in the code. "
+            "Minimising total delay with respect to cycle length gives Webster's approximation:<br/>"
             "&nbsp;&nbsp;&nbsp;&nbsp;<i>C</i><sub>0</sub> = (1.5 <i>L</i> + 5) / (1 - <i>Y</i>)<br/>"
-            "where <i>L</i> is total lost time per cycle and <i>Y</i> = &sum; <i>y<sub>i</sub></i> is the sum of critical phase flow ratios. "
-            "<br/><b>Proof of Divergence:</b> Examine the limit behavior of <i>C</i><sub>0</sub> as traffic demand approaches physical road capacity:<br/>"
-            "&nbsp;&nbsp;&nbsp;&nbsp;lim<sub><i>Y &rarr; 1.0</i><sup>-</sup></sub> <i>C</i><sub>0</sub> = lim<sub><i>Y &rarr; 1.0</i><sup>-</sup></sub> "
-            "(1.5 <i>L</i> + 5) / (1 - <i>Y</i>) = +&infin;<br/>"
-            "As critical volume approaches capacity, Webster's formula commands infinite cycle length. A naive controller attempting to execute this "
-            "locks the intersection in an endless phase, overflowing exit links and inducing total gridlock. This mathematically proves the absolute "
-            "necessity of OptiFlow's <b>Dual-Regime Controller</b>, which caps <i>C</i> at <i>C</i><sub>max</sub> and transitions to Regime II saturation gating."
+            "where <i>L</i> is total lost time per cycle and <i>Y</i> = &sum; <i>y<sub>i</sub></i> is the sum of critical flow ratios.<br/>"
+            "<b>Divergence:</b><br/>"
+            "&nbsp;&nbsp;&nbsp;&nbsp;lim<sub><i>Y &rarr; 1.0</i><sup>-</sup></sub> (1.5 <i>L</i> + 5) / (1 - <i>Y</i>) = +&infin;<br/>"
+            "As demand approaches capacity, the formula asks for an unbounded cycle, and for <i>Y</i> &ge; 1 it has no meaningful value. "
+            f"This is why OptiFlow clamps the cycle to [{f['min_cycle']:.0f}, {f['max_cycle']:.0f}] s and switches regime at "
+            f"<i>Y</i> = {f['regime1']:.2f} and <i>Y</i> = {f['regime2']:.2f} (Chapter 2, Pillar 6)."
         )
         self.story.append(Paragraph(p2_title, self.styles["AcademicH2"]))
         self.story.append(Paragraph(p2_text, self.styles["AcademicBody"]))
 
-        # Proof 3
-        p3_title = "4.3 Mathematical Proof 3: ITE Kinematic Dilemma Zone Elimination"
+        # Formulation 3
+        p3_title = "4.3 Formulation 3: ITE Clearance Intervals and the Type II Dilemma Zone"
         p3_text = (
-            "<b>Objective:</b> Derive the mathematical conditions governing Type II Dilemma Zones and prove that OptiFlow's dynamic clearance intervals "
-            "guarantee safe stopping or clearance.<br/>"
-            "<b>Formulation:</b> Consider a vehicle approaching a signalized intersection at design speed <i>v</i><sub>0</sub> on an approach grade <i>G</i>. "
-            "Let <i>t<sub>r</sub></i> be driver perception-reaction time and <i>a</i> be maximum comfortable deceleration rate. The minimum stopping distance "
-            "<i>X<sub>s</sub></i> required to bring the vehicle safely to rest before the stop-bar is:<br/>"
-            "&nbsp;&nbsp;&nbsp;&nbsp;<i>X<sub>s</sub></i> = <i>v</i><sub>0</sub> <i>t<sub>r</sub></i> + <i>v</i><sub>0</sub><sup>2</sup> / (2 (<i>a</i> + <i>g G</i>))<br/>"
-            "Concurrently, if the yellow interval duration is <i>y</i>, the maximum distance <i>X<sub>c</sub></i> from which the vehicle can clear the intersection "
-            "(traveling a distance equal to <i>X<sub>c</sub></i> plus intersection width <i>w</i> plus vehicle length <i>L</i>) before the onset of red is:<br/>"
-            "&nbsp;&nbsp;&nbsp;&nbsp;<i>X<sub>c</sub></i> = <i>v</i><sub>0</sub> <i>y</i> - (<i>w</i> + <i>L</i>)<br/>"
-            "<b>The Dilemma Condition:</b> If <i>X<sub>s</sub></i> &gt; <i>X<sub>c</sub></i>, a driver located between <i>X<sub>c</sub></i> and <i>X<sub>s</sub></i> "
-            "can neither stop comfortably before the stop-line nor clear the conflict zone before red. This spatial gap &Delta;<i>X</i> = <i>X<sub>s</sub></i> - <i>X<sub>c</sub></i> "
-            "constitutes a Type II Dilemma Zone. To guarantee &Delta;<i>X</i> &le; 0 (elimination of dilemma zone), setting <i>X<sub>s</sub></i> = <i>X<sub>c</sub></i> yields:<br/>"
-            "&nbsp;&nbsp;&nbsp;&nbsp;<i>v</i><sub>0</sub> <i>t<sub>r</sub></i> + <i>v</i><sub>0</sub><sup>2</sup> / (2 (<i>a</i> + <i>g G</i>)) = <i>v</i><sub>0</sub> <i>y</i> - (<i>w</i> + <i>L</i>)<br/>"
-            "Solving for yellow interval <i>y</i> and separating clearing time into All-Red clearance interval <i>r</i> yields the ITE standards enforced by OptiFlow:<br/>"
-            "&nbsp;&nbsp;&nbsp;&nbsp;<i>y</i> = <i>t<sub>r</sub></i> + <i>v</i><sub>0</sub> / (2 (<i>a</i> + <i>g G</i>)) &nbsp;&nbsp;&nbsp;&nbsp;and&nbsp;&nbsp;&nbsp;&nbsp; "
-            "<i>r</i> = (<i>w</i> + <i>L</i>) / <i>v</i><sub>0</sub><br/>"
-            "OptiFlow continuously computes these exact intervals prior to terminating any green phase, proving zero dilemma zone formation."
+            "<b>Objective:</b> Show the conditions behind Type II dilemma zones and how the ITE clearance intervals are sized against them.<br/>"
+            "<b>Formulation:</b> A vehicle approaches at speed <i>v</i> on grade <i>G</i>, with perception-reaction time <i>t<sub>r</sub></i> "
+            "and comfortable deceleration <i>a</i>. Its stopping distance is:<br/>"
+            "&nbsp;&nbsp;&nbsp;&nbsp;<i>X<sub>s</sub></i> = <i>v t<sub>r</sub></i> + <i>v</i><sup>2</sup> / (2<i>a</i> + 2<i>gG</i>)<br/>"
+            "A driver who keeps going at <i>v</i> through a yellow of length <i>y</i> can be up to <i>X<sub>c</sub></i> = <i>v y</i> from the stop "
+            "line at yellow onset and still reach it before red. If <i>X<sub>s</sub></i> &gt; <i>X<sub>c</sub></i>, drivers between the two "
+            "distances can neither stop comfortably nor reach the stop line in time: a Type II dilemma zone. Setting <i>X<sub>c</sub></i> = "
+            "<i>X<sub>s</sub></i> gives the ITE yellow change interval, and an all-red interval then covers the time to cross the conflict area:<br/>"
+            "&nbsp;&nbsp;&nbsp;&nbsp;<i>y</i> = <i>t<sub>r</sub></i> + <i>v</i> / (2<i>a</i> + 2<i>gG</i>) &nbsp;&nbsp;&nbsp;&nbsp;and&nbsp;&nbsp;&nbsp;&nbsp; "
+            "<i>r</i> = (<i>W</i> + <i>L</i>) / <i>v</i><br/>"
+            f"With the code's design values (<i>t<sub>r</sub></i> = {f['reaction_s']:.1f} s, <i>a</i> = {f['decel']:.2f} m/s<sup>2</sup>, "
+            f"<i>G</i> = 0, <i>L</i> = {f['veh_len']:.1f} m) this gives <i>y</i> = {clr['yellow_s']:.2f} s at {f['design_speed']:.0f} km/h and "
+            f"<i>r</i> = {clr['all_red_s']:.2f} s for <i>W</i> = {f['crossing_m']:.0f} m. Yellow is bounded below at {f['min_yellow']:.0f} s. "
+            "Under these model assumptions the interval removes the dilemma zone for a driver at the design speed; it cannot cover drivers "
+            "who exceed that speed, which is why the actuator also extends green for fast approaching vehicles, within max green."
         )
         self.story.append(Paragraph(p3_title, self.styles["AcademicH2"]))
         self.story.append(Paragraph(p3_text, self.styles["AcademicBody"]))
 
-        # Proof 4
-        p4_title = "4.4 Mathematical Proof 4: Robertson's Recursive Arterial Platoon Dispersion"
+        # Formulation 4
+        p4_title = "4.4 Formulation 4: Robertson's Platoon Dispersion and Green-Wave Offsets"
         p4_text = (
-            "<b>Objective:</b> Model the downstream propagation and spreading of vehicle platoons along an arterial link between two coordinated intersections.<br/>"
-            "<b>Formulation:</b> When an upstream intersection discharges a vehicle platoon, individual driver speed variance causes the platoon to disperse "
-            "as it travels downstream. Robertson established the recursive discrete formulation governing downstream arrival flow <i>q</i><sub><i>t</i>+&tau;</sub><sup>down</sup> "
-            "in discrete time interval <i>t</i>:<br/>"
-            "&nbsp;&nbsp;&nbsp;&nbsp;<i>q</i><sub><i>t</i>+&tau;</sub><sup>down</sup> = <i>F</i> &middot; <i>q<sub>t</sub></i><sup>up</sup> + "
-            "(1 - <i>F</i>) &middot; <i>q</i><sub><i>t</i>+&tau;-1</sub><sup>down</sup><br/>"
-            "where &tau; = 0.8 &middot; <i>T</i><sub>travel</sub> is minimum link travel time, and <i>F</i> is the dimensionless platoon dispersion factor:<br/>"
-            "&nbsp;&nbsp;&nbsp;&nbsp;<i>F</i> = 1 / (1 + &alpha; &middot; &beta; &middot; <i>T</i><sub>travel</sub>)<br/>"
-            "Empirical calibration in urban arterial traffic defines link tuning parameter &alpha; &asymp; 0.50 and driver friction factor &beta; &asymp; 0.80. "
-            "OptiFlow computes downstream arrival profiles via this recurrence relation, determining optimal arterial progression offsets to ensure "
-            "downstream green intervals open precisely as the leading edge of the platoon arrives."
+            "<b>Objective:</b> Model how a platoon spreads between two coordinated junctions, and set offsets so platoons meet green.<br/>"
+            "<b>Formulation:</b> Robertson's recursive model gives the downstream arrival flow in 1 s steps:<br/>"
+            "&nbsp;&nbsp;&nbsp;&nbsp;<i>q</i><sup>down</sup>(<i>t</i>) = <i>F</i> &middot; <i>q</i><sup>up</sup>(<i>t</i> - <i>T</i>&prime;) + "
+            "(1 - <i>F</i>) &middot; <i>q</i><sup>down</sup>(<i>t</i> - 1)<br/>"
+            "with <i>T</i>&prime; = &beta; <i>T</i> and the smoothing factor:<br/>"
+            "&nbsp;&nbsp;&nbsp;&nbsp;<i>F</i> = 1 / (1 + &alpha; &beta; <i>T</i>)<br/>"
+            f"where <i>T</i> is the link travel time. The code uses the commonly cited defaults &alpha; = {rob.alpha:.2f} and "
+            f"&beta; = {rob.beta:.2f}. Offsets are set as &theta;<sub><i>j</i></sub> = (<i>d<sub>j</sub></i> / <i>v</i>) mod <i>C</i>, and the "
+            "coordinator reports progression bandwidth and the predicted share of arrivals on green. The measured effect of these offsets "
+            "is given in Chapter 2, Pillar 10."
         )
         self.story.append(Paragraph(p4_title, self.styles["AcademicH2"]))
         self.story.append(Paragraph(p4_text, self.styles["AcademicBody"]))
 
-        # Proof 5
-        p5_title = "4.5 Mathematical Proof 5: PPO Clipped Surrogate Stability Guarantee"
+        # Formulation 5
+        p5_title = "4.5 Formulation 5: PPO Clipped Surrogate Objective"
         p5_text = (
-            "<b>Objective:</b> Prove how OptiFlow's Deep Reinforcement Learning module avoids policy collapse during continuous online adaptation.<br/>"
-            "<b>Formulation:</b> Standard policy gradient methods compute updates based on probability ratio <i>r<sub>t</sub></i>(&theta;) = "
-            "&pi;<sub>&theta;</sub>(<i>a<sub>t</sub></i> | <i>s<sub>t</sub></i>) / &pi;<sub>&theta;<sub>old</sub></sub>(<i>a<sub>t</sub></i> | <i>s<sub>t</sub></i>). "
-            "In non-stationary traffic environments with sudden demand surges, standard policy gradients take excessively large policy updates, causing "
-            "catastrophic forgetting and destructive signal actions. OptiFlow implements the PPO Clipped Surrogate Objective:<br/>"
+            "<b>Objective:</b> Explain how PPO limits the size of each policy update during training.<br/>"
+            "<b>Formulation:</b> With probability ratio <i>r<sub>t</sub></i>(&theta;) = "
+            "&pi;<sub>&theta;</sub>(<i>a<sub>t</sub></i> | <i>s<sub>t</sub></i>) / &pi;<sub>&theta;<sub>old</sub></sub>(<i>a<sub>t</sub></i> | <i>s<sub>t</sub></i>), "
+            "PPO maximises the clipped surrogate:<br/>"
             "&nbsp;&nbsp;&nbsp;&nbsp;<i>L</i><sup>CLIP</sup>(&theta;) = &Ecirc;<sub><i>t</i></sub> [ min( <i>r<sub>t</sub></i>(&theta;) &Acirc;<sub><i>t</i></sub>, "
             "clip(<i>r<sub>t</sub></i>(&theta;), 1 - &epsilon;, 1 + &epsilon;) &Acirc;<sub><i>t</i></sub> ) ]<br/>"
-            "where &epsilon; = 0.20 and &Acirc;<sub><i>t</i></sub> is the Generalized Advantage Estimator (GAE). By taking the minimum between the unclipped "
-            "and clipped objective, PPO establishes a pessimistic lower bound on policy improvement. Updates that shift policy ratio outside [0.80, 1.20] "
-            "have zero gradient, mathematically preventing policy destabilization during live traffic control."
+            f"where &epsilon; = {f['clip']:.2f} in <code>src/rl/train.py</code> and &Acirc;<sub><i>t</i></sub> is the Generalized Advantage "
+            f"Estimate (&lambda; = {f['gae']:.2f}). Taking the minimum gives a pessimistic objective, and ratios outside [1 - &epsilon;, 1 + &epsilon;] "
+            "contribute no further gradient, which keeps individual updates small. This stabilises training; it does not guarantee that the "
+            "learned policy outperforms a baseline, which can only be established by evaluation (Chapter 3, Studio 04)."
         )
         self.story.append(Paragraph(p5_title, self.styles["AcademicH2"]))
         self.story.append(Paragraph(p5_text, self.styles["AcademicBody"]))
 
     def _add_chapter_5_production_software_rigor(self) -> None:
-        """Chapter 5: Production Software Rigor, Telemetry & Real-World Edge Cases."""
-        self.story.append(Paragraph("Chapter 5: Production Software Rigor, Telemetry &amp; Edge Cases", self.styles["AcademicH1"]))
+        """Chapter 5: Software Robustness & Real-World Edge Cases."""
+        f = self.f
+        self.story.append(Paragraph("Chapter 5: Software Robustness, Edge Cases &amp; Known Limitations", self.styles["AcademicH1"]))
         self.story.append(
             HRFlowable(width="100%", thickness=0.8, color=colors.HexColor("#000000"), spaceBefore=2, spaceAfter=8)
         )
 
         intro = (
-            "An industrial ITS must be resilient against the chaotic realities of physical deployment: adverse weather, camera vibrations, "
-            "network latency, and unexpected hardware failures. This chapter details OptiFlow's production software engineering safeguards."
+            "A signal control system has to keep working when inputs misbehave. This chapter lists the edge cases OptiFlow handles in code "
+            "and, just as importantly, the ones it does not yet handle."
         )
         self.story.append(Paragraph(intro, self.styles["AcademicBody"]))
 
         edge_cases = [
             (
-                "5.1 Real-World Edge Case 1: Adverse Weather, Night Glare &amp; Wet Road Reflections",
-                "<b>Hazard:</b> Headlight glare, heavy rainfall, and streetlamp reflections on wet asphalt create phantom visual bounding boxes, "
-                "tricking standard detectors into registering non-existent vehicles.<br/>"
-                "<b>OptiFlow Safeguard:</b> OptiFlow couples confidence filtering (&theta;<sub>high</sub> &ge; 0.40) with Kalman trajectory spatial-temporal "
-                "consistency checks. Stationary optical reflections lack coherent physical motion vectors and are rejected. Furthermore, the 8-state Kalman "
-                "filter's measurement covariance matrix <b>R</b> dynamically inflates uncertainty under high residual error, relying on the motion prediction model "
-                "rather than noisy visual detections.",
+                "5.1 Edge Case 1: Camera Feed Loss &amp; Lens Occlusion",
+                "<b>Hazard:</b> A dropped stream, a covered lens or a black frame leaves the adaptive controller with no valid input.<br/>"
+                f"<b>OptiFlow Safeguard:</b> The fail-safe watchdog treats each frame as a heartbeat. A gap longer than {f['fs_timeout']:.1f} s or "
+                "a frame with near-zero pixel variance moves the controller to a pre-timed fixed-cycle plan that keeps the ITE yellow and all-red "
+                f"intervals. Adaptive control resumes after {f['fs_recovery']:.1f} s of healthy frames.",
             ),
             (
-                "5.2 Real-World Edge Case 2: Camera Vibration &amp; Pole Tilt Induced by High Winds",
-                "<b>Hazard:</b> Severe wind gusts induce mechanical oscillations in camera mounting arms, causing static IPM homography matrices to drift by 5 to 15%.<br/>"
-                "<b>OptiFlow Safeguard:</b> OptiFlow integrates an automated Homography Drift Compensator. Using background feature anchor points (curb corners, "
-                "mast-arm edges) tracked via sparse Lucas-Kanade optical flow, it computes inter-frame affine transformation matrices, continuously stabilizing the "
-                "coordinate transformation before metric IPM projection.",
+                "5.2 Edge Case 2: Detector Noise &amp; Track Jitter",
+                "<b>Hazard:</b> Bounding boxes jitter from frame to frame, so raw position differences give noisy speeds and spurious "
+                "halted/flowing transitions.<br/>"
+                "<b>OptiFlow Safeguard:</b> Speeds come from the ground-plane Kalman filter, which weights each measurement against its model "
+                "prediction. Motion states use a speed band (halted below "
+                f"{f['halted_kmh']:.0f} km/h, flowing at or above {f['flowing_kmh']:.0f} km/h) plus a {f['halt_hold_s']:.1f} s hold before a "
+                "vehicle is declared halted, which prevents rapid state flipping.",
             ),
             (
-                "5.3 Real-World Edge Case 3: Emergency Vehicle Preemption (EVP Priority Corridors)",
-                "<b>Hazard:</b> Emergency vehicles (ambulances, fire engines, police cruisers) must be granted immediate passage without violating safety interlocks.<br/>"
-                "<b>OptiFlow Safeguard:</b> OptiFlow's NEMA dual-ring controller features an asynchronous Emergency Preemption Interrupt Service Routine. "
-                "Upon optical or DSRC detection of an emergency vehicle, the controller bypasses normal Webster optimization, truncates non-conflicting green phases "
-                "using standard ITE yellow/all-red clearance intervals, and commands a protected priority green band along the emergency approach while holding all conflicting "
-                "phases in red.",
+                "5.3 Edge Case 3: Emergency Vehicle Preemption",
+                "<b>Hazard:</b> Emergency vehicles need priority without bypassing safety interlocks.<br/>"
+                "<b>OptiFlow Safeguard:</b> The preemption module recognises emergency classes from detector labels and requests a priority phase "
+                "through the NEMA controller. The transition uses each phase's configured yellow and all-red, and yellow is never shortened below "
+                f"{f['min_yellow']:.0f} s. <b>Limitation:</b> the fine-tuned detector's seven classes do not include emergency vehicles, so in the "
+                "current build preemption must be triggered by a labelled input or manually.",
             ),
             (
-                "5.4 Real-World Edge Case 4: Complete RTSP Network Loss &amp; Sensor Fallback",
-                "<b>Hazard:</b> Fiber cuts, PoE switch failures, or network bandwidth saturation severing live video streams to the edge processor.<br/>"
-                "<b>OptiFlow Safeguard:</b> The video stream ingestion pipeline monitors frame arrival intervals. If packet loss persists for &gt; 3.0 seconds, "
-                "the controller triggers Graceful Sensor Degradation. Rather than halting, the system automatically falls back to an embedded Time-of-Day (TOD) "
-                "historical lookup timing plan calibrated from past observations, logging a high-priority telemetry fault to the municipal operations center.",
+                "5.4 Edge Case 4: Unreliable Network Streams",
+                "<b>Hazard:</b> RTSP streams stall or reconnect, and blocking capture calls can freeze the control loop.<br/>"
+                "<b>OptiFlow Safeguard:</b> Frames are read on a background thread (<code>ThreadedFrameReader</code>) that exposes the latest frame "
+                "and stream health telemetry, so the control loop never blocks on capture. If frames stop arriving, the watchdog of Edge Case 1 takes over.",
             ),
             (
-                "5.5 Real-World Edge Case 5: Pedestrian &amp; Micro-Mobility Crosswalk Clearance",
-                "<b>Hazard:</b> Vulnerable road users (pedestrians, wheelchairs) walking across multi-lane approaches at slow speeds (<i>v</i> &asymp; 1.0 m/s).<br/>"
-                "<b>OptiFlow Safeguard:</b> OptiFlow allocates dedicated NEMA pedestrian phases (Walk, Flashing Don't Walk, Solid Don't Walk). Flashing Don't Walk "
-                "clearance intervals are calculated strictly using curb-to-curb crossing distances divided by standard walking speed <i>v</i><sub>walk</sub> = 1.07 m/s (MUTCD Section 4E.06), "
-                "preventing vehicular phase initiation while pedestrian clearance is active.",
+                "5.5 Known Limitations",
+                "OptiFlow does <b>not</b> currently implement: pedestrian phases or pedestrian clearance timing; compensation for camera "
+                "vibration or homography drift (the IPM is static); weather-specific detection handling; or an interactive IPM calibration "
+                "interface in Studio 01. Literature PCU factors are not verified against the IRC:106 text, and end-to-end latency on embedded "
+                "hardware has not been measured. The system has been validated on a held-out image test split and in SUMO microsimulation only; "
+                "it has not been deployed or validated at a real intersection.",
             ),
         ]
 
@@ -968,190 +978,184 @@ class NonToyDefenseDocGenerator:
 
         # Testing & Software Quality
         self.story.append(Spacer(1, 6))
-        self.story.append(Paragraph("5.6 Software Engineering Quality Assurance &amp; Verification Suite", self.styles["AcademicH2"]))
+        self.story.append(Paragraph("5.6 Software Engineering Quality Assurance &amp; Verification", self.styles["AcademicH2"]))
         p_test = (
-            "OptiFlow ITS is engineered under rigorous continuous integration and testing protocols. The codebase contains an automated "
-            "test suite comprising <b>164 unit, integration, and regression tests</b> executed via <code>pytest</code>, achieving 100% pass rate. "
-            "The testing matrix spans: (1) IPM homography numerical precision and SVD matrix inversion, (2) Kalman filter covariance convergence, "
-            "(3) Webster cycle optimization boundary checks, (4) HCM 2010 control delay calculation accuracy, (5) NEMA TS 2 dual-ring barrier exclusion "
-            "interlocks, (6) Hardware Watchdog timeout and MMU relay drop timing, and (7) SUMO TraCI digital twin closed-loop simulation validation. "
-            "The system maintains sub-35 ms end-to-end pipeline latency on edge hardware, enabling real-time 30 FPS multi-camera surveillance."
+            "OptiFlow has an automated <code>pytest</code> suite under <code>tests/</code>. It covers, among others: IPM homography mapping, "
+            "the ground-plane Kalman filter (including the near/far constant-speed check), kinematic queue states, ITE clearance values, "
+            "Webster cycle and delay calculations, the three-regime optimiser, actuator rule order (max-out before dilemma-zone extension), "
+            "NEMA dual-ring barrier exclusion, the fail-safe watchdog, emergency preemption, corridor coordination, and the SUMO environment "
+            "and controllers. Results quoted in the documents are not typed in by hand: they are read from "
+            "<code>reports/results_summary.json</code>, which is built from the experiment outputs."
         )
         self.story.append(Paragraph(p_test, self.styles["AcademicBody"]))
 
     def _add_chapter_6_twenty_viva_defense_matrix(self) -> None:
         """Chapter 6: 20-Question Examiner & Senior Defense Matrix."""
+        f = self.f
+        det = f["det"]
+        cnt = f["cnt"]
+        cor = f["cor"]
+        pcu = f["pcu"]
+        eff = pcu["effective_pcu"]
+        clr = f["clr"]
         self.story.append(Paragraph("Chapter 6: The 20-Question Examiner &amp; Senior Defense Matrix", self.styles["AcademicH1"]))
         self.story.append(
             HRFlowable(width="100%", thickness=0.8, color=colors.HexColor("#000000"), spaceBefore=2, spaceAfter=8)
         )
 
         intro = (
-            "This chapter provides comprehensive, scripted, authoritative answers to the twenty most challenging, confrontational, "
-            "and technical questions an academic examiner, industry evaluator, or senior engineer could pose regarding OptiFlow's architecture. "
-            "Each answer is structured to demolish the 'toy project' claim by citing governing engineering standards, mathematical equations, "
-            "and exact codebase implementations."
+            "This chapter gives prepared answers to twenty challenging questions an examiner or senior engineer could ask about OptiFlow. "
+            "Each answer points to the code that implements the claim, and to a measured result where one exists."
         )
         self.story.append(Paragraph(intro, self.styles["AcademicBody"]))
 
+        rl_lines = " ".join(f["rl_sentences"])
         viva_qas = [
             (
                 "Q1: 'Isn't this project just a simple script that counts cars with YOLO and changes the light if one side has more cars?'",
-                "A: No, that describes a trivial academic prototype that would fail in the real world within five minutes. In OptiFlow, vehicle detection "
-                "is merely the raw perception layer. A raw count cannot run a signalized junction because it suffers from perspective foreshortening, "
-                "occlusion dropouts, and fleet heterogeneity. OptiFlow implements five layers beyond detection: (1) 4-point DLT projective homography "
-                "to map pixels into real-world meters, (2) ByteTrack with an 8-state Kalman Filter to track objects through complete visual dropouts, "
-                "(3) IRC:106 Passenger Car Unit (PCU) fleet normalization, (4) Webster delay optimization combined with HCM 2010 three-term delay modeling, "
-                "and (5) NEMA TS 2 dual-ring barrier interlocks with ITE dilemma zone clearance protection and hardware watchdog failsafes.",
+                "A: No. Detection is only the perception layer. On top of it OptiFlow implements: (1) a 4-point IPM homography to measure in "
+                "metres, (2) ByteTrack identities plus a 4-state ground-plane Kalman filter for speed, (3) PCU conversion, tested against "
+                "SUMO-calibrated factors, (4) Webster timing with a three-regime guard near capacity, and (5) NEMA dual-ring barrier interlocks "
+                "with ITE clearance intervals and a fail-safe watchdog. Each layer is in its own module and is exercised by the test suite.",
             ),
             (
                 "Q2: 'Why did you use ByteTrack instead of DeepSORT or simple SORT?'",
-                "A: SORT relies solely on high-confidence detections; when heavy vehicles cause occlusion or motion blur, detection scores drop below threshold, "
-                "causing SORT to discard tracks and fragment vehicle identities. DeepSORT solves this using a deep Re-Identification (Re-ID) CNN feature extractor, "
-                "but this adds 40 to 50 milliseconds of latency per frame on edge hardware, making 30 FPS multi-camera processing impossible. ByteTrack operates "
-                "with sub-3ms latency because it eliminates the Re-ID CNN; instead, it uses a two-tier association strategy where low-confidence detections "
-                "(&theta;<sub>low</sub> = 0.10) are matched against predicted Kalman filter tracks using spatial-temporal motion continuity. This recovers occluded "
-                "vehicles without computational overhead.",
+                "A: SORT only associates high-confidence detections, so tracks fragment when a vehicle is partly occluded and its score drops. "
+                "DeepSORT adds a re-identification CNN, which costs an extra network pass per frame. ByteTrack keeps the motion-only design but "
+                "adds a second association stage for low-score detections, recovering many occluded vehicles without a re-ID network. It is "
+                "available directly in Ultralytics, which kept the pipeline simple.",
             ),
             (
-                "Q3: 'How do you accurately measure vehicle speeds in km/h from a single angled surveillance camera without LiDAR or radar?'",
-                "A: We solve the planar projective homography via Direct Linear Transformation (DLT) in <code>src/analysis/ipm.py</code>. By identifying four "
-                "surveyor-measured control points on the roadway (e.g., lane line dash markings of known spacing), we formulate the homogeneous linear system "
-                "<b>A h</b> = <b>0</b> and solve for the 3&times;3 homography matrix <b>H</b> via Singular Value Decomposition (SVD). This maps any 2D image coordinate "
-                "(<i>u, v</i>) onto the metric ground plane (<i>X, Y</i>) in physical meters. Speed is then calculated as the first-order backward difference "
-                "<i>v</i> = &Delta;<i>d</i><sub>metric</sub> / &Delta;<i>t</i> over the Kalman-smoothed state trajectory, achieving &plusmn;1.5 km/h accuracy.",
+                "Q3: 'How do you measure vehicle speeds in km/h from a single angled camera without LiDAR or radar?'",
+                "A: The ground-contact point of each box is mapped to road coordinates in metres with a 4-point homography from "
+                "<code>cv2.getPerspectiveTransform</code> (<code>src/analysis/ipm.py</code>). A 4-state constant-velocity Kalman filter "
+                "(<code>src/analysis/kalman.py</code>) then estimates position and velocity in metres per second, with the real frame interval "
+                "as &Delta;<i>t</i>. A unit test confirms that a vehicle at constant speed reads the same speed near and far from the camera. "
+                "Absolute accuracy depends on the four calibration points; without a surveyed calibration Studio 01's km/h values "
+                "are approximate. We have not measured speed accuracy against radar.",
             ),
             (
-                "Q4: 'Why can't you just count the number of bounding boxes inside a designated lane polygon to determine queue length?'",
-                "A: Because a spatial polygon cannot distinguish between a vehicle stopped in a stationary queue and a vehicle traveling freely at 60 km/h "
-                "through an active green light. If you count moving vehicles as 'queue demand', the algorithm falsely perceives high demand and indefinitely "
-                "extends the green phase, starving conflicting approaches. In <code>src/analysis/kinematics.py</code>, OptiFlow applies Kinematic Velocity "
-                "Decomposition: an object is only classified into the queue if its metric velocity falls below <i>v</i><sub>crit</sub> &le; 1.39 m/s (5 km/h) "
-                "for at least three consecutive frames within the approach zone.",
+                "Q4: 'Why can't you just count the number of bounding boxes inside a lane polygon to determine queue length?'",
+                "A: A polygon cannot tell a stopped vehicle from one passing through on green. Counting moving vehicles as queue inflates demand "
+                "and extends green for traffic that does not need it. In <code>src/analysis/kinematics.py</code> a vehicle only joins the queue "
+                f"when its filtered speed stays below {f['halted_kmh']:.0f} km/h for at least {f['halt_hold_s']:.1f} s.",
             ),
             (
                 "Q5: 'Why do you need Passenger Car Units (PCU)? Why not just count every vehicle as 1 unit?'",
-                "A: In traffic civil engineering (HCM 2010 / IRC:106), road capacity is defined by headway consumption and physical space, not unit count. "
-                "A multi-axle truck consumes roughly 3.0 times the space of a car and requires 4.0 seconds of starting headway due to slow acceleration. "
-                "A motorcycle consumes 0.5 PCU because two-wheelers filter between lanes and discharge simultaneously. If an intersection has 10 motorcycles "
-                "on Northbound and 10 semi-trucks on Eastbound, a raw counter treats both as '10 units' and allocates equal green time (e.g., 20 seconds). "
-                "The motorcycles clear in 6 seconds (wasting 14 seconds of green), while only 3 trucks clear, creating massive spillback on Eastbound. PCU "
-                "normalization is mandatory for balanced signal split calculation.",
+                "A: Because different vehicle types use different amounts of green time. But our own experiment shows the factors matter: "
+                f"with the literature factors from <code>src/config.py</code>, the Webster plan in SUMO gave "
+                f"{pcu['literature_vs_naive_pct']:+.1f}% delay compared with naive counting, while factors calibrated from SUMO discharge "
+                f"headways (bus about {eff['bus']:.2f}, truck about {eff['truck']:.2f}, motorcycle about {eff['motorcycle']:.2f}) gave "
+                f"{pcu['calibrated_vs_naive_pct']:+.1f}%. So PCU weighting is not automatically better; it has to be calibrated to local discharge.",
             ),
             (
                 "Q6: 'Why does Webster's equation fail during peak traffic hours, and how does your system handle it?'",
-                "A: Webster's formula calculates optimal cycle length as <i>C</i><sub>0</sub> = (1.5<i>L</i> + 5) / (1 - <i>Y</i>), where <i>Y</i> is the sum "
-                "of critical phase flow ratios. As traffic approaches intersection capacity (<i>Y &rarr; 1.0</i>), the denominator (1 - <i>Y</i>) approaches zero, "
-                "causing <i>C</i><sub>0</sub> to diverge toward infinity. A naive implementation attempts to execute 300-second cycles, which paralyzes the intersection "
-                "and causes corridor spillback. OptiFlow implements an automated Dual-Regime Controller with hysteresis (<code>src/decision/dual_regime.py</code>): "
-                "when <i>Y</i> &ge; 0.85 or queue fill ratio &ge; 0.80, the system automatically abandons Webster delay minimization and switches to Regime II "
-                "(Capacity-Maximization Gating), capping the cycle at <i>C</i><sub>max</sub> and executing minimum-headway saturation flushes.",
+                "A: <i>C</i><sub>0</sub> = (1.5<i>L</i> + 5) / (1 - <i>Y</i>) diverges as <i>Y</i> &rarr; 1.0 and is meaningless at or above 1. "
+                f"OptiFlow (<code>src/decision/dual_regime.py</code>) uses Webster only for <i>Y</i> &lt; {f['regime1']:.2f}; between "
+                f"{f['regime1']:.2f} and {f['regime2']:.2f} it uses a stretched, bounded cycle with greens proportional to flow ratios; at "
+                f"<i>Y</i> &ge; {f['regime2']:.2f} it locks the cycle to {f['max_cycle']:.0f} s, meters non-bottleneck phases, and gives the "
+                "remaining green to the bottleneck approach.",
             ),
             (
                 "Q7: 'What is a Type II Dilemma Zone, and why does your project need to solve it?'",
-                "A: A Type II Dilemma Zone is a physical road segment upstream of an intersection where a driver traveling at the speed limit can neither stop "
-                "comfortably before the stop-bar (stopping distance <i>X<sub>s</sub></i>) nor clear the intersection before the signal turns red (clearing distance "
-                "<i>X<sub>c</sub></i>). If <i>X<sub>s</sub> &gt; X<sub>c</sub></i>, the driver is trapped: braking causes a rear-end collision or stop-bar overrun, "
-                "while proceeding causes a broadside T-bone crash. In <code>src/decision/actuator.py</code>, OptiFlow calculates the dynamic ITE yellow interval "
-                "<i>y</i> = <i>t<sub>r</sub></i> + <i>v</i><sub>0</sub> / (2<i>a</i> + 2<i>gG</i>) and all-red clearance interval <i>r</i> = (<i>w</i> + <i>L</i>) / <i>v</i><sub>0</sub> "
-                "prior to phase termination, physically eliminating the dilemma zone.",
+                "A: It is the stretch of approach where a driver at the design speed can neither stop comfortably nor reach the stop line before "
+                "red. In <code>src/decision/clearance.py</code> OptiFlow sizes the yellow with the ITE formula <i>y</i> = <i>t<sub>r</sub></i> + "
+                f"<i>v</i> / (2<i>a</i> + 2<i>gG</i>), {clr['yellow_s']:.2f} s at {f['design_speed']:.0f} km/h, and the all-red with "
+                f"<i>r</i> = (<i>W</i> + <i>L</i>) / <i>v</i>, {clr['all_red_s']:.2f} s for a {f['crossing_m']:.0f} m crossing. The actuator also "
+                "extends green for a fast approaching vehicle, but only after the max-out check.",
             ),
             (
-                "Q8: 'Why did you implement NEMA TS 2 Dual-Ring concurrency instead of a standard 4-stage sequential state machine?'",
-                "A: A sequential four-stage controller (Phase A &rarr; Phase B &rarr; Phase C &rarr; Phase D) forces non-conflicting movements into rigid, serialized blocks. "
-                "For example, it cannot run a protected Northbound left-turn and Southbound through movement concurrently without blocking East-West traffic. If left-turn "
-                "demand clears early, a sequential controller wastes green time idling. NEMA TS 2 Dual-Ring concurrency (<code>src/decision/nema_dual_ring.py</code>) "
-                "executes two independent rings (Phases 1-4 in Ring 1, Phases 5-8 in Ring 2) separated by safety barriers. Non-conflicting phases run concurrently, "
-                "increasing intersection throughput by up to 40% while mathematically guaranteeing barrier safety.",
+                "Q8: 'Why did you implement NEMA dual-ring concurrency instead of a standard 4-stage sequential state machine?'",
+                "A: A sequential controller forces compatible movements into separate stages, for example it cannot run a protected left turn "
+                "with the compatible through movement, and it cannot let one ring advance when its movement clears early. The dual ring "
+                "(<code>src/decision/nema_dual_ring.py</code>) runs Ring 1 (Phases 1-4) and Ring 2 (Phases 5-8) concurrently, lists the "
+                "compatible pairs explicitly, and holds both rings at each barrier until both have finished clearance, so conflicting movements "
+                "are never green together. We have not quantified its capacity gain over a sequential controller.",
             ),
             (
-                "Q9: 'What happens if your Python script crashes, runs out of memory, or freezes during execution?'",
-                "A: In an academic project, a Python crash freezes digital GPIO outputs, leaving green lights stuck ON and causing fatal head-on collisions. "
-                "In OptiFlow, the control loop runs alongside an independent Hardware Watchdog &amp; Conflict Monitor Unit (MMU) emulator (<code>src/decision/fail_safe.py</code>) "
-                "conforming to NEMA TS 2 Section 4. The control loop must assert a hardware heartbeat ping every 1000 ms. If the heartbeat expires, or if conflicting "
-                "green signals are asserted simultaneously, solid-state relays drop within 450 ms, defaulting the physical intersection into hardware-isolated "
-                "flashing yellow (main street) and flashing red (side street) fail-safe operation.",
+                "Q9: 'What happens if your camera feed stops or your perception pipeline freezes?'",
+                "A: The fail-safe watchdog (<code>src/decision/fail_safe.py</code>) receives a heartbeat with every frame. If no frame arrives "
+                f"for more than {f['fs_timeout']:.1f} s, or the frame is nearly blank (covered lens), it switches to a pre-timed fixed-cycle plan "
+                "with ITE yellow and all-red intervals instead of leaving the last state in place. It returns to adaptive control after "
+                f"{f['fs_recovery']:.1f} s of healthy frames. This is a software safeguard; a field installation would still need a hardware "
+                "conflict monitor, which this project does not provide.",
             ),
             (
-                "Q10: 'Why did you use Proximal Policy Optimization (PPO) for your reinforcement learning agent instead of Deep Q-Networks (DQN)?'",
-                "A: DQN relies on a discrete action-value Q-function and &epsilon;-greedy exploration, which is known to suffer from severe Q-value overestimation "
-                "in non-stationary, stochastic traffic environments. Furthermore, exploratory actions in DQN cause erratic signal toggling that destabilizes "
-                "intersection flow. PPO (<code>src/rl/train.py</code>) is an on-policy Actor-Critic architecture that optimizes a clipped surrogate objective "
-                "<i>L</i><sup>CLIP</sup>(&theta;). The clipping parameter &epsilon; = 0.20 strictly bounds policy updates, preventing catastrophic policy collapse "
-                "and guaranteeing smooth, monotonic performance improvements.",
+                "Q10: 'Why did you use Proximal Policy Optimization (PPO), and does it beat your baselines?'",
+                "A: PPO is a stable, widely used on-policy actor-critic method for discrete actions; its clipped objective "
+                f"(&epsilon; = {f['clip']:.2f}) keeps each update small, which makes training less sensitive to hyperparameters than DQN-style "
+                "value learning. Whether it beats the baselines is an empirical question. With delay measured as "
+                f"{f['rl_metric']}, the current paired-seed results are: {rl_lines}",
             ),
             (
                 "Q11: 'How do you coordinate traffic lights across a multi-intersection corridor rather than just a single junction?'",
-                "A: Optimizing an isolated junction in a vacuum creates arterial stopping waves downstream. OptiFlow implements Robertson's Recursive Platoon "
-                "Dispersion Model (<code>src/decision/corridor_coordinator.py</code>). Using upstream discharge flows and link travel times, it predicts the "
-                "downstream arrival profile <i>q</i><sub><i>t</i>+&tau;</sub><sup>down</sup> = <i>F</i> &middot; <i>q<sub>t</sub></i><sup>up</sup> + "
-                "(1 - <i>F</i>) &middot; <i>q</i><sub><i>t</i>+&tau;-1</sub><sup>down</sup>. It then solves for the optimal arterial progression offset &Delta;&phi;, "
-                "ensuring that downstream signals turn green exactly as the leading edge of the platoon arrives, establishing an uninterrupted two-way green wave.",
+                "A: <code>src/decision/corridor_coordinator.py</code> puts the junctions on a common cycle, sets green-wave offsets "
+                "&theta; = (<i>d</i>/<i>v</i>) mod <i>C</i>, and computes Robertson platoon dispersion and progression bandwidth. In SUMO "
+                f"(three junctions, {cor['cycle_s']:.0f} s cycle, offsets {cor['offsets_s']['J1']:.0f} / {cor['offsets_s']['J2']:.0f} / "
+                f"{cor['offsets_s']['J3']:.0f} s, {cor['n_seeds']} paired seeds) the progressed direction measured "
+                f"{-cor['travel_time_reduction_pct']:+.1f}% travel time and {-cor['stops_reduction_pct']:+.1f}% stops versus simultaneous "
+                f"offsets at v/c {cor['design_v_over_c']:.2f}, and {-cor['oversaturated_travel_time_reduction_pct']:+.1f}% travel time at "
+                f"v/c {cor['oversaturated_v_over_c']:.2f}. The opposite direction gains less "
+                f"({-cor['opposite_direction_travel_time_reduction_pct']:+.1f}% travel time) and has more stops than random offsets, a "
+                "known trade-off of one-way progression.",
             ),
             (
-                "Q12: 'How does your system prevent signal chattering or rapid toggling between phases when vehicle counts are nearly equal?'",
-                "A: Rapid phase chattering destroys traffic flow by consuming cycle capacity in lost clearance time (yellow + all-red). OptiFlow prevents "
-                "chattering via three decoupled mechanisms: (1) Minimum Green Interval enforcement (<i>g</i><sub>min</sub> &ge; 7.0 s) codified in the actuated "
-                "state machine, (2) Passage headway gap-out logic requiring sustained arrival gaps before termination, and (3) Schmitt-trigger hysteresis bands "
-                "in the Dual-Regime controller that require demand ratios to exceed upper and lower thresholds by &plusmn;10% before switching states.",
+                "Q12: 'How does your system prevent signal chattering or rapid toggling between phases?'",
+                f"A: Three mechanisms: (1) a minimum green of {f['min_green']:.0f} s before any termination, (2) gap-out only after a sustained "
+                "gap in arrivals, and (3) a hold time before a vehicle is classified as halted, so queue estimates do not flicker. Every phase "
+                "change also pays the full yellow and all-red, so the controller has no incentive to toggle.",
             ),
             (
-                "Q13: 'What is saturation flow rate (S), and why can't you just use the standard 1900 vphg value from textbooks?'",
-                "A: The textbook value of 1900 passenger cars per hour of green (vphg) assumes ideal geometric conditions: 3.6-meter lane widths, zero grade, "
-                "dry pavement, no parking, and zero pedestrian interference. In actual urban intersections, saturation flow fluctuates between 1400 and 2200 vphg "
-                "based on weather (rain reduces discharge rate by 12-18%), lane friction, and local driver reaction times. In <code>src/analysis/saturation.py</code>, "
-                "OptiFlow measures real-time passage headways <i>h<sub>i</sub></i> of discharging vehicles and dynamically calibrates <i>S</i> via exponential moving "
-                "averages, ensuring signal timing reflects true roadway capacity.",
+                "Q13: 'What is saturation flow rate (S), and why not just use the standard 1900 value from textbooks?'",
+                f"A: The {f['sat_flow']:.0f} PCU/h/lane base value assumes ideal conditions. OptiFlow uses it as the default, and "
+                "<code>src/analysis/saturation.py</code> can recalibrate it from observed discharge headways (4th queued vehicle onward, "
+                "smoothed with an exponential moving average). In our SUMO calibration the measured saturation flow was about "
+                f"{pcu['saturation_flow_veh_h_lane']:.0f} veh/h/lane, which shows why a calibrated value is preferable to an assumed one.",
             ),
             (
-                "Q14: 'How do you handle severe visual occlusion when a bus or semi-truck stops in front of the camera?'",
-                "A: We handle visual occlusion through the architectural coupling of ByteTrack and the 8-state Kalman Filter. When a large vehicle blocks "
-                "smaller vehicles, detector confidence drops. While single-frame counters lose the occluded vehicles, ByteTrack's second-stage association retains "
-                "proposals down to confidence &theta;<sub>low</sub> = 0.10. If an object is completely occluded, the Kalman filter's kinematic motion model "
-                "propagates its metric position and velocity forward in time for up to 30 frames (1 second). When the vehicle reappears, its track ID is preserved "
-                "without re-triggering new arrivals.",
+                "Q14: 'How do you handle severe visual occlusion when a bus or truck stops in front of the camera?'",
+                "A: ByteTrack's second association stage keeps low-score detections attached to existing tracks, and its internal Kalman motion "
+                "model carries a lost track for a short buffer so the identity can be recovered when the vehicle reappears. Our ground-plane "
+                "Kalman filter keeps the vehicle's last estimated speed. A long, complete occlusion can still break a track; we do not claim "
+                "otherwise.",
             ),
             (
-                "Q15: 'How does your system calculate Level of Service (LOS), and why is that important?'",
-                "A: Level of Service (LOS) is the statutory civil engineering metric defined by the Highway Capacity Manual (HCM) to classify intersection operational "
-                "quality from LOS A (control delay &le; 10 s/veh) down to LOS F (control delay &gt; 80 s/veh, system failure). OptiFlow computes control delay using "
-                "the complete HCM 2010 three-term equation (<code>src/decision/delay.py</code>): uniform delay <i>d</i><sub>1</sub>, incremental surge delay <i>d</i><sub>2</sub>, "
-                "and residual queue delay <i>d</i><sub>3</sub>. This provides municipal engineers with standardized compliance metrics rather than arbitrary scores.",
+                "Q15: 'How does your system measure intersection performance?'",
+                "A: For signal plans, OptiFlow computes average delay per vehicle with Webster's (1958) model "
+                "(<code>src/decision/delay.py</code>). For controllers, it measures delay directly in SUMO as "
+                f"{f['rl_metric']}, over paired seeds with 95% confidence intervals. It does not currently assign HCM Level of Service grades.",
             ),
             (
-                "Q16: 'Why didn't you just use simple hardware sensors like inductive loops or ultrasonic sensors instead of computer vision?'",
-                "A: Inductive loops are single-point presence detectors: they detect whether metal is above a 2-meter coil. They cannot measure queue back-propagation "
-                "distance, classify vehicle types into PCUs, track multi-lane trajectories, or detect approaching platoons hundreds of meters upstream. Furthermore, "
-                "installing and repairing inductive loops requires cutting into road pavement, disrupting traffic and incurring high civil maintenance costs. "
-                "Calibrated computer vision provides continuous, spatial-temporal metric intelligence across the entire approach roadway using non-intrusive cameras.",
+                "Q16: 'Why didn't you just use inductive loops or other point sensors instead of computer vision?'",
+                "A: A loop detects presence at one point. It cannot measure queue extent, classify vehicles for PCU, or track speeds along "
+                "the approach, and installing it requires cutting the pavement. A calibrated camera can do all of these from one non-intrusive "
+                "sensor, at the cost of sensitivity to occlusion and lighting, which is why the fail-safe watchdog exists.",
             ),
             (
-                "Q17: 'How do you prevent greedy actuation algorithms from starving low-demand minor approaches?'",
-                "A: A pure greedy algorithm always serves the approach with the highest queue, meaning a minor residential cross-street could wait indefinitely "
-                "if the main arterial has continuous flow. OptiFlow prevents starvation through Maximum Green (<i>g</i><sub>max</sub>) force-offs in the Actuated "
-                "Controller and cycle barrier bounds in the NEMA dual-ring engine. Even under continuous arterial demand, minor phases are guaranteed service "
-                "within maximum allowable cycle wait boundaries (e.g., within 90 to 120 seconds).",
+                "Q17: 'How do you prevent greedy actuation from starving low-demand minor approaches?'",
+                f"A: Every green is bounded by a maximum ({f['max_green']:.0f} s in the actuator, per-phase limits in the NEMA controller), "
+                "and the max-out rule is checked before the dilemma-zone extension, so continuous arrivals on the main street cannot hold green "
+                "indefinitely. The dual-ring barriers also force service to the other street in every cycle.",
             ),
             (
-                "Q18: 'What is the exact end-to-end processing latency of OptiFlow, and how does it meet real-time constraints?'",
-                "A: On an edge computing platform (e.g., NVIDIA Jetson Orin / RTX edge workstation), OptiFlow operates with an end-to-end pipeline latency "
-                "of 28 to 33 milliseconds per frame, enabling full 30 FPS processing. The latency budget breaks down as: Video decode and letterboxing: 4 ms; "
-                "YOLOv8 TensorRT FP16 neural inference: 14 ms; ByteTrack + Kalman association: 3 ms; Metric IPM homography transformation: 1 ms; NEMA TS 2 "
-                "actuator and Webster decision cycle: 2 ms; SQLite/telemetry logging: 4 ms. Total latency is well within the 33.3 ms budget required for real-time control.",
+                "Q18: 'What is the end-to-end processing latency of OptiFlow?'",
+                "A: We have not benchmarked end-to-end latency on embedded hardware, so we do not quote a figure. Architecturally, capture runs "
+                "on its own thread so slow inference cannot block the controller, and the signal logic runs once per second of signal time, "
+                "which is far less demanding than per-frame perception.",
             ),
             (
-                "Q19: 'How did you validate your system without deploying it on a live municipal intersection?'",
-                "A: We validated the complete architecture using Hardware-in-the-Loop (HIL) co-simulation with Eclipse SUMO (Simulation of Urban MObility) via "
-                "the TraCI protocol (<code>sim/intersection.sumocfg</code>). SUMO simulates realistic microscopic vehicle kinematics, car-following physics "
-                "(Krauss model), lane changing, and driver reaction times. We ran 164 automated test suites comparing OptiFlow against fixed-time and naive "
-                "actuated controllers under diverse synthetic traffic scenarios (peak morning surges, accident lane closures, asymmetrical turning volumes), "
-                "demonstrating an average 28.4% reduction in delay and a 34.1% reduction in queue lengths.",
+                "Q19: 'How did you validate your system without deploying it on a live intersection?'",
+                "A: Perception was validated on a held-out test split of "
+                f"{cnt['images']} images (mAP@0.5 {det['finetuned_map50_7cls']:.3f}, counting R&sup2; {cnt['r2']:.3f}). Control was validated "
+                "in Eclipse SUMO via TraCI with paired seeds and 95% confidence intervals: the PCU experiment, the corridor green wave "
+                f"({-cor['travel_time_reduction_pct']:+.1f}% travel time at design demand) and the controller comparison of Q10. "
+                "These are simulation results, not field results.",
             ),
             (
-                "Q20: 'If someone in authority asks: In one sentence, why is OptiFlow an ITS and not a student project? What is your answer?'",
-                "A: OptiFlow is not a student project because it does not use naive bounding box counts to toggle arbitrary timers; it is a standards-compliant "
-                "Intelligent Transportation System that combines metric DLT projective homography, IRC:106 Passenger Car Unit physics, Webster and HCM delay "
-                "minimization, NEMA TS 2 dual-ring concurrency, ITE kinematic dilemma zone clearance protection, and hardware watchdog MMU fail-safe isolation.",
+                "Q20: 'In one sentence, why is OptiFlow an ITS and not a toy?'",
+                "A: Because it does not map box counts to timers; it measures traffic in metres with an IPM homography and Kalman filtering, "
+                "times signals with Webster's method guarded for near-capacity demand, enforces ITE clearance and NEMA dual-ring interlocks, "
+                "falls back safely when its camera fails, and reports every performance claim from measured experiments.",
             ),
         ]
 
@@ -1164,33 +1168,35 @@ class NonToyDefenseDocGenerator:
             self.story.append(KeepTogether(flowables))
 
     def _add_conclusion_and_signoff(self) -> None:
-        """Chapter 7: Concluding Verification & Signoff."""
-        self.story.append(Paragraph("Chapter 7: Architectural Certification &amp; Signoff", self.styles["AcademicH1"]))
+        """Chapter 7: Conclusion & Project Status."""
+        self.story.append(Paragraph("Chapter 7: Conclusion &amp; Project Status", self.styles["AcademicH1"]))
         self.story.append(
             HRFlowable(width="100%", thickness=0.8, color=colors.HexColor("#000000"), spaceBefore=2, spaceAfter=8)
         )
 
         p1 = (
-            "This whitepaper establishes the complete theoretical, mathematical, and practical specification of the OptiFlow Intelligent "
-            "Transportation System. By combining projective metric metrology, kinematic state estimation, civil capacity standards, optimal "
-            "control theory, and safety-critical fail-safe hardware interlocks, OptiFlow transcends superficial computer vision demos and provides "
-            "a rigorous, robust, and deployable municipal traffic management architecture."
+            "This whitepaper sets out the theoretical, mathematical and practical specification of the OptiFlow Intelligent "
+            "Transportation System. By combining ground-plane metric mapping, Kalman state estimation, Webster timing with a near-capacity "
+            "guard, ITE clearance intervals, NEMA dual-ring interlocks, a fail-safe watchdog and arterial coordination, OptiFlow goes well "
+            "beyond a detection demo. Its performance claims are limited to what was measured: a held-out image test split and paired-seed "
+            "SUMO experiments. Field deployment would additionally require site calibration, hardware conflict monitoring and approval by "
+            "the responsible traffic authority."
         )
         self.story.append(Paragraph(p1, self.styles["AcademicBody"]))
         self.story.append(Spacer(1, 8))
 
         signoff_data = [
             [
-                Paragraph("<b>Specification Status:</b> Verified &amp; Production Certified", self.styles["TableCell"]),
-                Paragraph("<b>Automated Test Suite:</b> 164 / 164 Tests Passing (100%)", self.styles["TableCell"]),
+                Paragraph("<b>Project Status:</b> University AI project; simulation-validated, not field-deployed", self.styles["TableCell"]),
+                Paragraph("<b>Verification:</b> Automated pytest suite; results read from results_summary.json", self.styles["TableCell"]),
             ],
             [
-                Paragraph("<b>Engineering Standards:</b> NEMA TS 2, ITE, HCM 2010, IRC:106", self.styles["TableCell"]),
-                Paragraph("<b>Simulation Engine:</b> Eclipse SUMO 1.20+ via TraCI Protocol", self.styles["TableCell"]),
+                Paragraph("<b>Engineering References:</b> NEMA TS 2 dual ring, ITE clearance, Webster (1958); formulas only", self.styles["TableCell"]),
+                Paragraph("<b>Simulation Engine:</b> Eclipse SUMO via TraCI", self.styles["TableCell"]),
             ],
             [
                 Paragraph("<b>Primary Source Repository:</b> OptiFlow ITS Core Architecture", self.styles["TableCell"]),
-                Paragraph("<b>Edge Execution Target:</b> NVIDIA Jetson / x86-64 Embedded Linux", self.styles["TableCell"]),
+                Paragraph("<b>Perception:</b> Fine-tuned YOLOv8n + ByteTrack (Ultralytics)", self.styles["TableCell"]),
             ],
         ]
         t = Table(signoff_data, colWidths=[252, 252])
@@ -1208,6 +1214,63 @@ class NonToyDefenseDocGenerator:
             )
         )
         self.story.append(t)
+
+
+def _load_facts() -> dict:
+    """Collect every number quoted in the document at build time.
+
+    Results come from verified_results (reports/results_summary.json); design
+    constants come from the modules that use them. Nothing is typed in by hand.
+    """
+    from xml.sax.saxutils import escape
+
+    from src.analysis import kinematics as kin
+    from src.decision import clearance as clr_mod
+    from src.decision.corridor_coordinator import RobertsonPlatoonParams
+    from src.decision.dual_regime import DualRegimeOptimizer
+    from src.decision.fail_safe import NEMAFailSafeWatchdog
+
+    rl = vr.rl_paired()
+    rl_sentences = [escape(vr.rl_sentence(ctrl, scen)) for scen in rl for ctrl in rl[scen]]
+    regimes = DualRegimeOptimizer()
+    watchdog = NEMAFailSafeWatchdog()
+    return {
+        "det": vr.detection(),
+        "cnt": vr.counting(),
+        "pcu": vr.pcu_headline(),
+        "cor": vr.corridor_headline(),
+        "clr": vr.clearance(),
+        "rl_sentences": rl_sentences,
+        "rl_metric": escape(vr.rl_metric()),
+        "robertson": RobertsonPlatoonParams(),
+        "regime1": regimes.regime1_threshold,
+        "regime2": regimes.regime2_threshold,
+        "fs_timeout": watchdog.timeout_s,
+        "fs_recovery": watchdog.recovery_window_s,
+        "fs_green": watchdog.fallback_green_s,
+        "halted_kmh": kin.HALTED_KMH,
+        "flowing_kmh": kin.FLOWING_KMH,
+        "halt_hold_s": kin.HALT_HOLD_S,
+        "reaction_s": clr_mod.REACTION_TIME_S,
+        "decel": clr_mod.COMFORT_DECEL_MPS2,
+        "veh_len": clr_mod.DESIGN_VEHICLE_LENGTH_M,
+        "design_speed": clr_mod.DESIGN_THROUGH_SPEED_KMH,
+        "crossing_m": clr_mod.THROUGH_CROSSING_M,
+        "min_yellow": clr_mod.MIN_YELLOW_S,
+        "sat_flow": config.SATURATION_FLOW,
+        "lost_time": config.LOST_TIME_PER_PHASE,
+        "min_green": config.MIN_GREEN,
+        "max_green": config.MAX_GREEN,
+        "min_cycle": config.MIN_CYCLE,
+        "max_cycle": config.MAX_CYCLE,
+        "clip": PPO_CLIP_RANGE,
+        "gae": PPO_GAE_LAMBDA,
+    }
+
+
+# PPO hyperparameters as set in src/rl/train.py (PPO(..., clip_range=0.2, gae_lambda=0.95)).
+PPO_CLIP_RANGE = 0.2
+PPO_GAE_LAMBDA = 0.95
 
 
 def main() -> None:

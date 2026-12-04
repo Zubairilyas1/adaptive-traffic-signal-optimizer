@@ -17,6 +17,8 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.backends.backend_pdf import PdfPages
+
+from src.decision.clearance import DEFAULT_ALL_RED_S, DEFAULT_YELLOW_S
 import numpy as np
 
 from src import config
@@ -32,32 +34,23 @@ class MunicipalAuditData:
     jurisdiction: str = "Municipal Department of Transportation"
     controller_mode: str = "PPO Neural Agent (Closed-Loop Digital Twin)"
     date_str: str = field(default_factory=lambda: datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
-    approach_volumes: dict[str, dict[str, int]] = field(default_factory=lambda: {
-        "North": {"car": 120, "motorcycle": 85, "bus": 12, "truck": 8, "total_pcu": 192.5},
-        "South": {"car": 110, "motorcycle": 70, "bus": 10, "truck": 6, "total_pcu": 165.0},
-        "East": {"car": 65, "motorcycle": 40, "bus": 15, "truck": 12, "total_pcu": 132.5},
-        "West": {"car": 55, "motorcycle": 35, "bus": 8, "truck": 5, "total_pcu": 87.5},
-    })
-    metric_queues_m: dict[str, float] = field(default_factory=lambda: {
-        "North": 38.5, "South": 32.0, "East": 24.5, "West": 18.0
-    })
-    cycle_length_s: float = 75.0
-    phase_greens_s: dict[str, float] = field(default_factory=lambda: {
-        "Phase 0 (North-South)": 42.0,
-        "Phase 1 (East-West)": 25.0,
-    })
-    regime_name: str = "Undersaturated (Webster Delay-Minimization)"
-    critical_flow_ratio_y: float = 0.685
-    fixed_delay_s: float = 43.8
-    actuated_delay_s: float = 24.5
-    ppo_delay_s: float = 16.2
-    total_violations_recorded: int = 3
-    preemption_activations: int = 1
-    violations_summary: list[dict[str, Any]] = field(default_factory=lambda: [
-        {"track_id": 104, "class": "car", "speed_km_h": 58.2, "approach": "North", "time": "10:14:22"},
-        {"track_id": 218, "class": "motorcycle", "speed_km_h": 64.5, "approach": "East", "time": "10:28:05"},
-        {"track_id": 341, "class": "van", "speed_km_h": 52.0, "approach": "South", "time": "10:41:19"},
-    ])
+    # Every measurement defaults to "not supplied". The PDF prints exactly what
+    # the caller measured and marks the rest as not recorded - it never fills
+    # gaps with sample numbers.
+    approach_volumes: dict[str, dict[str, Any]] = field(default_factory=dict)
+    metric_queues_m: dict[str, float] = field(default_factory=dict)
+    cycle_length_s: Optional[float] = None
+    phase_greens_s: dict[str, float] = field(default_factory=dict)
+    regime_name: Optional[str] = None
+    critical_flow_ratio_y: Optional[float] = None
+    fixed_delay_s: Optional[float] = None
+    webster_delay_s: Optional[float] = None    # analytical Webster plan (Studio 02)
+    actuated_delay_s: Optional[float] = None   # SUMO rule-based (Studio 04)
+    ppo_delay_s: Optional[float] = None        # SUMO PPO agent (Studio 04)
+    delay_source: str = ""                     # e.g. "Webster 1958 delay model" / "SUMO, 10 paired seeds"
+    total_violations_recorded: int = 0
+    preemption_activations: int = 0
+    violations_summary: list[dict[str, Any]] = field(default_factory=list)
 
 
 def generate_municipal_pdf_report(
@@ -110,21 +103,26 @@ def generate_municipal_pdf_report(
         # Section 1: Geometric & PCU Volume Breakdown Table
         sec1_ax = fig1.add_axes([0.08, 0.62, 0.84, 0.22])
         sec1_ax.axis("off")
-        sec1_ax.text(0.0, 1.0, "1. APPROACH INVENTORY & PCU CAPACITY DEMAND (IRC:106 CALIBRATED)", fontsize=11, fontweight="bold", color="#0f172a")
+        sec1_ax.text(0.0, 1.0, "1. APPROACH INVENTORY & PCU DEMAND (PCU factors: src/config.py)", fontsize=11, fontweight="bold", color="#0f172a")
 
         headers = ["Approach", "Cars", "Motorcycles", "Buses", "Trucks", "Total PCU", "Queue (m)"]
         table_rows = []
-        for app, counts in data.approach_volumes.items():
-            q_m = data.metric_queues_m.get(app, 0.0)
+        app_volumes = data.approach_volumes or {}
+        metric_queues = data.metric_queues_m or {}
+        for app, counts in app_volumes.items():
+            counts_dict = counts if isinstance(counts, dict) else {}
+            q_m = metric_queues.get(app)
             table_rows.append([
-                app,
-                str(counts.get("car", 0)),
-                str(counts.get("motorcycle", 0)),
-                str(counts.get("bus", 0)),
-                str(counts.get("truck", 0)),
-                f"{counts.get('total_pcu', 0.0):.1f}",
-                f"{q_m:.1f} m",
+                str(app),
+                str(counts_dict.get("car", 0)),
+                str(counts_dict.get("motorcycle", 0)),
+                str(counts_dict.get("bus", 0)),
+                str(counts_dict.get("truck", 0)),
+                f"{counts_dict.get('total_pcu', 0.0):.1f}",
+                "not measured" if q_m is None else f"{q_m:.1f} m",
             ])
+        if not table_rows:
+            table_rows = [["No approach counts supplied", "-", "-", "-", "-", "-", "-"]]
 
         table = sec1_ax.table(
             cellText=table_rows,
@@ -139,17 +137,26 @@ def generate_municipal_pdf_report(
 
         # Section 2: Visual Charts (PCU Distribution & Physical Queue in Meters)
         ax_pie = fig1.add_axes([0.08, 0.32, 0.38, 0.25])
-        approaches = list(data.approach_volumes.keys())
-        pcu_shares = [data.approach_volumes[a].get("total_pcu", 0.0) for a in approaches]
-        colors_pie = ["#0ea5e9", "#06b6d4", "#10b981", "#f59e0b"]
-        ax_pie.pie(pcu_shares, labels=approaches, autopct="%1.1f%%", colors=colors_pie, startangle=140, textprops={"fontsize": 8})
+        approaches = list(app_volumes.keys())
+        pcu_shares = [app_volumes[a].get("total_pcu", 0.0) if isinstance(app_volumes[a], dict) else 0.0 for a in approaches]
+        if sum(pcu_shares) > 0:
+            colors_pie = ["#0ea5e9", "#06b6d4", "#10b981", "#f59e0b", "#a78bfa", "#f472b6"]
+            ax_pie.pie(pcu_shares, labels=approaches, autopct="%1.1f%%",
+                       colors=(colors_pie * 2)[:len(approaches)], startangle=140, textprops={"fontsize": 8})
+        else:
+            ax_pie.axis("off")
+            ax_pie.text(0.5, 0.5, "No PCU counts supplied", ha="center", va="center", fontsize=9, color="#64748b")
         ax_pie.set_title("Approach PCU Demand Share", fontsize=9.5, fontweight="bold", color="#1e293b")
 
         ax_bar = fig1.add_axes([0.54, 0.32, 0.38, 0.25])
-        queues_m = [data.metric_queues_m.get(a, 0.0) for a in approaches]
-        bars = ax_bar.bar(approaches, queues_m, color="#3b82f6", width=0.55)
+        q_names = list(metric_queues.keys())
+        queues_m = [metric_queues[a] for a in q_names]
+        bars = ax_bar.bar(q_names, queues_m, color="#3b82f6", width=0.55)
+        if not q_names:
+            ax_bar.text(0.5, 0.5, "No queue measurements supplied", ha="center", va="center",
+                        transform=ax_bar.transAxes, fontsize=9, color="#64748b")
         ax_bar.set_ylabel("Physical Queue Length (meters)", fontsize=8)
-        ax_bar.set_title("3D IPM Homography Queue Depth (m)", fontsize=9.5, fontweight="bold", color="#1e293b")
+        ax_bar.set_title("IPM Homography Queue Length (m)", fontsize=9.5, fontweight="bold", color="#1e293b")
         ax_bar.tick_params(axis="both", which="major", labelsize=8)
         ax_bar.grid(axis="y", linestyle="--", alpha=0.5)
         for bar in bars:
@@ -161,10 +168,10 @@ def generate_municipal_pdf_report(
         foot1_ax.axis("off")
         foot1_text = (
             "METHODOLOGY NOTES & CALIBRATION STANDARDS:\n"
-            "• Vehicle kinematics evaluated using YOLOv8n detector with ByteTrack temporal association.\n"
-            "• Queue backlogs differentiated via kinematic state decomposition (halted v < 5 km/h vs. flowing).\n"
-            "• Metric queue length calibrated via 4-point planar Inverse Perspective Mapping (IPM) homography.\n"
-            "• Passenger Car Unit (PCU) factors configured per municipal standard guidelines.\n"
+            "• Detection: fine-tuned YOLOv8n; tracking: ByteTrack.\n"
+            "• Speed: IPM homography to ground plane + constant-velocity Kalman filter.\n"
+            "• Queue: vehicles below 5 km/h (held 0.5 s); length measured on the ground plane.\n"
+            "• PCU factors from src/config.py (not verified against a published standard).\n"
         )
         foot1_ax.text(0.0, 0.8, foot1_text, fontsize=8, color="#475569", family="monospace", linespacing=1.6)
         foot1_ax.text(0.95, 0.0, "Page 1 of 2", fontsize=8, color="#94a3b8")
@@ -187,36 +194,48 @@ def generate_municipal_pdf_report(
         # Signal Plan Overview
         plan_ax = fig2.add_axes([0.08, 0.77, 0.84, 0.10])
         plan_ax.axis("off")
+        cyc = "not supplied" if data.cycle_length_s is None else f"{data.cycle_length_s:.1f} s"
+        y_val = "not supplied" if data.critical_flow_ratio_y is None else f"{data.critical_flow_ratio_y:.3f}"
         plan_summary = (
-            f"• Optimized Cycle Length: {data.cycle_length_s:.1f} s   |   Critical Flow Ratio (Y): {data.critical_flow_ratio_y:.3f}\n"
-            f"• Optimization Regime: {data.regime_name}\n"
-            f"• Active Green Allocations: " + ", ".join([f"{k}: {v:.1f}s" for k, v in data.phase_greens_s.items()]) + "\n"
-            f"• Safety Clearances Enforced: Yellow Clearance = 3.0 s   |   All-Red Interval = 1.0 s"
+            f"• Cycle Length: {cyc}   |   Critical Flow Ratio (Y): {y_val}\n"
+            f"• Optimization Regime: {data.regime_name or 'not supplied'}\n"
+            f"• Green Allocations: " + (", ".join([f"{k}: {v:.1f}s" for k, v in data.phase_greens_s.items()]) if data.phase_greens_s else "not supplied") + "\n"
+            f"• Safety Clearances (ITE kinematic, 50 km/h): Yellow = {DEFAULT_YELLOW_S:.2f} s   |   All-Red = {DEFAULT_ALL_RED_S:.2f} s"
         )
         plan_ax.text(0.0, 0.8, plan_summary, fontsize=8.5, color="#1e293b", family="sans-serif", linespacing=1.6)
 
-        # Comparative Micro-Simulation Delay Chart
+        # Delay comparison: only the controllers the caller actually evaluated
         delay_ax = fig2.add_axes([0.08, 0.54, 0.84, 0.19])
-        controllers = ["Fixed-Time Baseline", "Rule-Based Actuated", "Neural PPO Agent"]
-        delays = [data.fixed_delay_s, data.actuated_delay_s, data.ppo_delay_s]
-        colors_ctrl = ["#94a3b8", "#38bdf8", "#059669"]
-
-        hbars = delay_ax.barh(controllers, delays, color=colors_ctrl, height=0.45)
-        delay_ax.set_xlabel("Average Control Delay (seconds / vehicle)", fontsize=8)
-        delay_ax.set_title("Empirical Delay Reduction Benchmarks (SUMO Micro-Simulation)", fontsize=9.5, fontweight="bold", color="#1e293b")
-        delay_ax.tick_params(axis="both", which="major", labelsize=8)
-        delay_ax.grid(axis="x", linestyle="--", alpha=0.5)
-
-        red_pct = ((data.fixed_delay_s - data.ppo_delay_s) / data.fixed_delay_s) * 100.0 if data.fixed_delay_s > 0 else 0.0
-        for hbar in hbars:
-            xval = hbar.get_width()
-            delay_ax.text(xval + 1.0, hbar.get_y() + hbar.get_height() / 2.0, f"{xval:.1f} s/veh", ha="left", va="center", fontsize=8)
-
-        delay_ax.text(
-            0.98, 0.85, f"PPO Gain: -{red_pct:.1f}% Delay",
-            transform=delay_ax.transAxes, ha="right", fontsize=9, fontweight="bold", color="#059669",
-            bbox=dict(boxstyle="round,pad=0.3", facecolor="#ecfdf5", edgecolor="#059669", alpha=0.8),
-        )
+        entries = [
+            ("Fixed-Time Baseline", data.fixed_delay_s, "#94a3b8"),
+            ("Webster Optimized Plan", data.webster_delay_s, "#0ea5e9"),
+            ("Rule-Based Actuated", data.actuated_delay_s, "#38bdf8"),
+            ("PPO Agent", data.ppo_delay_s, "#059669"),
+        ]
+        entries = [e for e in entries if e[1] is not None]
+        title = "Average Delay per Vehicle" + (f" ({data.delay_source})" if data.delay_source else "")
+        delay_ax.set_title(title, fontsize=9.5, fontweight="bold", color="#1e293b")
+        if entries:
+            hbars = delay_ax.barh([e[0] for e in entries], [e[1] for e in entries],
+                                  color=[e[2] for e in entries], height=0.45)
+            delay_ax.set_xlabel("Average Delay (seconds / vehicle)", fontsize=8)
+            delay_ax.tick_params(axis="both", which="major", labelsize=8)
+            delay_ax.grid(axis="x", linestyle="--", alpha=0.5)
+            for hbar in hbars:
+                xval = hbar.get_width()
+                delay_ax.text(xval + 1.0, hbar.get_y() + hbar.get_height() / 2.0, f"{xval:.1f} s/veh",
+                              ha="left", va="center", fontsize=8)
+            if data.fixed_delay_s and len(entries) > 1:
+                notes = []
+                for name, val, _ in entries[1:]:
+                    change = (data.fixed_delay_s - val) / data.fixed_delay_s * 100.0
+                    notes.append(f"{name}: {abs(change):.1f}% {'less' if change >= 0 else 'more'} delay vs fixed")
+                delay_ax.text(0.98, 0.95, "\n".join(notes), transform=delay_ax.transAxes, ha="right", va="top",
+                              fontsize=7.5, color="#0f172a",
+                              bbox=dict(boxstyle="round,pad=0.3", facecolor="#f8fafc", edgecolor="#94a3b8", alpha=0.9))
+        else:
+            delay_ax.axis("off")
+            delay_ax.text(0.5, 0.5, "No delay benchmarks supplied", ha="center", va="center", fontsize=9, color="#64748b")
 
         # Section 3: Law Enforcement & Safety Audit Table
         enf_ax = fig2.add_axes([0.08, 0.32, 0.84, 0.18])
@@ -225,17 +244,19 @@ def generate_municipal_pdf_report(
 
         v_headers = ["Infraction ID", "Class", "Recorded Speed", "Approach", "Time", "Status"]
         v_rows = []
-        for v in data.violations_summary:
+        for v in (data.violations_summary or []):
+            # tolerate partial records: show "n/a" rather than crash the whole PDF
+            speed = v.get("speed_km_h")
             v_rows.append([
-                f"VIOL-{v['track_id']}",
-                v["class"].title(),
-                f"{v['speed_km_h']:.1f} km/h",
-                v["approach"],
-                v["time"],
+                f"VIOL-{v.get('track_id', '?')}",
+                str(v.get("class", v.get("vehicle_class", "n/a"))).title(),
+                f"{float(speed):.1f} km/h" if isinstance(speed, (int, float)) else "n/a",
+                str(v.get("approach", "n/a")),
+                str(v.get("time", v.get("timestamp", "n/a"))),
                 "RED-LIGHT INFRACTION",
             ])
         if not v_rows:
-            v_rows = [["None", "N/A", "0.0 km/h", "All Clear", "--:--:--", "ZERO VIOLATIONS RECORDED"]]
+            v_rows = [["-", "-", "-", "-", "-", "No violations recorded in this session"]]
 
         v_table = enf_ax.table(
             cellText=v_rows,
@@ -248,24 +269,16 @@ def generate_municipal_pdf_report(
         v_table.set_fontsize(8)
         v_table.scale(1.0, 1.4)
 
-        # Section 4: Engineering Certification Block
+        # Section 4: Data provenance (this is a student project, not an engineering certification)
         cert_ax = fig2.add_axes([0.08, 0.06, 0.84, 0.20])
         cert_ax.axis("off")
-        cert_ax.text(0.0, 0.95, "4. PROFESSIONAL MUNICIPAL ENGINEERING CERTIFICATION", fontsize=11, fontweight="bold", color="#0f172a")
-
+        cert_ax.text(0.0, 0.95, "4. DATA PROVENANCE", fontsize=11, fontweight="bold", color="#0f172a")
         cert_box_text = (
-            "I hereby verify that the timing allocations, kinematics estimations, and micro-simulation benchmarks\n"
-            "contained in this report were generated via calibrated closed-loop edge perception and NEMA TS2 standard safety\n"
-            "clearance models. Timing parameters comply with minimum vehicular green and dilemma-zone constraints."
+            "Generated automatically by OptiFlow (academic project). Values shown are exactly those supplied\n"
+            "by the calling studio; anything not measured is marked 'not supplied'. Clearance intervals use the\n"
+            "ITE kinematic formulas. This report is not a professional engineering certification."
         )
         cert_ax.text(0.0, 0.70, cert_box_text, fontsize=8, color="#334155", linespacing=1.5)
-
-        # Signature Lines
-        cert_ax.text(0.0, 0.25, "________________________________________", color="#64748b", fontsize=9)
-        cert_ax.text(0.0, 0.10, "Supervising Municipal Traffic Engineer, P.E.", fontsize=8, fontweight="bold", color="#1e293b")
-
-        cert_ax.text(0.55, 0.25, "________________________________________", color="#64748b", fontsize=9)
-        cert_ax.text(0.55, 0.10, "Operations Division Director, MDoT", fontsize=8, fontweight="bold", color="#1e293b")
 
         cert_ax.text(0.95, 0.0, "Page 2 of 2", fontsize=8, color="#94a3b8")
 
