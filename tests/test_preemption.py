@@ -74,21 +74,21 @@ def test_preemption_coordinator_lifecycle():
     assert coord.state == PreemptionState.CLEARING
     assert coord.target_phase == 1
 
-    # Step 1: in yellow clearance
-    st1, phase1, msg1 = coord.step(dt=1.0)
-    assert st1 == PreemptionState.CLEARING
-    assert "Fast Yellow" in msg1
+    # Clearance: yellow change, then all-red, then emergency green.
+    # The yellow must last the full ITE interval (never shortened for preemption).
+    msgs, elapsed = [], 0.0
+    while coord.state == PreemptionState.CLEARING and elapsed < 20.0:
+        st, phase, msg = coord.step(dt=1.0)
+        elapsed += 1.0
+        msgs.append(msg)
 
-    # Step 2: yellow expires -> all red
-    st2, phase2, msg2 = coord.step(dt=1.0)
-    assert st2 == PreemptionState.CLEARING
-    assert "All-Red" in msg2
-
-    # Step 3: clearance complete -> PREEMPTING with override_phase = 1
-    st3, phase3, msg3 = coord.step(dt=1.0)
-    assert st3 == PreemptionState.PREEMPTING
-    assert phase3 == 1
-    assert "EMERGENCY GREEN OPENED" in msg3
+    assert st == PreemptionState.PREEMPTING
+    assert phase == 1
+    assert "EMERGENCY GREEN OPENED" in msgs[-1]
+    assert "Yellow change" in msgs[0]
+    assert any("All-Red" in m for m in msgs)
+    assert coord.yellow_clearance_s >= 3.0  # requested 2.0 s is clamped up
+    assert elapsed >= coord.yellow_clearance_s + coord.all_red_clearance_s
 
     # Step through max duration to recovery
     for _ in range(10):
