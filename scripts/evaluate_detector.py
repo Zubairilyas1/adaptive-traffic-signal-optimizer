@@ -88,6 +88,8 @@ def main() -> int:
             "name": names[int(cid)],
             "ap50": float(box.ap50[i]),
             "ap50_95": float(box.ap[i]),
+            "precision": float(box.p[i]),
+            "recall": float(box.r[i]),
         })
 
     print("\n" + "=" * 60)
@@ -95,6 +97,8 @@ def main() -> int:
     print("=" * 60)
     print(f"mAP@0.5      : {box.map50:.4f}")
     print(f"mAP@0.5:0.95 : {box.map:.4f}")
+    print(f"precision    : {box.mp:.4f}")
+    print(f"recall       : {box.mr:.4f}")
     print("\nPer-class:")
     for row in per_class:
         print(f"  {row['class_id']:>2} {row['name']:<14} "
@@ -107,6 +111,8 @@ def main() -> int:
         "split": args.split,
         "map50": float(box.map50),
         "map50_95": float(box.map),
+        "precision": float(box.mp),   # mean over classes, at the confidence maximising F1
+        "recall": float(box.mr),
         "per_class": per_class,
     }
 

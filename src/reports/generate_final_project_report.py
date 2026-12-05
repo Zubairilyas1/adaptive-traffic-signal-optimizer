@@ -557,7 +557,7 @@ class FinalProjectReportGenerator:
             "(<code>cv2.getPerspectiveTransform</code>) to map camera pixels onto ground-plane coordinates in metres, reducing perspective distortion.",
             "<b>3. Kinematic State Tracking &amp; Queue Isolation:</b> Track vehicles with ByteTrack and estimate ground-plane speed with a 4-state "
             f"constant-velocity Kalman filter, so that standing queues (below {HALTED_KMH:.0f} km/h) are separated from moving traffic.",
-            "<b>4. Traffic Engineering Formulation:</b> Weight demand with Passenger Car Unit (PCU) factors, estimate saturation flow ($S$) from "
+            "<b>4. Traffic Engineering Formulation:</b> Weight demand with Passenger Car Unit (PCU) factors, estimate saturation flow (<i>S</i>) from "
             "discharge headways, and compute cycle lengths and green splits with Webster's method and Webster's delay model.",
             "<b>5. Safety Governance &amp; Fail-Safe Architecture:</b> Apply ITE yellow and all-red clearance intervals, NEMA TS 2 dual-ring 8-phase "
             "barrier logic, and a camera-feed watchdog that falls back to a pre-timed plan.",
@@ -566,6 +566,38 @@ class FinalProjectReportGenerator:
         ]
         for obj in objs:
             self.story.append(Paragraph(obj, self.styles["ReportBullet"]))
+
+        self.story.append(Paragraph("1.2 Selected Path, Methodology &amp; Machine-Learning Justification", self.styles["ReportH2"]))
+        self.story.append(Paragraph(
+            "<b>Selected path: Path A (software-based).</b> The core functionality depends on a neural network (a fine-tuned YOLOv8n "
+            "object detector) and the complete system is deployed as an interactive Streamlit application.", self.styles["ReportBody"]))
+        self.story.append(Paragraph(
+            "<b>Why this ML algorithm for this use case.</b> A traffic signal must know how much demand waits on each approach. "
+            "The input is a road-camera video frame (RGB, letterboxed to 640x640 px); the detector outputs one bounding box, class "
+            "(car, motorcycle, autorickshaw, van, tractor, bus, truck) and confidence per vehicle. A one-stage detector is required "
+            "because the system must <i>locate</i> and <i>classify</i> many vehicles per frame in real time on a CPU: YOLOv8n "
+            "(about 3 million parameters) runs at video rate on a laptop, and its boxes feed a tracker, lane counting and "
+            "Passenger-Car-Unit weighting. Classification alone (one label per image) or a two-stage detector (too slow on a CPU) "
+            "would not support this decision. The class matters for the real-world decision: a bus or truck uses about 3.5 times the "
+            "road capacity of a car, so the signal plan depends on the class mix, not only the vehicle count.", self.styles["ReportBody"]))
+        self.story.append(Paragraph("<b>Methodology.</b> The project followed these steps:", self.styles["ReportBody"]))
+        for step in [
+            "<b>1. Problem definition:</b> users (traffic authorities, signal engineers), inputs (camera video), outputs (counts, "
+            "queues, signal timing plan) and impact (lower delay) were fixed first.",
+            "<b>2. Data:</b> three public annotated traffic datasets were merged into one 7-class YOLO dataset (Chapter 4).",
+            "<b>3. Model:</b> YOLOv8n pre-trained on COCO was fine-tuned on the merged training split and evaluated on the untouched "
+            "test split with precision, recall and mAP (Chapters 5 and 10).",
+            "<b>4. Perception pipeline:</b> ByteTrack tracking, lane polygons with hysteresis, PCU weighting, a 4-point homography "
+            "for metres and a Kalman filter for speeds and queues (Chapter 6).",
+            "<b>5. Decision layer:</b> Webster signal timing, an actuated controller, ITE clearance and a fail-safe watchdog "
+            "(Chapters 7 and 8); a PPO agent and a green-wave corridor were evaluated in SUMO (Chapter 9).",
+            "<b>6. Evaluation:</b> detection metrics on the test split, count accuracy, and paired-seed SUMO experiments with "
+            "95% confidence intervals (Chapter 10).",
+            "<b>7. Deployment and testing:</b> the Streamlit application (upload or stream video, run the model, view counts, "
+            "queues and the signal plan), automated tests, and an end-to-end test with real YouTube traffic video documented in "
+            "the user manual (<code>docs/manual/OptiFlow_User_Manual.pdf</code>).",
+        ]:
+            self.story.append(Paragraph(step, self.styles["ReportBullet"]))
 
     def _add_chapter_2_software_hardware_stack(self) -> None:
         """Chapter 2: Complete Software and Hardware Stack."""
@@ -855,6 +887,33 @@ class FinalProjectReportGenerator:
             "to improve generalization across illumination and viewpoint."
         )
         self.story.append(Paragraph(p4, self.styles["ReportBody"]))
+
+        self.story.append(Paragraph("4.4 Preprocessing, Model Inputs/Outputs &amp; Data Limitations", self.styles["ReportH2"]))
+        self.story.append(Paragraph("<b>Preprocessing</b> (<code>scripts/merge_datasets.py</code>, then Ultralytics at training time):",
+                                    self.styles["ReportBody"]))
+        for step in [
+            "Class names from every source are normalised (lower case, aliases such as 'three-wheeler', 'rickshaw' and 'vikram' "
+            "mapped to <i>autorickshaw</i>) and re-indexed to the 7 target classes.",
+            "Non-target classes (for example obstacles and 'modified' labels) are dropped; images left with no target box are skipped.",
+            "Each source keeps its own train / valid / test partition, so no test image is seen during training.",
+            "Labels stay in YOLO format: class id plus box centre, width and height normalised to [0, 1].",
+            "At training and inference time every image is letterboxed to 640x640 px; training adds mosaic, HSV colour jitter, "
+            "translation, scaling and horizontal-flip augmentation.",
+        ]:
+            self.story.append(Paragraph("&#8226; " + step, self.styles["ReportBullet"]))
+        self.story.append(Paragraph(
+            "<b>Features and target.</b> The model learns its own visual features (convolutional feature maps) from the raw pixels; "
+            "the targets are the annotated boxes and their class labels. The output used downstream is a list of "
+            "(box, class, confidence) per frame.", self.styles["ReportBody"]))
+        self.story.append(Paragraph("<b>Data limitations.</b>", self.styles["ReportBody"]))
+        for lim in [
+            "The images come from public datasets, not from the cameras the system would run on; the check on external Pakistani "
+            "footage is qualitative only (no hand labels, so no mAP).",
+            "Labels were not re-checked by hand; label noise in the sources passes into training.",
+            "There is no emergency-vehicle class, so automatic emergency preemption from video is not possible (Chapter 8).",
+            "The share of night, rain and fog scenes in the data was not measured, so accuracy in those conditions is unknown.",
+        ]:
+            self.story.append(Paragraph("&#8226; " + lim, self.styles["ReportBullet"]))
 
     def _add_chapter_5_model_training_and_overfitting(self) -> None:
         """Chapter 5: Model Training, Hyperparameters & Overfitting Analysis."""
@@ -1278,6 +1337,14 @@ class FinalProjectReportGenerator:
 
         per_class = sorted(det["per_class"], key=lambda c: c["ap50"], reverse=True)
         per_class_txt = "; ".join(f"{c['name'].capitalize()}: {c['ap50']:.3f}" for c in per_class)
+        if det.get("precision_7cls") is not None:
+            pr_txt = "; ".join(f"{c['name'].capitalize()}: P {c['precision']:.3f} / R {c['recall']:.3f}"
+                               for c in det["per_class"] if "precision" in c)
+            self.story.append(Paragraph(
+                f"<b>Precision and recall (fine-tuned model, all 7 classes, test split):</b> precision "
+                f"<b>{det['precision_7cls']:.3f}</b> (of the vehicles the model reports, this share is correct) and recall "
+                f"<b>{det['recall_7cls']:.3f}</b> (this share of the real vehicles is found). Per class: {pr_txt}. "
+                "Motorcycles and trucks are the weakest classes.", self.styles["ReportBody"]))
         p3 = (
             f"<b>Per-Class AP@0.5 (Fine-Tuned Model):</b> {per_class_txt}.<br/>"
             f"<b>Vehicle Counting Accuracy (Analysis Layer):</b> On {cnt['images']} test images with {cnt['gt_boxes']:,} ground-truth vehicles, "

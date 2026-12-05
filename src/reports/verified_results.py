@@ -37,6 +37,8 @@ def detection() -> dict:
     return {
         "finetuned_map50_7cls": s["finetuned"]["map50"],
         "finetuned_map50_95_7cls": s["finetuned"]["map50_95"],
+        "precision_7cls": s["finetuned"].get("precision"),
+        "recall_7cls": s["finetuned"].get("recall"),
         "fair_classes": fair["classes"],
         "coco_map50_4cls": fair["coco_map50"],
         "finetuned_map50_4cls": fair["finetuned_map50"],
