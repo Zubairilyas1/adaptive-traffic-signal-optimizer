@@ -666,6 +666,7 @@ def build_presentation() -> int:
     add_bullet_card(s18, 6.83, 1.6, 5.7, 5.3,
                     f"Test Split: {cnt['images']} Images, {cnt['gt_boxes']:,} Boxes", [
         f"All 7 classes: mAP@0.5 {det['finetuned_map50_7cls']:.3f}, mAP@0.5:0.95 {det['finetuned_map50_95_7cls']:.3f}.",
+        f"Precision {det['precision_7cls']:.3f}, recall {det['recall_7cls']:.3f} (all 7 classes).",
         f"Fair comparison on the {len(det['fair_classes'])} shared classes ({fair_cls}): "
         f"COCO {det['coco_map50_4cls']:.3f} -> fine-tuned {det['finetuned_map50_4cls']:.3f} "
         f"(+{det['delta_map50_4cls']:.3f} mAP@0.5).",
