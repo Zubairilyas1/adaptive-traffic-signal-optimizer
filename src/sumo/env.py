@@ -18,7 +18,8 @@ from typing import Callable, Optional
 import numpy as np
 
 from src import config
-from src.sumo.network import APPROACHES, build_intersection
+from src.sumo.network import APPROACHES, _sumo_bin, build_intersection
+from src.sumo.network import sumo_home as _network_sumo_home
 
 try:
     import gymnasium as gym
@@ -29,11 +30,11 @@ except ImportError:  # pragma: no cover
 
 
 def sumo_home() -> str:
-    return str(Path(sys.prefix) / "Lib" / "site-packages" / "sumo")
+    return _network_sumo_home()
 
 
 def sumo_binary() -> str:
-    return str(Path(sys.prefix) / "Lib" / "site-packages" / "sumo" / "bin" / "sumo.exe")
+    return _sumo_bin("sumo")
 
 
 def _ensure_sumo_env() -> None:
@@ -241,7 +242,7 @@ class SumoIntersectionEnv(gym.Env if gym else object):
                     "--tripinfo-output.write-unfinished", "true",
                     "--tripinfo-output.write-undeparted", "true"]
         if self.gui:
-            cmd[0] = sumo_binary().replace("sumo.exe", "sumo-gui.exe")
+            cmd[0] = _sumo_bin("sumo-gui")
 
         import traci
         # Clean up any pre-existing connection with this label or default to prevent collision
