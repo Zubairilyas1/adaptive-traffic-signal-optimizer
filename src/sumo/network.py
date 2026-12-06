@@ -11,6 +11,8 @@ Usage
 
 from __future__ import annotations
 
+import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -31,13 +33,36 @@ DEFAULT_DEMAND = {"N": 1600, "S": 1400, "E": 900, "W": 800}  # vehicles/hour (im
 
 
 def _sumo_bin(name: str) -> str:
-    home = SIM_DIR
-    exe = Path(sys.prefix) / "Lib" / "site-packages" / "sumo" / "bin" / name
-    return str(exe)
+    base = name[:-4] if name.lower().endswith(".exe") else name
+    candidates = [f"{base}.exe", base] if os.name == "nt" else [base]
+    # 1. Check SUMO_HOME/bin if configured
+    env_home = os.environ.get("SUMO_HOME")
+    if env_home:
+        for cand in candidates:
+            p = Path(env_home) / "bin" / cand
+            if p.exists():
+                return str(p)
+    # 2. Check eclipse-sumo wheel inside active Python environment
+    for cand in candidates:
+        p = Path(sys.prefix) / "Lib" / "site-packages" / "sumo" / "bin" / cand
+        if p.exists():
+            return str(p)
+    # 3. Fall back to system PATH (e.g. /usr/bin/netconvert on Ubuntu CI)
+    for cand in candidates:
+        found = shutil.which(cand)
+        if found:
+            return found
+    return base
 
 
 def sumo_home() -> str:
-    return str(Path(sys.prefix) / "Lib" / "site-packages" / "sumo")
+    env_home = os.environ.get("SUMO_HOME")
+    if env_home and Path(env_home).exists():
+        return env_home
+    pkg_home = Path(sys.prefix) / "Lib" / "site-packages" / "sumo"
+    if pkg_home.exists():
+        return str(pkg_home)
+    return "/usr/share/sumo"
 
 
 def _nodes_xml() -> str:

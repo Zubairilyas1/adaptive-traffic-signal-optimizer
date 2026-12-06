@@ -32,6 +32,8 @@ reports/posters/
 logs/
 *.zip
 kaggle/*.zip
+!models/ppo_traffic.zip
+!models/ppo_traffic_v2.zip
 *.webm
 sim/tripinfo*.xml
 OptiFlow_Presentation_Deck.pptx
