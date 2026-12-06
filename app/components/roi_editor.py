@@ -32,15 +32,33 @@ def _to_df(rois: list[LaneROI]) -> pd.DataFrame:
 def _from_df(df: pd.DataFrame, base: dict[str, LaneROI]) -> list[LaneROI]:
     rois: list[LaneROI] = []
     for _, row in df.iterrows():
-        lane_id = str(row["lane_id"]).strip()
-        if not lane_id:
+        raw_id = row.get("lane_id")
+        if pd.isna(raw_id):
             continue
-        polygon = [(float(row[f"x{i + 1}"]), float(row[f"y{i + 1}"])) for i in range(4)]
+        lane_id = str(raw_id).strip()
+        if not lane_id or lane_id.lower() == "none":
+            continue
+        coords: list[tuple[float, float]] = []
+        valid = True
+        for i in range(4):
+            vx, vy = row.get(f"x{i + 1}"), row.get(f"y{i + 1}")
+            if pd.isna(vx) or pd.isna(vy):
+                valid = False
+                break
+            fx, fy = float(vx), float(vy)
+            if not (np.isfinite(fx) and np.isfinite(fy)):
+                valid = False
+                break
+            coords.append((fx, fy))
+        if not valid:
+            continue
+        raw_app = row.get("approach")
+        approach = "" if pd.isna(raw_app) else str(raw_app).strip()
         b = base.get(lane_id)
         rois.append(LaneROI(
             lane_id=lane_id,
-            approach=str(row["approach"]).strip(),
-            polygon=polygon,
+            approach=approach or (b.approach if b else "N"),
+            polygon=coords,
             buffer_px=b.buffer_px if b else 3.0,
             hysteresis_frames=b.hysteresis_frames if b else 3,
         ))

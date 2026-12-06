@@ -66,11 +66,16 @@ def first_frame(path: Path) -> np.ndarray | None:
 def draw_rois(image: np.ndarray, rois: list[LaneROI]) -> np.ndarray:
     vis = image.copy()
     for roi in rois:
-        pts = np.array(roi.polygon, dtype=np.int32).reshape(-1, 1, 2)
+        if not roi.polygon:
+            continue
+        arr = np.asarray(roi.polygon, dtype=np.float64)
+        if arr.ndim != 2 or arr.shape[1] != 2 or len(arr) < 3 or not np.all(np.isfinite(arr)):
+            continue
+        pts = np.round(arr).astype(np.int32).reshape(-1, 1, 2)
         color = _PALETTE.get(roi.approach, (240, 240, 240))
         cv2.polylines(vis, [pts], isClosed=True, color=color, thickness=2)
-        x = int(sum(p[0] for p in roi.polygon) / len(roi.polygon))
-        y = int(sum(p[1] for p in roi.polygon) / len(roi.polygon))
+        x = int(arr[:, 0].mean())
+        y = int(arr[:, 1].mean())
         cv2.putText(vis, roi.lane_id, (x - 15, y), cv2.FONT_HERSHEY_SIMPLEX,
                     0.7, color, 2, cv2.LINE_AA)
     return vis
