@@ -25,9 +25,12 @@ scikit-learn>=1.5.0
 PyYAML>=6.0.0
 python-dotenv>=1.0.0
 
-# Reinforcement Learning & PDF Reporting
+# Reinforcement Learning, SUMO TraCI & PDF Reporting
 gymnasium>=1.0.0
 stable-baselines3>=2.4.0
+traci>=1.20.0
+sumolib>=1.20.0
+pyarrow>=17.0.0
 reportlab>=4.2.0
 
 # Optional Streaming / Hardware Utilities
