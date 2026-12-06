@@ -2,9 +2,9 @@
 
 **Course:** AI2002 Artificial Intelligence - Semester Project (Fall 2026)
 **Path:** A - Software-Based
-**Campus / Section:** [CAMPUS / SECTION]
-**Group Members:** [MEMBER 1 - ROLL NO], [MEMBER 2 - ROLL NO], [MEMBER 3 - ROLL NO]
-**Instructor:** [INSTRUCTOR]
+**Campus / Section:** FAST-NUCES Islamabad
+**Group Members:** Zubair (24i-3142), Tawassul (24i-3100), Samiullah (24i-3070)
+**Instructor:** AI2002 Artificial Intelligence Faculty
 **Submission Date:** 06 December 2026
 
 ---
