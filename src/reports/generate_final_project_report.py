@@ -27,6 +27,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from reportlab.graphics.shapes import Drawing, Line, Polygon, Rect, String
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_CENTER, TA_JUSTIFY, TA_LEFT, TA_RIGHT
 from reportlab.lib.pagesizes import letter
@@ -658,7 +659,7 @@ class FinalProjectReportGenerator:
                 Paragraph("<b>Reinforcement Learning</b>", self.styles["ReportTableCellBold"]),
                 Paragraph("Stable-Baselines3 PPO", self.styles["ReportTableCell"]),
                 Paragraph("MlpPolicy", self.styles["ReportTableCell"]),
-                Paragraph("Actor-critic policy gradient with clipped surrogate loss ($L^{\\text{CLIP}}$).", self.styles["ReportTableCell"]),
+                Paragraph("Actor-critic policy gradient with clipped surrogate loss (<i>L</i><sup>CLIP</sup>).", self.styles["ReportTableCell"]),
             ],
             [
                 Paragraph("<b>Operations Dashboard</b>", self.styles["ReportTableCellBold"]),
@@ -703,6 +704,189 @@ class FinalProjectReportGenerator:
         self.story.append(t_stack)
         self.story.append(Spacer(1, 10))
 
+    def _build_architecture_figure(self) -> Drawing:
+        """Build a crisp monochrome IEEE-grade vector flowchart for Figure 3.1."""
+        width = 500
+        box_h = 46
+        gap = 16
+        stages = [
+            (
+                "STAGE A",
+                "PERCEPTION & METROLOGY",
+                "Video / IP Camera -> YOLOv8n (640x640, 7 classes) -> 4-Point IPM Homography -> Ground Plane (m)",
+                "Modules: src/models/detector.py, src/analysis/ipm.py, ipm_calibration.py",
+            ),
+            (
+                "STAGE B",
+                "TRACKING & KINEMATICS",
+                "ByteTrack MOT -> 4-State CV Kalman [X, Y, Vx, Vy] -> HALTED (<5) / CREEPING / FLOWING (>=15 km/h)",
+                "Stop-line passage timestamps -> Discharge headway (h) -> Dynamic saturation flow (S)  [kalman.py, kinematics.py]",
+            ),
+            (
+                "STAGE C",
+                "CAPACITY-AWARE DEMAND",
+                "Modal PCU Weighting (0.5 - 3.5 PCU) -> Phase flow ratios y_i = q_i / S_i -> Critical ratio Y = sum(y_i)",
+                "Modules: src/analysis/pcu.py, src/analysis/saturation.py, src/analysis/counting.py",
+            ),
+            (
+                "STAGE D",
+                "SIGNAL TIMING & ACTUATION",
+                "Webster C0 + 3-Regime Optimiser (Y < 0.85 | 0.85 - 0.95 | >= 0.95) -> Actuated Gap-Out Controller",
+                "Rule order: min-green -> rest-in-green -> max-out -> dilemma-zone extension -> gap-out  [dual_regime.py]",
+            ),
+            (
+                "STAGE E",
+                "SAFETY GOVERNANCE & FAIL-SAFE",
+                "ITE Kinematic Yellow & All-Red Clearance -> NEMA TS 2 Dual-Ring 8-Phase Barrier Interlock",
+                "Camera-feed watchdog (2.0 s timeout / occlusion check) -> Safe pre-timed fallback  [nema_dual_ring.py, fail_safe.py]",
+            ),
+            (
+                "STAGE F",
+                "DIGITAL TWIN & CORRIDOR EVALUATION",
+                "Single-Junction SUMO (10 paired seeds): Fixed-Time vs Rule-Based vs PPO / PPO v2",
+                "3-Junction Arterial: Green-wave offsets, Robertson platoon dispersion, progression bandwidth  [corridor_coordinator.py]",
+            ),
+        ]
+
+        header_h = 22
+        total_h = header_h + 10 + len(stages) * box_h + (len(stages) - 1) * gap + 8
+        d = Drawing(width, total_h)
+
+        # Outer framing border
+        d.add(
+            Rect(
+                0,
+                0,
+                width,
+                total_h,
+                fillColor=colors.white,
+                strokeColor=colors.HexColor("#222222"),
+                strokeWidth=0.9,
+                rx=3,
+                ry=3,
+            )
+        )
+        # Top monochrome title banner
+        d.add(
+            Rect(
+                0,
+                total_h - header_h,
+                width,
+                header_h,
+                fillColor=colors.HexColor("#1A1A1A"),
+                strokeColor=colors.HexColor("#1A1A1A"),
+                strokeWidth=0.5,
+            )
+        )
+        d.add(
+            String(
+                width / 2,
+                total_h - header_h + 7,
+                "OPTIFLOW ITS — END-TO-END 6-STAGE PROCESSING PIPELINE",
+                fontName="Times-Bold",
+                fontSize=9.5,
+                fillColor=colors.white,
+                textAnchor="middle",
+            )
+        )
+
+        pad_x = 12
+        box_w = width - 2 * pad_x
+        badge_w = 56
+        y_top = total_h - header_h - 10
+
+        for idx, (tag, title, line1, line2) in enumerate(stages):
+            y = y_top - (idx + 1) * box_h - idx * gap
+
+            # Stage card box
+            d.add(
+                Rect(
+                    pad_x,
+                    y,
+                    box_w,
+                    box_h,
+                    fillColor=colors.HexColor("#F8F8F8"),
+                    strokeColor=colors.HexColor("#333333"),
+                    strokeWidth=0.75,
+                    rx=2,
+                    ry=2,
+                )
+            )
+            # Left dark stage badge
+            d.add(
+                Rect(
+                    pad_x,
+                    y,
+                    badge_w,
+                    box_h,
+                    fillColor=colors.HexColor("#262626"),
+                    strokeColor=colors.HexColor("#262626"),
+                    strokeWidth=0.5,
+                    rx=2,
+                    ry=2,
+                )
+            )
+            d.add(
+                String(
+                    pad_x + badge_w / 2,
+                    y + box_h / 2 - 3,
+                    tag,
+                    fontName="Times-Bold",
+                    fontSize=8.5,
+                    fillColor=colors.white,
+                    textAnchor="middle",
+                )
+            )
+
+            # Stage title + two clean content lines
+            tx = pad_x + badge_w + 8
+            d.add(
+                String(
+                    tx,
+                    y + box_h - 13,
+                    title,
+                    fontName="Times-Bold",
+                    fontSize=8.8,
+                    fillColor=colors.black,
+                )
+            )
+            d.add(
+                String(
+                    tx,
+                    y + box_h - 26,
+                    line1,
+                    fontName="Times-Roman",
+                    fontSize=8.2,
+                    fillColor=colors.HexColor("#111111"),
+                )
+            )
+            d.add(
+                String(
+                    tx,
+                    y + 7,
+                    line2,
+                    fontName="Times-Italic",
+                    fontSize=7.7,
+                    fillColor=colors.HexColor("#444444"),
+                )
+            )
+
+            # Downward connector arrow to next stage
+            if idx < len(stages) - 1:
+                cx = width / 2
+                y_start = y
+                y_end = y - gap + 3
+                d.add(Line(cx, y_start, cx, y_end, strokeColor=colors.black, strokeWidth=1.0))
+                d.add(
+                    Polygon(
+                        [cx - 3.8, y_end + 3.5, cx + 3.8, y_end + 3.5, cx, y_end - 2.5],
+                        fillColor=colors.black,
+                        strokeColor=colors.black,
+                    )
+                )
+
+        return d
+
     def _add_chapter_3_system_architecture(self) -> None:
         """Chapter 3: End-to-End System Architecture and Studios."""
         self.story.append(Paragraph("Chapter 3: End-to-End System Architecture &amp; Studio Modules", self.styles["ReportH1"]))
@@ -714,44 +898,34 @@ class FinalProjectReportGenerator:
             "OptiFlow ITS is organized as a modular pipeline (perception, kinematics, demand, timing, safety) exposed through "
             "seven Streamlit studio pages. Data flows from video ingestion through detection, tracking and ground-plane metrology "
             "to signal timing decisions, which are exercised in software and in SUMO simulation. "
-            "Figure 3.1 illustrates the processing pipeline using a structured ASCII representation."
+            "Figure 3.1 illustrates the complete six-stage end-to-end processing architecture."
         )
         self.story.append(Paragraph(p1, self.styles["ReportBody"]))
+        self.story.append(Spacer(1, 4))
 
-        rows = [
-            "OPTIFLOW ITS END-TO-END PIPELINE ARCHITECTURE",
-            None,
-            "[STAGE A: PERCEPTION & METROLOGY]",
-            "Video file / IP camera -> YOLOv8n (640x640, 7 classes) -> 4-point IPM homography -> ground plane (m)",
-            None,
-            "[STAGE B: TRACKING & KINEMATICS]",
-            "ByteTrack (Ultralytics) -> 4-state CV Kalman [X, Y, Vx, Vy] -> halted / creeping / flowing",
-            "Stop-line passage timestamps -> discharge headway (h) -> saturation flow (S) estimate",
-            None,
-            "[STAGE C: DEMAND]",
-            "PCU weighting (literature factors) -> flow ratios y_i = q_i / S_i -> critical ratio Y",
-            None,
-            "[STAGE D: SIGNAL TIMING & ACTUATION]",
-            "Webster C0 + 3-regime optimiser (Y < 0.85 / 0.85-0.95 / >= 0.95) -> actuated controller",
-            "Rule order: min-green, rest-in-green, max-out, dilemma-zone extension, gap-out",
-            None,
-            "[STAGE E: SAFETY]",
-            "ITE yellow + all-red clearance -> NEMA TS 2 dual-ring 8-phase barrier logic",
-            "Camera-feed watchdog -> fall back to pre-timed plan with full clearance intervals",
-            None,
-            "[STAGE F: EVALUATION IN SUMO]",
-            "Single intersection: Fixed-Time vs Rule-Based vs PPO, paired seeds",
-            "3-junction arterial: green-wave offsets, Robertson platoon dispersion, bandwidth",
-        ]
-        width = 103
-        border = "+" + "-" * (width + 2) + "+"
-        lines = [border]
-        for r in rows:
-            lines.append(border if r is None else f"| {r:<{width}} |")
-        lines.append(border)
-        ascii_diagram = "\n".join(lines).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-        self.story.append(Paragraph(f"<pre>{ascii_diagram}</pre>", self.styles["ReportCodeSnippet"]))
-        self.story.append(Spacer(1, 8))
+        caption_style = ParagraphStyle(
+            name="FigureCaption31",
+            parent=self.styles["ReportBody"],
+            fontName="Times-Italic",
+            fontSize=9.5,
+            leading=12,
+            alignment=TA_CENTER,
+            spaceBefore=5,
+            spaceAfter=10,
+            textColor=colors.HexColor("#222222"),
+        )
+        self.story.append(
+            KeepTogether(
+                [
+                    self._build_architecture_figure(),
+                    Paragraph(
+                        "<b>Figure 3.1:</b> OptiFlow ITS end-to-end six-stage cyber-physical architecture, "
+                        "from video perception and IPM metrology through Webster/NEMA actuation to SUMO evaluation.",
+                        caption_style,
+                    ),
+                ]
+            )
+        )
 
         studios_summary = [
             ("Studio 01 (Intersection Analysis):", "Runs YOLOv8n detection and ByteTrack tracking on a video or camera feed, maps positions to the ground plane with a "
@@ -998,14 +1172,14 @@ class FinalProjectReportGenerator:
 
         self.story.append(Paragraph("5.2 Mathematical Formulation of Loss Functions", self.styles["ReportH2"]))
         p3 = (
-            "The total objective loss $\\mathcal{L}_{\\text{total}}$ minimized during backpropagation is a weighted multi-task loss:<br/>"
-            "&nbsp;&nbsp;&nbsp;&nbsp;$\\mathcal{L}_{\\text{total}} = \\lambda_{\\text{box}} \\mathcal{L}_{\\text{CIoU}} + "
-            "\\lambda_{\\text{dfl}} \\mathcal{L}_{\\text{DFL}} + \\lambda_{\\text{cls}} \\mathcal{L}_{\\text{BCE}}$<br/>"
+            "The total objective loss <i>L</i><sub>total</sub> minimized during backpropagation is a weighted multi-task loss:<br/>"
+            "&nbsp;&nbsp;&nbsp;&nbsp;<i>L</i><sub>total</sub> = &lambda;<sub>box</sub> <i>L</i><sub>CIoU</sub> + "
+            "&lambda;<sub>dfl</sub> <i>L</i><sub>DFL</sub> + &lambda;<sub>cls</sub> <i>L</i><sub>BCE</sub><br/>"
             "where &lambda;<sub>box</sub> = 7.5, &lambda;<sub>dfl</sub> = 1.5, and &lambda;<sub>cls</sub> = 0.5. "
             "The <b>Complete Intersection over Union (CIoU)</b> loss incorporates overlap area, central point distance, and aspect ratio consistency:<br/>"
-            "&nbsp;&nbsp;&nbsp;&nbsp;$\\mathcal{L}_{\\text{CIoU}} = 1 - \\text{IoU} + \\frac{\\rho^2(b, b^{gt})}{c^2} + \\alpha v$<br/>"
+            "&nbsp;&nbsp;&nbsp;&nbsp;<i>L</i><sub>CIoU</sub> = 1 &minus; IoU + &rho;<sup>2</sup>(<i>b</i>, <i>b</i><sup><i>gt</i></sup>) / <i>c</i><sup>2</sup> + &alpha;<i>v</i><br/>"
             "where &rho;(<i>b, b<sup>gt</sup></i>) is Euclidean distance between box centroids, <i>c</i> is diagonal length of the smallest enclosing box, "
-            "and <i>v</i> measures aspect ratio discrepancy ($v = \\frac{4}{\\pi^2} (\\arctan \\frac{w^{gt}}{h^{gt}} - \\arctan \\frac{w}{h})^2$). "
+            "and <i>v</i> measures aspect ratio discrepancy (<i>v</i> = (4 / &pi;<sup>2</sup>) [arctan(<i>w</i><sup><i>gt</i></sup> / <i>h</i><sup><i>gt</i></sup>) &minus; arctan(<i>w</i> / <i>h</i>)]<sup>2</sup>). "
             "The <b>Distribution Focal Loss (DFL)</b> treats bounding box coordinates as continuous probability distributions, capturing edge uncertainty "
             "caused by motion blur and visual occlusion."
         )
@@ -1047,7 +1221,7 @@ class FinalProjectReportGenerator:
             "moves fewer pixels per second than the same car close to it. OptiFlow maps image points onto the road plane in "
             "<code>src/analysis/ipm.py</code>. Four image points and their corresponding ground-plane positions in metres define a 3&times;3 "
             "homography <b>H</b>, which is computed with OpenCV's <code>cv2.getPerspectiveTransform</code> from exactly these four point pairs:<br/>"
-            "&nbsp;&nbsp;&nbsp;&nbsp;[<i>X, Y, 1</i>]<sup><i>T</i></sup> &sim; <b>H</b> [<i>u, v, 1</i>]<sup><i>T</i></sup><br/>"
+            "&nbsp;&nbsp;&nbsp;&nbsp;[<i>X, Y, 1</i>]<sup><i>T</i></sup> ~ <b>H</b> [<i>u, v, 1</i>]<sup><i>T</i></sup><br/>"
             "Each vehicle's ground-contact point (bottom centre of its bounding box) is mapped through <b>H</b>, so distances and speeds are "
             "computed in metres. <code>src/analysis/ipm_calibration.py</code> can store per-approach 4-point calibrations, and Studio 01 has "
             "a calibration panel (4 road points forming a measured rectangle, saved per source). Without it a heuristic ground plane scaled to the frame is used and the values are approximate."
@@ -1082,12 +1256,12 @@ class FinalProjectReportGenerator:
 
         self.story.append(Paragraph("6.4 Discharge Headway &amp; Saturation Flow Estimation", self.styles["ReportH2"]))
         p5 = (
-            f"Textbook signal timing assumes a fixed saturation flow (the HCM base value, $S = {config.SATURATION_FLOW:.0f}\\text{{ PCU/hr/lane}}$), "
+            f"Textbook signal timing assumes a fixed saturation flow (the HCM base value, <i>S</i> = {config.SATURATION_FLOW:.0f} PCU/hr/lane), "
             "but the real value depends on the site and on driver behaviour. In <code>src/analysis/saturation.py</code>, "
-            "OptiFlow records stop-line passage timestamps $t_k$ for discharging vehicles. Headways $h_k = t_k - t_{k-1}$ are used only from "
+            "OptiFlow records stop-line passage timestamps <i>t<sub>k</sub></i> for discharging vehicles. Headways <i>h<sub>k</sub></i> = <i>t<sub>k</sub></i> &minus; <i>t</i><sub><i>k</i>&minus;1</sub> are used only from "
             "the fourth queued vehicle onward (start-up lost time affects the first three) and only when they fall in a plausible range. "
             "The headway is smoothed with an exponential moving average and converted to a saturation flow:<br/>"
-            "&nbsp;&nbsp;&nbsp;&nbsp;<i>h</i><sub>s</sub> &larr; &alpha; <i>h</i><sub>meas</sub> + (1 - &alpha;) <i>h</i><sub>s</sub>, "
+            "&nbsp;&nbsp;&nbsp;&nbsp;<i>h</i><sub>s</sub> &larr; &alpha; <i>h</i><sub>meas</sub> + (1 &minus; &alpha;) <i>h</i><sub>s</sub>, "
             "&nbsp;&nbsp;<i>S</i><sub>calib</sub> = 3600 / <i>h</i><sub>s</sub>"
         )
         self.story.append(Paragraph(p5, self.styles["ReportBody"]))
@@ -1131,8 +1305,8 @@ class FinalProjectReportGenerator:
         p3 = (
             "OptiFlow implements Webster's delay-minimizing formulation in <code>src/decision/webster.py</code>. The critical phase flow ratio "
             "is defined as <i>y<sub>i</sub></i> = <i>q<sub>i</sub></i> / <i>S<sub>i</sub></i>, where <i>q<sub>i</sub></i> is arrival flow rate (PCU/hr) "
-            "and <i>S<sub>i</sub></i> is saturation flow rate. The intersection critical flow ratio is $Y = \\sum_{i=1}^N y_i$. Total intersection lost "
-            f"time is $L = \\sum l_i$ with {config.LOST_TIME_PER_PHASE:.0f} s lost per phase. Optimal cycle length $C_0$ is derived by minimizing aggregate delay:<br/>"
+            "and <i>S<sub>i</sub></i> is saturation flow rate. The intersection critical flow ratio is <i>Y</i> = &Sigma;<sub><i>i</i>=1</sub><sup><i>N</i></sup> <i>y<sub>i</sub></i>. Total intersection lost "
+            f"time is <i>L</i> = &Sigma; <i>l<sub>i</sub></i> with {config.LOST_TIME_PER_PHASE:.0f} s lost per phase. Optimal cycle length <i>C</i><sub>0</sub> is derived by minimizing aggregate delay:<br/>"
             "&nbsp;&nbsp;&nbsp;&nbsp;<i>C</i><sub>0</sub> = (1.5 <i>L</i> + 5) / (1 - <i>Y</i>)<br/>"
             "Effective green time is partitioned in direct proportion to phase critical flow ratios:<br/>"
             "&nbsp;&nbsp;&nbsp;&nbsp;<i>g<sub>i</sub></i> = (<i>C</i><sub>0</sub> - <i>L</i>) &middot; (<i>y<sub>i</sub></i> / <i>Y</i>)<br/>"
@@ -1153,11 +1327,11 @@ class FinalProjectReportGenerator:
 
         self.story.append(Paragraph("7.4 Three-Regime Optimiser for Near-Capacity and Oversaturated Demand", self.styles["ReportH2"]))
         p5 = (
-            "As the critical flow ratio approaches capacity ($Y \\to 1.0$), Webster's denominator collapses and the formula demands very long or "
+            "As the critical flow ratio approaches capacity (<i>Y</i> &rarr; 1.0), Webster's denominator collapses and the formula demands very long or "
             "negative cycles. <code>src/decision/dual_regime.py</code> therefore switches between three regimes: "
-            "Regime 1 ($Y &lt; 0.85$) uses the standard Webster cycle and splits; Regime 2 ($0.85 \\le Y &lt; 0.95$) stretches the cycle and "
-            "equalizes degree of saturation across phases; Regime 3 ($Y \\ge 0.95$) locks the cycle at "
-            f"$C_{{\\max}} = {config.MAX_CYCLE:.0f}\\text{{ s}}$, gives the bottleneck approach priority to flush its standing queue, "
+            "Regime 1 (<i>Y</i> &lt; 0.85) uses the standard Webster cycle and splits; Regime 2 (0.85 &le; <i>Y</i> &lt; 0.95) stretches the cycle and "
+            "equalizes degree of saturation across phases; Regime 3 (<i>Y</i> &ge; 0.95) locks the cycle at "
+            f"<i>C</i><sub>max</sub> = {config.MAX_CYCLE:.0f} s, gives the bottleneck approach priority to flush its standing queue, "
             "and meters non-critical approaches to limit spillback into the junction."
         )
         self.story.append(Paragraph(p5, self.styles["ReportBody"]))
@@ -1179,12 +1353,12 @@ class FinalProjectReportGenerator:
         self.story.append(Paragraph("8.1 ITE Kinematic Dilemma Zone Protection (Yellow &amp; All-Red Intervals)", self.styles["ReportH2"]))
         p2 = (
             "When a signal switches from green to yellow, an approaching driver must either stop safely or clear the intersection. If the yellow interval "
-            "is too short, a driver traveling at design speed $v_0$ is trapped in a <b>Type II Dilemma Zone</b> where stopping distance $X_s$ exceeds clearing "
-            "distance $X_c$. <code>src/decision/clearance.py</code> computes the Institute of Transportation Engineers (ITE) change and clearance intervals:<br/>"
+            "is too short, a driver traveling at design speed <i>v</i><sub>0</sub> is trapped in a <b>Type II Dilemma Zone</b> where stopping distance <i>X<sub>s</sub></i> exceeds clearing "
+            "distance <i>X<sub>c</sub></i>. <code>src/decision/clearance.py</code> computes the Institute of Transportation Engineers (ITE) change and clearance intervals:<br/>"
             "&nbsp;&nbsp;&nbsp;&nbsp;<i>y</i> = <i>t<sub>r</sub></i> + <i>v</i><sub>0</sub> / (2<i>a</i> + 2<i>gG</i>) &nbsp;&nbsp;&nbsp;&nbsp;and&nbsp;&nbsp;&nbsp;&nbsp; "
             "<i>r</i> = (<i>W</i> + <i>L</i>) / <i>v</i><sub>0</sub><br/>"
-            f"where $t_r = {clr.REACTION_TIME_S:.1f}\\text{{ s}}$ is perception-reaction time, $a = {clr.COMFORT_DECEL_MPS2:.2f}\\text{{ m/s}}^2$ is comfortable "
-            f"deceleration, $G$ is approach grade, $W$ is the crossing width and $L = {clr.DESIGN_VEHICLE_LENGTH_M:.1f}\\text{{ m}}$ is the design vehicle length. "
+            f"where <i>t<sub>r</sub></i> = {clr.REACTION_TIME_S:.1f} s is perception-reaction time, <i>a</i> = {clr.COMFORT_DECEL_MPS2:.2f} m/s<sup>2</sup> is comfortable "
+            f"deceleration, <i>G</i> is approach grade, <i>W</i> is the crossing width and <i>L</i> = {clr.DESIGN_VEHICLE_LENGTH_M:.1f} m is the design vehicle length. "
             f"At 50 km/h on a level approach this gives a yellow of {cl['yellow_s']:.2f} s and, for a 20 m crossing, an all-red of {cl['all_red_s']:.2f} s; "
             f"protected left turns use {cl['left_yellow_s']:.1f} s / {cl['left_all_red_s']:.2f} s. These intervals are used by the NEMA dual-ring controller, "
             "the actuator, the fail-safe, emergency preemption and the live policy. Preemption never shortens a yellow below 3 s (MUTCD minimum). "
@@ -1234,9 +1408,9 @@ class FinalProjectReportGenerator:
             "or switch phase (switches pass through yellow and respect a minimum green). The observation is either a basic 6-feature vector "
             "(four halting queues, current phase, elapsed green) or a rich 12-feature vector that adds vehicle counts, vehicles waiting to enter "
             "and a can-switch flag. With the delay reward the agent is penalized by the vehicle-seconds of delay accrued during each step:<br/>"
-            "&nbsp;&nbsp;&nbsp;&nbsp;$R_t = -\\frac{1}{100} \\sum_{\\tau \\in \\text{step } t} (\\text{halting vehicles}_\\tau + \\text{vehicles waiting to depart}_\\tau)$<br/>"
+            "&nbsp;&nbsp;&nbsp;&nbsp;<i>R<sub>t</sub></i> = &minus;(1 / 100) &Sigma;<sub>&tau; in step <i>t</i></sub> (halting vehicles<sub>&tau;</sub> + vehicles waiting to depart<sub>&tau;</sub>)<br/>"
             "This is the integrand of the evaluation metric, so the agent optimizes what it is judged on. "
-            "PPO bounds policy updates with its clipped surrogate objective ($L^{\\text{CLIP}}$, clip range 0.2), which keeps training stable. "
+            "PPO bounds policy updates with its clipped surrogate objective (<i>L</i><sup>CLIP</sup>, clip range 0.2), which keeps training stable. "
             "Chapter 10 reports how the trained policy compares with Fixed-Time control."
         )
         self.story.append(Paragraph(p2, self.styles["ReportBody"]))
@@ -1252,7 +1426,7 @@ class FinalProjectReportGenerator:
             "a platoon spreads out between junctions with Robertson's recursive platoon dispersion model:<br/>"
             "&nbsp;&nbsp;&nbsp;&nbsp;<i>q</i><sub>d</sub>(<i>t</i>) = <i>F</i> &middot; <i>q</i><sub>u</sub>(<i>t</i> - <i>T</i>&prime;) + "
             "(1 - <i>F</i>) &middot; <i>q</i><sub>d</sub>(<i>t</i> - 1)<br/>"
-            "where $F = 1 / (1 + \\alpha \\beta T)$ is the smoothing factor, <i>T</i> the link travel time and <i>T</i>&prime; = &beta;<i>T</i>, "
+            "where <i>F</i> = 1 / (1 + &alpha;&beta;<i>T</i>) is the smoothing factor, <i>T</i> the link travel time and <i>T</i>&prime; = &beta;<i>T</i>, "
             "with the standard values &alpha; = 0.35 and &beta; = 0.8. The offsets favour one progressed direction; the opposite direction "
             "benefits less, which Chapter 10 quantifies."
         )

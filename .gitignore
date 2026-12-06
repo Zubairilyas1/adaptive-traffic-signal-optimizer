@@ -23,14 +23,18 @@ data/violations/
 *.db-wal
 *.db-shm
 models/*.pt
+!models/yolov8n_traffic_best.pt
 models/*.onnx
 models/*.engine
 reports/figures/*.jpg
 reports/annotated/
+reports/posters/
+logs/
 *.zip
 kaggle/*.zip
 *.webm
 sim/tripinfo*.xml
+OptiFlow_Presentation_Deck.pptx
 
 # Secrets
 .env
