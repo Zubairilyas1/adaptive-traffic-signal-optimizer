@@ -1182,9 +1182,10 @@ def render_kpi_grid(cards: List[Dict[str, Any]]) -> None:
         )
         for c in cards
     ]
+    joined_cards = "\n".join(cards_html)
     grid_html = sanitize_html(f"""
     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-bottom: 20px;">
-        {"\n".join(cards_html)}
+        {joined_cards}
     </div>
     """)
     st.markdown(grid_html, unsafe_allow_html=True)
